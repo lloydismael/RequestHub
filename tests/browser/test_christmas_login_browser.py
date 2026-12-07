@@ -114,6 +114,23 @@ class ChristmasLoginBrowserTests(unittest.TestCase):
         expect(toast).to_be_visible(timeout=1500)
         expect(password).to_have_value("synthetic-input")
 
+    def test_christmas_toast_is_prominent_at_the_center_of_mobile_sign_in(self):
+        self.page.set_viewport_size({"width": 375, "height": 844})
+        self.page.emulate_media(reduced_motion="reduce")
+        self.open_login()
+        label = self.page.locator('label[for="theme-checkbox"]')
+        for _ in range(5):
+            label.click()
+
+        toast = self.page.get_by_text("Are you bored?", exact=True)
+        expect(toast).to_be_visible(timeout=1500)
+        box = toast.bounding_box()
+        self.assertAlmostEqual(box["x"] + box["width"] / 2, 187.5, delta=1)
+        self.assertAlmostEqual(box["y"] + box["height"] / 2, 422, delta=1)
+        self.assertGreater(box["x"], 0)
+        self.assertGreaterEqual(toast.evaluate("""el => parseFloat(getComputedStyle(el).fontSize) /
+            parseFloat(getComputedStyle(document.body).fontSize)"""), 1.4)
+
     def sample(self, selector):
         return self.page.evaluate(CANVAS_SAMPLE, selector)
 
@@ -126,6 +143,11 @@ class ChristmasLoginBrowserTests(unittest.TestCase):
             requestAnimationFrame(tick);
         })""")
         self.assertEqual(self.sample(SNOW), frozen, "Snow kept moving with animation disabled")
+
+    def assert_snow_falls(self):
+        frame = self.sample(SNOW)
+        self.assertGreater(frame[1], 0, "A snow frame should be visible")
+        self.page.wait_for_function(f"old => ({CANVAS_SAMPLE})('{SNOW}')[0] !== old", arg=frame[0])
 
     def test_card_starts_with_a_traveling_glow_and_no_effects_disclosure(self):
         self.page.add_init_script("localStorage.setItem('reqHubLoginChristmasMotionPaused', '1')")
@@ -282,7 +304,8 @@ class ChristmasLoginBrowserTests(unittest.TestCase):
         self.page.locator("#theme-checkbox").press("Space")
         expect(self.page.locator(SPILL)).to_be_hidden()
         self.page.emulate_media(reduced_motion="no-preference")
-        self.assert_snow_stops()
+        expect(self.page.locator(SNOW)).to_be_visible()
+        self.assert_snow_falls()
         expect(self.page.locator(f"{CARD} .seasonal-light-emitter").first).not_to_have_css("opacity", "1")
 
     def test_ray_context_loss_keeps_bulbs_and_reflections(self):

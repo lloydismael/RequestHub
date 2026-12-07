@@ -1,0 +1,56 @@
+{
+  "before_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+  "before_source": "Exact Git archive rendered by the current offline capture tool.",
+  "after_revision": null,
+  "after_base_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+  "after_source": "Working tree, not exact-release evidence. Trusted CI captures the committed revisions.",
+  "scope_note": "Both sides render the light appearance only. The before revision painted one stillness frame, so its snow sits at the seeded starting positions; the after revision advances the renderer 600 ms before the screenshot so the snow has fallen.",
+  "after_file_sha256": {
+    "hub/changelog_capture_recipes.json": "986c4b531d8e6c80136b37d7660ae4021bb4faa74d799f4b4a57cd9bd8fab32e",
+    "scripts/capture_release_changelog.py": "80c31fbb055717827eeade6fdd84cd384d89f375b9babd528fc44adbc208fc80",
+    "static/css/login-christmas.css": "ace762e96161a38ee01d54daa7596400e123f766759747cb968fb795b1ca68bf",
+    "static/js/christmas-lights.js": "ccfa43d54eb2f8e1fbdaa5682c4a0ace4fe1df993893c7d66b00df39790e052a",
+    "static/js/login-christmas.js": "91ce0ac7551d98a0fbfedd3a238ce7351101bbacde516eb6fe3cb63bdd73b47a",
+    "templates/accounts/login.html": "c009d9648127588e0623b2eb1eaeb238ba1e28635b0507f7e036675f8573dafe"
+  },
+  "fixture": "Anonymous Christmas sign-in in the light appearance, rendered without browser storage so the seasonal default applies.",
+  "capture": "Chromium 156.0.8078.4 with SwiftShader. External requests and page scripts blocked; the seasonal renderers painted a fixed frame schedule (10, 20 and 30 ms in the before revision, 16 to 616 ms in the after revision). A control capture with the snow canvas hidden is pixel-identical between the two revisions. The screenshots do not measure animation speed or performance.",
+  "images": [
+    {
+      "file": "snow-desktop-before.webp",
+      "side": "before",
+      "viewport": {
+        "width": 1200,
+        "height": 900
+      },
+      "sha256": "1715b5c3bf5297d1cdfa3b20fcf401067eaa045d9aac89cd1445e314fda6dd3a"
+    },
+    {
+      "file": "snow-desktop-after.webp",
+      "side": "after",
+      "viewport": {
+        "width": 1200,
+        "height": 900
+      },
+      "sha256": "a41320392c465f3d3d5d62abb2791e58ae2f235c8d9e4f32c95634caad45f0b0"
+    },
+    {
+      "file": "snow-phone-before.webp",
+      "side": "before",
+      "viewport": {
+        "width": 375,
+        "height": 844
+      },
+      "sha256": "a9859e9c8e5641c706b52b2a6ce2feecf701cffbe00c3f31e3662f004254d25c"
+    },
+    {
+      "file": "snow-phone-after.webp",
+      "side": "after",
+      "viewport": {
+        "width": 375,
+        "height": 844
+      },
+      "sha256": "2428e3900c3993d57e8ba877b3a0160f824f1a390a329937027e49791632b028"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ Start at **Dashboard**. What you can see and change depends on your role and the
 
 ## Seasonal sign-in
 
-When the Christmas sign-in theme is active, the lights run at full speed. Dark appearance adds falling snow and colored reflections from the bulbs. Drag the cord along the top or bottom of the card. If your system requests reduced motion, the scene stays still. Below 480 px, snow remains but the cord and bulbs are hidden.
+When the Christmas sign-in theme is active, the lights run at full speed and snow falls in both appearances. Dark appearance also adds colored reflections from the bulbs. Drag the cord along the top or bottom of the card. Snow pauses while the tab is hidden or a theme change is in progress. If your system requests reduced motion, the scene stays still. Below 480 px, snow remains but the cord and bulbs are hidden.
 
 ## Request workflow
 

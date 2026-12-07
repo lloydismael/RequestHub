@@ -144,7 +144,8 @@ class CaptureTests(unittest.TestCase):
         chosen = _select_recipe(self.repo, change, load_recipes(ROOT / "hub" / "changelog_capture_recipes.json"))
         self.assertEqual(
             [scene["fixture"] for scene in chosen["scenes"]],
-            ["seasonal_login", "seasonal_login", "christmas_canopy", "repository_change"],
+            ["seasonal_login", "seasonal_login", "seasonal_login", "seasonal_login",
+             "christmas_canopy", "repository_change"],
         )
 
     def test_christmas_toggle_capture_does_not_relabel_other_sign_in_changes(self):
@@ -166,6 +167,17 @@ class CaptureTests(unittest.TestCase):
         git(self.repo, "commit", "-m", "feat: add Christmas toggle toast")
         chosen = _select_recipe(self.repo, {"sha": git(self.repo, "rev-parse", "HEAD"), "parent_sha": legacy}, recipes)
         self.assertIn("christmas_toggle_toast", {scene["fixture"] for scene in chosen["scenes"] if scene["kind"] == "ui"})
+
+        centered = evidence.parent.with_name("pending-christmas-centered-toast") / "capture.json"
+        centered.parent.mkdir()
+        centered.write_text("{}", encoding="utf-8")
+        login.write_text("<title>Christmas sign-in with centered toast styles</title>", encoding="utf-8")
+        previous = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-m", "fix: center the Christmas toggle toast")
+        chosen = _select_recipe(self.repo, {"sha": git(self.repo, "rev-parse", "HEAD"), "parent_sha": previous}, recipes)
+        titles = [scene["title"] for scene in chosen["scenes"] if scene["fixture"] == "christmas_toggle_toast"]
+        self.assertEqual(titles, ["Centered Christmas light/dark toast"])
 
     def test_unmapped_template_needs_a_screen_capture_instead_of_a_file_report(self):
         (self.repo / "templates").mkdir()
@@ -301,6 +313,17 @@ class CaptureTests(unittest.TestCase):
         ):
             with self.subTest(scene=scene):
                 self.write_recipes([{**self.recipe, "scenes": [scene]}])
+                with self.assertRaises(CaptureError):
+                    load_recipes(self.recipes_path)
+
+    def test_only_the_seasonal_sign_in_accepts_a_light_appearance(self):
+        scene = {**self.recipe["scenes"][0], "kind": "ui"}
+        self.write_recipes([{**self.recipe, "scenes": [{**scene, "fixture": "seasonal_login", "appearance": "light"}]}])
+        self.assertEqual(load_recipes(self.recipes_path)[0]["scenes"][0]["appearance"], "light")
+        for rejected in ({**scene, "fixture": "login", "appearance": "light"},
+                         {**scene, "fixture": "seasonal_login", "appearance": "auto"}):
+            with self.subTest(scene=rejected):
+                self.write_recipes([{**self.recipe, "scenes": [rejected]}])
                 with self.assertRaises(CaptureError):
                     load_recipes(self.recipes_path)
 
@@ -561,13 +584,17 @@ class HistoricalSceneTests(unittest.TestCase):
                     with self.subTest(scene=scene["title"]):
                         before, after = directory / "before.png", directory / "after.png"
                         viewport = scene["viewport"]
+                        light = scene.get("appearance") == "light"
                         layers = [".xmas-snow"]
                         if viewport["width"] >= 480:
-                            layers.extend((".seasonal-canopy-rays", ".xmas-light-spill"))
+                            layers.append(".seasonal-canopy-rays")
+                            if not light:
+                                # The stored light spill only appears in the dark appearance.
+                                layers.append(".xmas-light-spill")
                         unpainted = {}
 
-                        def compare_layers(page, snapshot):
-                            _enhance_seasonal_login(page, snapshot)
+                        def compare_layers(page, snapshot, captured_appearance="dark"):
+                            _enhance_seasonal_login(page, snapshot, captured_appearance)
                             page.evaluate("""() => {
                                 const script = document.createElement('script');
                                 script.textContent = 'window.capturePageScriptRan = true';

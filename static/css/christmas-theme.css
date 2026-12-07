@@ -38,20 +38,35 @@ body.account-themed.authenticated.dark-mode[data-account-theme="christmas"] {
 .christmas-toggle-toast {
     position: fixed;
     z-index: 2060;
-    inset-inline: 1rem;
-    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    width: fit-content;
-    margin-inline: auto;
+    inset: 0;
+    box-sizing: border-box;
+    inline-size: min(19rem, calc(100% - 2rem));
+    block-size: fit-content;
+    margin: auto;
     pointer-events: none;
 }
 .christmas-toggle-toast:not(:empty) {
-    padding: 0.625rem 1rem;
-    border: 1px solid var(--rh-border);
-    border-radius: 1rem;
-    background: var(--rh-surface-solid);
-    color: var(--rh-text-primary);
-    box-shadow: var(--rh-shadow-panel);
-    font-weight: 600;
+    padding: 0.9375rem 0.75rem 1.0625rem;
+    border: 1px solid #e9c77b;
+    border-radius: 1.125rem;
+    background: #132e25 radial-gradient(ellipse at 50% 0%, #294638, #132e25 70%);
+    color: #fff8e9;
+    box-shadow: 0 14px 32px #020d0ac7, 0 0 0 4px #e9c77b2b, inset 0 0 0 3px #e9c77b1a;
+    font-size: 1.625rem;
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+.christmas-toggle-toast:not(:empty)::before {
+    content: "";
+    display: block;
+    inline-size: 2.625rem;
+    block-size: 1.6875rem;
+    margin: 0 auto 0.3125rem;
+    background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 30'%3E%3Cpath fill='%23e9c77b' d='M24 1.5C24 10.2 27.8 14 36.5 14c-8.7 0-12.5 3.8-12.5 12.5 0-8.7-3.8-12.5-12.5-12.5C20.2 14 24 10.2 24 1.5Z'/%3E%3Cpath fill='none' stroke='%23e9c77b' stroke-width='1.4' stroke-linecap='round' d='M6 17v8m-4-4h8m31-17v6m-3-3h6'/%3E%3C/svg%3E");
 }
 
 body.account-themed.authenticated[data-account-theme="christmas"] .ambient-mesh { opacity: 0.25; }

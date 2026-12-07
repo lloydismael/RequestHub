@@ -113,6 +113,9 @@ def load_recipes(path):
                 raise CaptureError("Unsupported synthetic capture fixture.")
             if scene.get("fixture") == "repository_change" and {"paths", "omitted_files", "revision"} & scene.keys():
                 raise CaptureError("Repository report inputs must be derived from the captured change.")
+            appearance = scene.get("appearance", "dark")
+            if appearance not in {"dark", "light"} or (appearance == "light" and scene.get("fixture") != "seasonal_login"):
+                raise CaptureError("Only the seasonal sign-in scene supports a light appearance.")
             viewport = scene.get("viewport", {"width": 1200, "height": 900})
             if not isinstance(viewport, dict) or set(viewport) != {"width", "height"}:
                 raise CaptureError("Capture viewport needs width and height.")
@@ -319,7 +322,8 @@ def _enhance_christmas_canopy(page, snapshot):
         page.locator("canvas.seasonal-canopy-rays").wait_for(state="visible", timeout=10000)
 
 
-def _enhance_seasonal_login(page, snapshot):
+def _enhance_seasonal_login(page, snapshot, appearance="dark"):
+    dark = appearance != "light"
     shared_lights = bool(page.locator('script[src^="/static/js/christmas-lights.js"]').count())
     names = ("christmas-cord.js", "christmas-canopy.js", "christmas-lights.js") if shared_lights else ()
     scripts = (snapshot / "static" / "js").resolve()
@@ -329,17 +333,22 @@ def _enhance_seasonal_login(page, snapshot):
         if not script.is_relative_to(snapshot.resolve()) or not script.is_relative_to(scripts) or not script.is_file():
             raise CaptureError("Required seasonal login script is unavailable inside the snapshot.")
         sources.append(script.read_text(encoding="utf-8"))
-    if shared_lights:
+    # A light-appearance still has to show the snowfall moving, so reduced motion is lifted there too.
+    if shared_lights or not dark:
         page.emulate_media(reduced_motion="no-preference")
-    # Render a fixed first frame on both sides; don't enable the snapshot's page scripts.
-    page.evaluate("""sources => {
-        document.documentElement.dataset.theme = 'dark';
-        document.documentElement.style.colorScheme = 'dark';
-        document.body.classList.add('dark-mode');
-        const toggle = document.getElementById('theme-checkbox');
-        if (toggle) toggle.checked = true;
-        const nav = document.querySelector('.navbar[data-nav-surface]');
-        if (nav) nav.dataset.navSurface = nav.dataset.navDefaultSurface = 'dark';
+    # The dark still only needs settled decoration; the light still has to show snow that moved.
+    timeline = [10, 20, 30] if dark else [16 + 50 * index for index in range(13)]
+    # Don't enable the snapshot's page scripts; only the seasonal renderers below run.
+    page.evaluate("""({sources, dark, timeline}) => {
+        if (dark) {
+            document.documentElement.dataset.theme = 'dark';
+            document.documentElement.style.colorScheme = 'dark';
+            document.body.classList.add('dark-mode');
+            const toggle = document.getElementById('theme-checkbox');
+            if (toggle) toggle.checked = true;
+            const nav = document.querySelector('.navbar[data-nav-surface]');
+            if (nav) nav.dataset.navSurface = nav.dataset.navDefaultSurface = 'dark';
+        }
         let seed = 421, id = 0;
         Math.random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
         const frames = new Map();
@@ -350,20 +359,22 @@ def _enhance_seasonal_login(page, snapshot):
             return context.call(this, type, type === 'webgl2' ? {...options, failIfMajorPerformanceCaveat: false} : options);
         };
         for (const source of sources) (0, eval)(source);
-        for (const now of [10, 20, 30]) {
+        for (const now of timeline) {
             for (const frame of [...frames.keys()]) {
                 const callback = frames.get(frame);
                 frames.delete(frame);
                 callback?.(now);
             }
         }
-    }""", sources)
+    }""", {"sources": sources, "dark": dark, "timeline": timeline})
     if not page.locator(".xmas-scene canvas.xmas-snow").is_visible():
         raise CaptureError("The seasonal login snow did not render.")
     if not shared_lights and not page.locator(".xmas-deco-static").count():
         raise CaptureError("The historical seasonal decoration did not render.")
     if shared_lights and page.viewport_size["width"] >= 480:
-        for selector in (".login-card canvas.seasonal-canopy-rays", ".xmas-light-spill"):
+        # The stored light spill is styled to appear only in the dark appearance.
+        selectors = [".login-card canvas.seasonal-canopy-rays"] + ([".xmas-light-spill"] if dark else [])
+        for selector in selectors:
             page.locator(selector).wait_for(state="visible", timeout=10000)
 
 
@@ -450,7 +461,7 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         page = context.new_page()
         page.goto(ORIGIN, wait_until="networkidle", timeout=15000)
         if fixture == "seasonal_login" and not failed_resources:
-            _enhance_seasonal_login(page, snapshot)
+            _enhance_seasonal_login(page, snapshot, scene.get("appearance", "dark"))
         if failed_resources:
             raise CaptureError("Capture resources are unavailable or external traffic was blocked.")
         if fixture == "profile_avatar_shortcut":
@@ -489,6 +500,30 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         component.screenshot(path=str(output), animations="disabled", timeout=15000)
     finally:
         context.close()
+
+
+def _capture_note(recipe, scene):
+    fixture = scene.get("fixture")
+    note = (
+        f"Automatic {scene['kind']} capture, recipe {recipe['id']}. "
+        "Exact Git snapshots; synthetic fixtures; external traffic blocked."
+    )
+    if fixture == "seasonal_login":
+        note += (" Only the seasonal decoration scripts rendered the light appearance,"
+                 " where the snowfall advanced past its first frame."
+                 if scene.get("appearance") == "light"
+                 else " Only the seasonal decoration scripts rendered a fixed dark-mode frame.")
+    elif fixture == "profile_avatar_shortcut":
+        note += " Only the historical form runtime updated the profile labels."
+    elif fixture == "christmas_canopy":
+        note += " Only the historical theme and navbar scripts rendered the lights. The still does not show animation."
+    elif fixture == "christmas_toggle_toast":
+        note += " The historical theme switch and its Christmas helper ran for five flips with reduced motion. Other scripts were blocked."
+    else:
+        note += " Page scripts disabled."
+    if fixture == "repository_change":
+        note += " Repository change report; not a UI screenshot. No source code or live data is displayed."
+    return note
 
 
 def _capture_change(browser, repo, item, recipe, assets, vendor_dir):
@@ -540,19 +575,7 @@ def _capture_change(browser, repo, item, recipe, assets, vendor_dir):
                     "evidence_kind": scene["kind"],
                     "before_image": f"{relative}/{names[0]}", "after_image": f"{relative}/{names[1]}",
                     "before_revision": parents[1], "after_revision": item["sha"],
-                    "capture_note": (
-                        f"Automatic {scene['kind']} capture, recipe {recipe['id']}. Exact Git snapshots; synthetic fixtures; external traffic blocked."
-                        + (" Only the seasonal decoration scripts rendered a fixed dark-mode frame."
-                           if scene.get("fixture") == "seasonal_login"
-                           else " Only the historical form runtime updated the profile labels."
-                           if scene.get("fixture") == "profile_avatar_shortcut"
-                           else " Only the historical theme and navbar scripts rendered the lights. The still does not show animation."
-                           if scene.get("fixture") == "christmas_canopy"
-                           else " The historical theme switch and its Christmas helper ran for five flips with reduced motion. Other scripts were blocked."
-                           if scene.get("fixture") == "christmas_toggle_toast" else " Page scripts disabled.")
-                        + (" Repository change report; not a UI screenshot. No source code or live data is displayed."
-                           if scene.get("fixture") == "repository_change" else "")
-                    ),
+                    "capture_note": _capture_note(recipe, scene),
                 })
         if not observable or (not visual_observable and any(scene["kind"] == "ui" for scene in recipe["scenes"])):
             raise CaptureError("Configured scenes show no observable change; choose relevant evidence.")

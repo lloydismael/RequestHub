@@ -20,6 +20,24 @@
           "before_text": "The previous seasonal sign-in on the same narrow viewport.",
           "after_text": "The updated seasonal sign-in on the same narrow viewport.",
           "viewport": {"width": 375, "height": 844}
+        },
+        {
+          "kind": "ui",
+          "fixture": "seasonal_login",
+          "appearance": "light",
+          "title": "Seasonal sign-in in light mode — desktop",
+          "before_text": "The previous seasonal sign-in in light mode, where the snow stayed on its first frame.",
+          "after_text": "The updated seasonal sign-in in light mode, where the snow has fallen for 0.6s. The still does not show motion.",
+          "viewport": {"width": 1200, "height": 900}
+        },
+        {
+          "kind": "ui",
+          "fixture": "seasonal_login",
+          "appearance": "light",
+          "title": "Seasonal sign-in in light mode — phone",
+          "before_text": "The previous light-mode seasonal sign-in on the same narrow viewport, where the snow stayed on its first frame.",
+          "after_text": "The updated light-mode seasonal sign-in on the same narrow viewport, with the snow 0.6s into its fall.",
+          "viewport": {"width": 375, "height": 844}
         }
       ]
     },
@@ -30,6 +48,16 @@
         "kind": "ui", "fixture": "christmas_toggle_toast", "title": "Christmas light/dark Easter egg",
         "before_text": "Five light/dark switches on Christmas sign-in changed the appearance without showing a message.",
         "after_text": "After the fifth switch, “Are you bored?” appears briefly without interrupting sign-in. It appears only once per page.",
+        "viewport": {"width": 375, "height": 844}
+      }]
+    },
+    {
+      "id": "christmas-centered-toast",
+      "paths": ["hub/changelog_assets/pending-christmas-centered-toast/capture.json"],
+      "scenes": [{
+        "kind": "ui", "fixture": "christmas_toggle_toast", "title": "Centered Christmas light/dark toast",
+        "before_text": "After five light/dark switches, “Are you bored?” appeared in a small pill along the bottom of the screen.",
+        "after_text": "The message appears in the center in larger type with a festive gold outline, then dismisses after five seconds without taking focus.",
         "viewport": {"width": 375, "height": 844}
       }]
     },

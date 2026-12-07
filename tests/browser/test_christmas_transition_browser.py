@@ -96,6 +96,12 @@ class ChristmasTransitionBrowserTests(unittest.TestCase):
         expect(toast).to_be_visible(timeout=1500)
         expect(toggle).to_be_focused()
         expect(self.page.locator("html")).to_have_attribute("data-theme", "dark")
+        self.page.set_viewport_size({"width": 1200, "height": 800})
+        self.page.evaluate("window.scrollTo(0, 500)")
+        box = toast.bounding_box()
+        self.assertAlmostEqual(box["x"] + box["width"] / 2, 600, delta=1)
+        self.assertAlmostEqual(box["y"] + box["height"] / 2, 400, delta=1)
+        self.assertEqual(toast.evaluate("el => getComputedStyle(el).pointerEvents"), "none")
         self.page.clock.fast_forward(6000)
         expect(toast).to_have_count(0)
         for _ in range(5):
