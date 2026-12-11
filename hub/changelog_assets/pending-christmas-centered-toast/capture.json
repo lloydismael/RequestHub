@@ -1,0 +1,25 @@
+{
+  "checkout_base_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+  "after_revision": null,
+  "source": "Before: exact Git snapshot. After: the same snapshot with the listed working-tree files. Not exact-release evidence.",
+  "capture": "Chromium 156.0.8078.4; the same synthetic Christmas sign-in template and five light/dark switches from light to dark. Reduced motion; only the theme switch and Christmas helper evaluated; external traffic blocked.",
+  "viewport": {
+    "width": 375,
+    "height": 844
+  },
+  "after_source_sha256": {
+    "static/css/christmas-theme.css": "22c4bf44d64f90901b91a6bb8b26ada550918c42b34e219a3a4812c49a972dc2",
+    "templates/base.html": "411d841ed676fae4fe581937baf574f82222aa1f2ca68567ae1d689c8d11c937",
+    "templates/accounts/login.html": "1a690afeeca2e3f151775845c385a44d27fa0d58fa1f6ba075eee412b0fa1a2e"
+  },
+  "images": [
+    {
+      "file": "before.png",
+      "sha256": "5530e8a9ce927dac70cf0096eda6f7c81c8cf0c73507b4f40f1e8c45ab6a12ef"
+    },
+    {
+      "file": "after.png",
+      "sha256": "d5de106ac2cccdbc47262e7eeab3e936db0dd970220bae456408a303fe7913f0"
+    }
+  ]
+}

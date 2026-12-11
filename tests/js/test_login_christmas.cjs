@@ -6,11 +6,11 @@ const vm = require('node:vm');
 
 const script = fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'js', 'login-christmas.js'), 'utf8');
 
-function start({ dark = false } = {}) {
+function start() {
     const window = new EventTarget();
     window.matchMedia = () => new EventTarget();
     const document = new EventTarget();
-    const classes = new Set(dark ? ['dark-mode'] : []);
+    const classes = new Set();
     const toggle = (name, enabled) => enabled ? classes.add(name) : classes.delete(name);
     const scene = { clientWidth: 1200, clientHeight: 900, appendChild() {} };
     const elements = { '.xmas-scene': scene, '.login-card': new EventTarget() };
@@ -60,21 +60,25 @@ function start({ dark = false } = {}) {
     };
 }
 
-test('sign-in snow keeps a still frame in light mode and animates in dark mode', () => {
+test('sign-in snow animates in light mode as well as dark mode', () => {
     const app = start();
     const still = app.paints();
     assert.ok(still > 0);
-    assert.equal(app.pending(), 0);
+    assert.ok(app.pending() > 0);
+    app.frame(16);
+    app.frame(80);
+    assert.ok(app.paints() > still + 1);
     app.appearance('dark-mode', true);
-    app.frame(40);
-    assert.ok(app.paints() > still);
-    app.appearance('dark-mode', false);
-    assert.equal(app.pending(), 0);
+    const swapped = app.paints();
+    assert.ok(app.pending() > 0);
+    app.frame(160);
+    app.frame(224);
+    assert.ok(app.paints() > swapped + 1);
 });
 
-test('dark sign-in parks snowfall during theme swaps and hidden visits', () => {
-    const app = start({ dark: true });
-    app.frame(40);
+test('sign-in snow parks during theme swaps and hidden visits', () => {
+    const app = start();
+    app.frame(16);
     const visible = app.paints();
     app.appearance('theme-switching', true);
     assert.equal(app.pending(), 0);
@@ -84,6 +88,14 @@ test('dark sign-in parks snowfall during theme swaps and hidden visits', () => {
     assert.equal(app.paints(), visible);
     assert.equal(app.pending(), 0);
     app.hidden(false);
-    app.frame(120);
+    app.frame(160);
     assert.ok(app.paints() > visible);
+});
+
+test('reduced motion parks the light-mode snowfall', () => {
+    const app = start();
+    app.appearance('pref-reduce-motion', true);
+    assert.equal(app.pending(), 0);
+    app.appearance('pref-reduce-motion', false);
+    assert.ok(app.pending() > 0);
 });

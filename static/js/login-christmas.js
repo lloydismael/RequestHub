@@ -183,7 +183,8 @@
             frame = requestAnimationFrame(step);
         }
 
-        function shouldRun() { return dark() && !reduced() && !parked(); }
+        // Snow falls in either appearance; the light-spill glow stays dark-only.
+        function shouldRun() { return !reduced() && !parked(); }
         function sync() {
             if (shouldRun()) {
                 if (!frame) {
