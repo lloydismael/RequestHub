@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from copy import deepcopy
 from fnmatch import fnmatchcase
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
@@ -378,9 +379,38 @@ def _enhance_seasonal_login(page, snapshot, appearance="dark"):
             page.locator(selector).wait_for(state="visible", timeout=10000)
 
 
+class _InlineScripts(HTMLParser):
+    """Collect inline <script> bodies with HTML tokenization instead of a tag regex."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.scripts = []
+        self._body = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script" and not any(name == "src" for name, _ in attrs):
+            self._body = []
+
+    def handle_data(self, data):
+        if self._body is not None:
+            self._body.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._body is not None:
+            self.scripts.append("".join(self._body))
+            self._body = None
+
+
+def _inline_scripts(document):
+    parser = _InlineScripts()
+    parser.feed(document)
+    parser.close()
+    return parser.scripts
+
+
 def _exercise_christmas_toggle(page, document, snapshot):
     # Keep CSP in place and evaluate only the template's theme switch and its local helper.
-    toggle_source = next((source for source in re.findall(r"<script>(.*?)</script>", document, re.S)
+    toggle_source = next((source for source in _inline_scripts(document)
                           if "const toggle = document.getElementById('theme-checkbox');" in source), None)
     script = (snapshot / "static" / "js" / "christmas-theme.js").resolve()
     if not toggle_source or not script.is_relative_to(snapshot.resolve()) or not script.is_file():

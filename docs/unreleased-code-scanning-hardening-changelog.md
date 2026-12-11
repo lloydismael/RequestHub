@@ -57,6 +57,14 @@ Offline Chromium captured three before/after previews from `2f30f88596e4e714f667
 
 In a disposable fixture, a non-admin could not see the synthetic drafts or fetch their images. After fixture publication, the same reader saw all three entries and could retrieve both original PNGs byte-for-byte. These are local previews, not release assets. The exact-revision captures and deployed Notifications check are still pending.
 
+## Dependency and scanner alert remediation
+
+- **Dependabot (30 alerts, `filelock`):** The hash-pinned [tooling lock](../requirements-tooling.txt) pinned `filelock==4.2.10`, a transitive dependency of `cachecontrol` used only by `pip-audit` and `pip-tools`. It is now `filelock==4.5.1`, with a `filelock>=4.3.0` floor in [requirements-tooling.in](../requirements-tooling.in). Runtime requirements and the application lock do not include it, so no deployed behavior changes.
+- **CodeQL [#98](https://github.com/lloydismael/RequestHub/security/code-scanning/98) (`py/bad-tag-filter`):** The release-capture script extracted inline scripts with a regular expression that missed forms such as `</script >` and uppercase tags. It now uses a small `html.parser` helper, skips external `src` scripts, and has a regression test for tag case, spacing and external scripts. Before: the new test input was not parsed consistently by the regular expression. After: all 45 capture-script tests pass (1 skipped). This affects the release-capture tooling only, not the application UI or Notifications.
+- **AI Scan reconciliation:** The remaining open AI Scan alerts were checked against the current code. CSV/XLSX formula neutralization (`_csv_safe_cell`, string-typed workbook cells), avatar pixel limit, SQR inline model validation, activity-log ownership, SQR reviewer checks and request soft-delete are present. The other items are covered by the entries above. The alerts are historical (analysed at `abb36fb`, before the `hub/views` split) and no workflow regenerates AI Scan results, so closure is recorded by dismissal with a pointer to the current code.
+
+Verify on the integrated revision that Dependabot and CodeQL show no open alerts. Technical evidence only; no UI screenshots apply to this change.
+
 ## Exact-revision evidence and release gates
 
 Use the exact first parent and actual integrated change SHA, the same synthetic records and roles, and the same viewport/theme for each before/after pair. Record both SHAs, scene and interaction, image paths, and capture notes. Review the captured screens; do not substitute an unrelated shell, draft preview, or an after-only image for the baseline.
