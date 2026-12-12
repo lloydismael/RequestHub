@@ -380,9 +380,7 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
         except Http404:
             messages.error(request, "You are not allowed to manage this request.")
             return redirect("hub:dashboard")
-        editing_activity_log = (
-            self._get_requested_edit_activity_log(request_obj) if self._can_edit_request(request_obj) else None
-        )
+        editing_activity_log = self._get_requested_edit_activity_log(request_obj)
         context = self.get_context_data(
             request_obj,
             activity_form=None,
@@ -398,11 +396,16 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
         except Http404:
             messages.error(request, "You are not allowed to manage this request.")
             return redirect("hub:dashboard")
+        form_type = request.POST.get("form_type", "details")
         if request.user.role in ENGINEER_ACCESS_ROLES:
             request_obj = legacy_views.get_object_or_404(Request.objects.select_for_update(), pk=request_obj.pk)
-            if not self._can_edit_request(request_obj):
+            if request.user.role == User.Roles.ON_HOLD:
+                # On Hold keeps read access and may maintain their own existing
+                # activity rows, but cannot change the request itself.
+                if form_type != "activity_log":
+                    raise PermissionDenied("On Hold users cannot update this request.")
+            elif not self._can_edit_request(request_obj):
                 raise PermissionDenied("Only current assignees can update this request.")
-        form_type = request.POST.get("form_type", "details")
         if form_type == "activity_log":
             return self._handle_activity_log_post(request, request_obj)
         if form_type == "status_log":
@@ -413,6 +416,8 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
 
     def _can_edit_request(self, request_obj):
         user = self.request.user
+        if user.role == User.Roles.ON_HOLD:
+            return False
         return user.role not in ENGINEER_ACCESS_ROLES or user.pk in {
             request_obj.engineer_id, request_obj.backup_engineer_id,
         }

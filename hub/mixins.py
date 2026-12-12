@@ -27,7 +27,9 @@ def can_manage_user(actor: User, target: User) -> bool:
 
 def can_update_request_status(user: User, primary_engineer_id: int | None) -> bool:
     """Allow the primary assignee or a management role to update status."""
-    return user.pk == primary_engineer_id or user.role in ADMIN_PANEL_ROLES
+    if user.role in ADMIN_PANEL_ROLES:
+        return True
+    return user.role != User.Roles.ON_HOLD and user.pk == primary_engineer_id
 
 
 def is_request_assignee(user: User, request_obj: 'Request') -> bool:
