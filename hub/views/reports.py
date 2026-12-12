@@ -161,6 +161,8 @@ class EngineerActivityLogView(EngineerRequiredMixin, LoginRequiredMixin, Templat
 
 
 class EngineerActivityLogDeleteView(EngineerRequiredMixin, LoginRequiredMixin, View):
+    required_roles: ClassVar[set[str]] = {User.Roles.ENGINEER, User.Roles.ADMIN}
+
     def post(self, request: HttpRequest, pk: int, *args: object, **kwargs: object) -> HttpResponse:
         """Delete an activity log only from the actor's own records."""
         log = legacy_views.get_object_or_404(

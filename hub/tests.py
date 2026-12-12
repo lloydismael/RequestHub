@@ -1710,6 +1710,54 @@ class OnHoldRoleTests(TestCase):
 
         self.assertEqual(view.get_object(), request_obj)
 
+    def test_on_hold_assignee_gets_read_only_request_management(self):
+        request_obj = Request.objects.create(
+            requestor=self.requestor,
+            account=self.account,
+            account_manager="Requestor On Hold",
+            product_category="Azure",
+            engagement_type=Request.Engagement.SUPPORT,
+            priority=Request.Priority.MEDIUM,
+            engineer=self.on_hold_engineer,
+        )
+        self.client.force_login(self.on_hold_engineer)
+        url = reverse("hub:request-manage-collab", args=[request_obj.pk])
+
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(page.context["request_read_only"])
+        self.assertIsNone(page.context["status_form"])
+
+        update = self.client.post(url, {"form_type": "details", "status": Request.Status.COMPLETED})
+        self.assertEqual(update.status_code, 403)
+        request_obj.refresh_from_db()
+        self.assertEqual(request_obj.status, Request.Status.ONGOING)
+
+    def test_on_hold_user_cannot_delete_activity_logs(self):
+        request_obj = Request.objects.create(
+            requestor=self.requestor,
+            account=self.account,
+            account_manager="Requestor On Hold",
+            product_category="Azure",
+            engagement_type=Request.Engagement.SUPPORT,
+            priority=Request.Priority.MEDIUM,
+            engineer=self.on_hold_engineer,
+        )
+        log = EngineerActivityLog.objects.create(
+            engineer=self.on_hold_engineer,
+            account=self.account,
+            request=request_obj,
+            request_date=date(2026, 1, 5),
+            actual_hours=Decimal("1.00"),
+            details="Historical on-hold activity.",
+        )
+        self.client.force_login(self.on_hold_engineer)
+
+        response = self.client.post(reverse("hub:activity-log-delete", args=[log.pk]))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(EngineerActivityLog.objects.filter(pk=log.pk).exists())
+
 
 class RequestActivityLogEditModalTests(TestCase):
     def setUp(self):

@@ -15,6 +15,7 @@ from capture_release_changelog import (
     CaptureError,
     _enhance_profile_avatar,
     _enhance_seasonal_login,
+    _inline_scripts,
     _render,
     _screenshot,
     _select_recipe,
@@ -132,6 +133,12 @@ class CaptureTests(unittest.TestCase):
         git(self.repo, "commit", "-m", "feat: add the Christmas canopy")
         chosen = _select_recipe(self.repo, {"sha": git(self.repo, "rev-parse", "HEAD"), "parent_sha": legacy}, [recipe])
         self.assertEqual([scene["fixture"] for scene in chosen["scenes"]], ["christmas_canopy", "repository_change"])
+
+    def test_inline_scripts_ignore_tag_case_spacing_and_external_scripts(self):
+        document = ("<SCRIPT nonce='x'>const toggle = 1;</SCRIPT >"
+                    "<script src='/a.js'>ignored()</script>"
+                    "<script>if (a < b) { run(); }</script\t\nbar>")
+        self.assertEqual(_inline_scripts(document), ["const toggle = 1;", "if (a < b) { run(); }"])
 
     def test_light_flow_default_captures_profile_and_sign_in(self):
         for name in ("accounts/migrations/0033_christmas_light_flow_default.py", "templates/accounts/login.html"):

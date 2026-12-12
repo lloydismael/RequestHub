@@ -1,3 +1,5 @@
 # Development/CI tooling only; never installed in the runtime image.
 pip-tools==7.6.2
 pip-audit==2.10.1
+# Transitive (via cachecontrol); floor keeps the Dependabot filelock advisories fixed.
+filelock>=4.3.0
