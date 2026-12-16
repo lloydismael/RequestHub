@@ -124,6 +124,45 @@ class MultipleSqrTests(MultipleSqrFixtures, TestCase):
         self.assertEqual(submission.sse_manhrs, Decimal(20))
         self.assertIsNone(submission.managed_support_amount)
 
+    def test_filing_requires_positive_sse_hours_for_applicable_scopes(self):
+        self.client.force_login(self.engineer)
+        url = reverse("hub:sqr")
+        for scope in ("Deployment Only", "On-Call Services", "Deployment and Project Management", "Training"):
+            for value in (None, "", "0", "-1"):
+                with self.subTest(scope=scope, value=value):
+                    payload = {**self.payload, "project_details": scope}
+                    if value is None:
+                        del payload["sse_manhrs"]
+                    else:
+                        payload["sse_manhrs"] = value
+                    response = self.client.post(url, payload)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("sse_manhrs", response.context["sqr_form"].errors)
+                    self.assertFalse(SqrSubmission.objects.exists())
+        response = self.client.post(url, {**self.payload, "sse_manhrs": "1"})
+        self.assertRedirects(response, url, fetch_redirect_response=False)
+        self.assertEqual(SqrSubmission.objects.get().sse_manhrs, Decimal(1))
+
+    def test_filing_allows_hidden_sse_hours_for_other_scopes(self):
+        self.client.force_login(self.engineer)
+        url = reverse("hub:sqr")
+        for scope in ("Maintenance", "Project Management"):
+            with self.subTest(scope=scope):
+                response = self.client.post(url, {**self.payload, "project_details": scope, "sse_manhrs": ""})
+                self.assertRedirects(response, url, fetch_redirect_response=False)
+                self.assertIsNone(SqrSubmission.objects.latest("pk").sse_manhrs)
+
+    def test_edit_still_accepts_blank_and_zero_sse_hours(self):
+        submission = self.create_sqr()
+        self.client.force_login(self.engineer)
+        url = reverse("hub:sqr-edit", args=[submission.pk])
+        for value, expected in (("", None), ("0", Decimal(0))):
+            with self.subTest(value=value):
+                response = self.client.post(url, {**self.payload, "sse_manhrs": value})
+                self.assertRedirects(response, reverse("hub:sqr"), fetch_redirect_response=False)
+                submission.refresh_from_db()
+                self.assertEqual(submission.sse_manhrs, expected)
+
     def test_invalid_post_retains_reusable_request(self):
         self.create_sqr()
         self.client.force_login(self.engineer)

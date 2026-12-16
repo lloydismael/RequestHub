@@ -284,7 +284,10 @@ class SqrListView(LoginRequiredMixin, TemplateView):
         form = kwargs.get("form")
         definition = get_definition("sqr_submission") if can_create else None
         if can_create and form is None:
-            form = SqrSubmissionForm(linked_requests=_sqr_link_choices(Request.objects.filter(engineer=user)), _form_editor_skip=True)
+            form = SqrSubmissionForm(
+                linked_requests=_sqr_link_choices(Request.objects.filter(engineer=user)),
+                require_sse_manhrs=True, _form_editor_skip=True,
+            )
             configure_form(form, definition=definition)
         edit_form = _make_sqr_edit_form(user, definition=definition) if can_create else None
 
@@ -380,7 +383,10 @@ class SqrListView(LoginRequiredMixin, TemplateView):
             messages.error(request, "Only engineers can submit SQR entries.")
             return redirect("hub:sqr")
 
-        form = SqrSubmissionForm(request.POST, linked_requests=_sqr_link_choices(Request.objects.filter(engineer=request.user)))
+        form = SqrSubmissionForm(
+            request.POST, linked_requests=_sqr_link_choices(Request.objects.filter(engineer=request.user)),
+            require_sse_manhrs=True,
+        )
         if form.is_valid():
             try:
                 with transaction.atomic():

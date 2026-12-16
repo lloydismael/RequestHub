@@ -22,6 +22,8 @@ Feature changes implemented; final acceptance and conditional release verificati
 ## SQR submission
 
 - Added **Training** to **Scope of Services** on New SQR Submission. It uses the existing SSE Manhrs behavior and does not set a Managed Support Service Amount. Historical Training submissions use the same stored value; no migration is needed.
+- New SQR filings now require SSE Manhrs greater than zero for scopes that show the field. Before this change, the field could be blank or zero. Maintenance and Project Management still hide it; edits and existing records are unchanged. Form and browser regressions cover both applicable and hidden scopes. Exact-revision before/after release evidence and visibility in **Notifications → Changelogs** remain pending the authorized release workflow; no release was published.
+- Removed the SSE Manhrs requirement hint and default Remarks guidance from the New SQR form. Validation, other help text, configured custom Remarks guidance, and edit-form guidance remain unchanged. Before/after release capture and Notifications publication remain pending.
 
 ## Shared Tracker filters
 
