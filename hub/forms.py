@@ -841,9 +841,17 @@ class SqrSubmissionForm(forms.ModelForm):
             }),
         }
 
-    def __init__(self, *args: Any, linked_requests: QuerySet[Request] | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, linked_requests: QuerySet[Request] | None = None,
+        require_sse_manhrs: bool = False, **kwargs: Any,
+    ) -> None:
         """Set field metadata using the caller's filing or edit scope from the start."""
         super().__init__(*args, **kwargs)
+        self.require_sse_manhrs = require_sse_manhrs
+        if require_sse_manhrs:
+            self.fields["sse_manhrs"].widget.attrs.update({
+                "min": "1", "required": "required", "aria-required": "true",
+            })
         if linked_requests is not None:
             self.fields["linked_request"].queryset = linked_requests
         required_fields = ("linked_request", "pm_esg_reviewer", "sqr_folder_link")
@@ -954,6 +962,10 @@ class SqrSubmissionForm(forms.ModelForm):
         hidden_sse_scopes = {self._normalize_scope(item) for item in self.HIDE_SSE_MANHRS_SCOPES}
         if normalized_scope in hidden_sse_scopes or normalized_scope not in sse_scopes:
             cleaned_data["sse_manhrs"] = None
+        elif self.require_sse_manhrs and "sse_manhrs" not in self.errors:
+            value = cleaned_data.get("sse_manhrs")
+            if value is None or value <= 0:
+                self.add_error("sse_manhrs", "Enter SSE Manhrs greater than 0.")
         return cleaned_data
 
 

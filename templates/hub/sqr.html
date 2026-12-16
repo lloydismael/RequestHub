@@ -1404,7 +1404,11 @@
                                 {% endfor %}
                             </datalist>
                         {% endif %}
-                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% if field.help_text %}
+                            {% if field.name != 'remarks' or field.help_text != 'Optional: identify the proposed option or add filing context. Hold reasons are entered separately by PM/Admin.' %}
+                                <div class="form-text">{{ field.help_text }}</div>
+                            {% endif %}
+                        {% endif %}
                         {% if field.errors %}
                             <div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>
                         {% endif %}

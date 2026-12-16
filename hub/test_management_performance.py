@@ -630,6 +630,7 @@ class ManagementEditorBrowserTests(StaticLiveServerTestCase):
         engineer = User.objects.create_user(username='sqr-browser-engineer', role=User.Roles.ENGINEER,
                                             must_change_password=False)
         schema = baseline_schema('sqr_submission')
+        next(field for field in schema['fields'] if field['key'] == 'remarks')['help_text'] = 'Custom remarks guidance.'
         schema['fields'].append({
             'key': 'custom_manager_note', 'type': 'text', 'label': 'Manager note', 'required': True,
             'condition': {'field': 'customer_contact', 'operator': 'not_empty'},
@@ -640,6 +641,7 @@ class ManagementEditorBrowserTests(StaticLiveServerTestCase):
             page.goto(self.live_server_url + reverse('hub:sqr'))
             page.locator('#new-sqr-btn').click()
             modal = page.locator('#create-sqr-form')
+            expect(modal.locator('[data-editor-field="remarks"] .form-text')).to_have_text('Custom remarks guidance.')
             department = modal.locator('#id_customer_company')
             manager = modal.locator('#id_customer_contact')
             note = modal.get_by_label('Manager note')
@@ -651,3 +653,38 @@ class ManagementEditorBrowserTests(StaticLiveServerTestCase):
             expect(manager).to_have_value('')
             expect(note).to_be_hidden()
             expect(note).to_be_disabled()
+
+    def test_new_sqr_requires_positive_hours_only_for_applicable_scopes(self):
+        from playwright.sync_api import expect
+
+        engineer = User.objects.create_user(username='sqr-hours-browser', role=User.Roles.ENGINEER,
+                                            must_change_password=False)
+        with self.browser_page(engineer) as page:
+            page.goto(self.live_server_url + reverse('hub:sqr'))
+            page.locator('#new-sqr-btn').click()
+            form = page.locator('#create-sqr-form')
+            scope = form.locator('#id_project_details')
+            hours = form.locator('#id_sse_manhrs')
+            expect(form.locator('[data-editor-field="sse_manhrs"] .form-text')).to_have_count(0)
+            expect(form.locator('[data-editor-field="remarks"] .form-text')).to_have_count(0)
+            expect(form.locator('[data-editor-field="linked_request"] .form-text')).to_be_visible()
+            expect(page.locator('#edit-sqr-form [data-editor-field="remarks"] .form-text')).to_have_text(
+                'Optional: identify the proposed option or add filing context. Hold reasons are entered separately by PM/Admin.'
+            )
+            expect(hours).to_be_disabled()
+            scope.select_option('Training')
+            expect(hours).to_be_visible()
+            expect(hours).to_have_js_property('required', True)
+            expect(hours).to_have_attribute('min', '1')
+            self.assertFalse(hours.evaluate('(input) => input.validity.valid'))
+            hours.fill('0')
+            self.assertFalse(hours.evaluate('(input) => input.validity.valid'))
+            hours.fill('1')
+            self.assertTrue(hours.evaluate('(input) => input.validity.valid'))
+            scope.select_option('Maintenance')
+            expect(hours).to_be_hidden()
+            expect(hours).to_be_disabled()
+            scope.select_option('Training')
+            expect(hours).to_be_enabled()
+            expect(hours).to_have_js_property('required', True)
+            expect(hours).to_have_value('')
