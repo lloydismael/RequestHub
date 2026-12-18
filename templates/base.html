@@ -50,7 +50,7 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}?v=30">
     {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'hub/form_runtime.css' %}">{% endif %}
     <link rel="stylesheet" href="{% static 'css/liquid-glass.css' %}?v=16">
-    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/liquid-glass-dashboard.css' %}?v=62">{% endif %}
+    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/liquid-glass-dashboard.css' %}?v=64">{% endif %}
     <!-- Ambient background layer renders below content; defer so it doesn't block first paint -->
     <link rel="stylesheet" href="{% static 'css/liquid-glass-ambient.css' %}?v=4" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="{% static 'css/liquid-glass-ambient.css' %}?v=4"></noscript>
@@ -96,7 +96,7 @@
     <nav class="navbar navbar-dark bg-gradient-primary shadow-sm{% if request.user.is_authenticated %} rh-primary-nav seasonal-lights{% endif %}" data-nav-surface="light" data-nav-default-surface="light" data-seasonal-lights-theme="christmas" aria-label="Main navigation">
         <div class="container-fluid">
             <a class="navbar-brand fw-semibold"{% if not request.user.is_authenticated %} href="{% url 'landing' %}"{% elif nav_route != 'hub:dashboard' %} href="{% url 'hub:dashboard' %}"{% endif %}>
-                <i class="bi bi-hexagon-half me-1" aria-hidden="true"></i><span>Request Hub</span>
+                <span>Request Hub</span>
             </a>
             {% if request.user.is_authenticated %}
                 <div class="rh-primary-nav__controls">
@@ -137,11 +137,8 @@
                             </form>
                         </div>
                     </div>
-                    <button class="navbar-toggler" type="button" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                        <span class="rh-primary-nav__menu-icon" aria-hidden="true"></span>
-                    </button>
                 </div>
-                <div class="rh-primary-nav__drawer" id="navbarNav">
+                <div class="rh-primary-nav__pages" id="navbarNav">
                     <ul class="navbar-nav" data-no-smooth>
                         {% include 'includes/primary_nav_item.html' with destination_route='hub:dashboard' label='Dashboard' icon='grid-fill' %}
                         {% if request.user.role == 'admin' or request.user.role == 'pm_esg' %}
@@ -398,11 +395,7 @@
             const menu = document.getElementById('nav-avatar-menu');
             if (!wrap || !trigger || !menu) return;
 
-            const navLinks = document.getElementById('navbarNav');
-            const navToggle = document.querySelector('[aria-controls="navbarNav"]');
             const nav = wrap.closest('.rh-primary-nav');
-            const controls = wrap.parentElement;
-            const brand = nav.querySelector('.navbar-brand');
             const isOpen = () => trigger.getAttribute('aria-expanded') === 'true';
             const fitMenu = () => {
                 const top = wrap.getBoundingClientRect().bottom;
@@ -423,44 +416,12 @@
                 menu.setAttribute('aria-hidden', 'true');
                 menu.inert = true;
             };
-            const navIsOpen = () => navToggle.getAttribute('aria-expanded') === 'true';
-            const setNavOpen = (open) => {
-                if (!open && navLinks.contains(document.activeElement)) navToggle.focus({ preventScroll: true });
-                navToggle.setAttribute('aria-expanded', String(open));
-                navLinks.classList.toggle('show', open);
-                navLinks.inert = !open;
-            };
-            const syncNavigation = () => {
-                const compact = navToggle.getClientRects().length > 0;
-                if (compact) {
-                    const style = getComputedStyle(nav);
-                    const containerStyle = getComputedStyle(navLinks.parentElement);
-                    const controlsHeight = Math.max(brand.offsetHeight, controls.offsetHeight);
-                    const chrome = controlsHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
-                        parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) +
-                        parseFloat(containerStyle.paddingTop) + parseFloat(containerStyle.paddingBottom);
-                    const size = `${chrome}px`;
-                    if (navLinks.style.getPropertyValue('--nav-chrome') !== size) {
-                        navLinks.style.setProperty('--nav-chrome', size);
-                    }
-                    setNavOpen(navIsOpen());
-                } else {
-                    navLinks.inert = false;
-                }
-                if (isOpen()) fitMenu();
-            };
-            syncNavigation();
-            if ('ResizeObserver' in window) {
-                const observer = new ResizeObserver(syncNavigation);
-                observer.observe(controls);
-                observer.observe(brand);
-            }
-            new MutationObserver(syncNavigation).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-            window.addEventListener('resize', syncNavigation);
-            window.addEventListener('pageshow', syncNavigation);
-            window.addEventListener('scroll', () => { if (isOpen()) fitMenu(); }, { passive: true });
+            const refitMenu = () => { if (isOpen()) fitMenu(); };
+            if ('ResizeObserver' in window) new ResizeObserver(refitMenu).observe(nav);
+            window.addEventListener('resize', refitMenu);
+            window.addEventListener('pageshow', refitMenu);
+            window.addEventListener('scroll', refitMenu, { passive: true });
 
-            navToggle.addEventListener('click', () => setNavOpen(!navIsOpen()));
             trigger.addEventListener('click', () => isOpen() ? close() : open());
             wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
             document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
@@ -469,9 +430,6 @@
                 if (isOpen()) {
                     if (menu.contains(document.activeElement)) trigger.focus({ preventScroll: true });
                     close();
-                } else if (navToggle.offsetWidth && navIsOpen() &&
-                        (document.activeElement === navToggle || navLinks.contains(document.activeElement))) {
-                    setNavOpen(false);
                 }
             });
         }());

@@ -17,8 +17,10 @@
 <div class="row g-4">
     <div class="{% if role == 'admin' %}col-12 col-xl-12{% elif role == 'engineer' %}col-12 col-xl-12{% else %}col-12{% endif %}">
         <div class="glass-card p-4 mb-5 glass-card--expanded lg-enter" data-lg-delay="0">
-            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
-                {% if role == 'engineer' %}
+            <div class="dashboard-request-header d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+                {% if role == 'admin' %}
+                    <h2 class="h5 mb-0"><i class="bi bi-inbox me-2" aria-hidden="true"></i>All Requests</h2>
+                {% elif role == 'engineer' %}
                     <ul class="nav nav-pills">
                         <li class="nav-item">
                             <a class="nav-link {% if active_tab != 'backup' and active_tab != 'report' %}active{% endif %}" href="?tab=assigned"><i class="bi bi-clipboard2-check-fill me-1"></i>Assigned Requests</a>

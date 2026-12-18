@@ -999,6 +999,27 @@ class MobileBrowserTests(SimpleTestCase):
             self.assertGreaterEqual(box['width'], 44)
         self.assertGreaterEqual(page.locator('p').evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 14)
 
+    def test_admin_request_toolbar_keeps_search_and_actions_visible(self):
+        fixture = {**self.context(), 'can_create_request': True, 'dashboard_search_query': 'sample',
+                   'requests_total_count': 12345, 'filter_toggle_link': '?filters=1'}
+        fixture['user'].christmas_default_overridden = True
+        fixture['user'].banner_gradient = 'slate'
+        for width, dark in ((320, True), (1280, False), (1280, True)):
+            with self.subTest(width=width, dark=dark):
+                page = self.page(width, template='hub/dashboard.html', fixture=fixture, dark=dark, mobile=width < 768)
+                toolbar = page.locator('.dashboard-toolbar')
+                search = toolbar.get_by_role('textbox')
+                count = toolbar.get_by_text('12345 matches')
+                self.assertLessEqual(search.bounding_box()['x'] + search.bounding_box()['width'], count.bounding_box()['x'])
+                self.assertLessEqual(toolbar.evaluate('el => el.scrollWidth - el.clientWidth'), 1)
+                if dark:
+                    for element in (toolbar.locator('..'), toolbar, count, toolbar.get_by_role('link', name='Toggle filters')):
+                        self.assertEqual(element.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
+                search.focus()
+                page.keyboard.press('Tab')
+                self.assertTrue(toolbar.get_by_role('button', name='New Request').evaluate(
+                    "el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'"))
+
     def test_dashboard_and_sqr_contain_scrolling_tables(self):
         for template in ('hub/dashboard.html', 'hub/sqr.html'):
             for width in (320, 390, 520, 600, 767, 768, 1280):
@@ -1170,17 +1191,16 @@ class MobileBrowserTests(SimpleTestCase):
 
     def test_navigation_remains_touch_and_keyboard_accessible(self):
         page = self.page(320, template='hub/dashboard.html')
-        toggle = page.locator('.navbar-toggler')
-        self.assertEqual(toggle.get_attribute('aria-label'), 'Toggle navigation')
         page.evaluate(self.navbar_script)
-        toggle.click()
-        page.locator('#navbarNav.show').wait_for()
-        self.assertEqual(toggle.get_attribute('aria-expanded'), 'true')
+        self.assertEqual(page.locator('.navbar-toggler').count(), 0)
+        dashboard = page.locator('#navbarNav').get_by_role('link', name='Dashboard')
+        dashboard.tap(trial=True)
         avatar = page.locator('#nav-avatar-trigger')
         self.assertGreaterEqual(avatar.bounding_box()['width'], 44)
         avatar.focus()
         page.keyboard.press('Tab')
-        self.assertTrue(toggle.evaluate('el => document.activeElement === el'))
+        self.assertTrue(dashboard.evaluate("el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'"))
+        self.assertEqual(dashboard.locator('.nav-label').evaluate('el => getComputedStyle(el).opacity'), '1')
         avatar.focus()
         page.keyboard.press('Enter')
         menu = page.locator('#nav-avatar-menu')
@@ -1242,13 +1262,10 @@ class MobileBrowserTests(SimpleTestCase):
             with self.subTest(cdn_available=cdn_available):
                 page, chart = self.page_with_pending_chart('hub/report.html', fixture, '/reports/')
                 page.wait_for_function('document.readyState === "interactive"')
-                toggle = page.get_by_role('button', name='Toggle navigation')
-                drawer = page.locator('#navbarNav')
-                toggle.click()
-                expect(toggle).to_have_attribute('aria-expanded', 'true')
-                expect(drawer.get_by_role('link', name='Dashboard', exact=True)).to_be_visible()
-                toggle.press('Enter')
-                expect(drawer).to_be_hidden()
+                dashboard = page.locator('#navbarNav').get_by_role('link', name='Dashboard', exact=True)
+                dashboard.click(trial=True)
+                dashboard.hover()
+                expect(dashboard.locator('.nav-label')).to_have_css('opacity', '1')
 
                 attention = page.get_by_role('article', name='Needs Attention')
                 attention.get_by_role('button', name='Load more').click()
@@ -1440,96 +1457,66 @@ class MobileBrowserTests(SimpleTestCase):
         page.evaluate(self.navbar_script)
         return page
 
-    def test_phone_and_profile_preview_keep_navigation_controls_on_one_row(self) -> None:
-        """Keep navigation controls together at narrow widths in both rendering paths."""
-        for width, preview, font_size in ((320, False, 16), (320, False, 20), (375, False, 16), (992, False, 16), (1440, True, 16)):
-            with self.subTest(width=width, preview=preview, font_size=font_size):
+    def test_phone_and_profile_preview_keep_header_and_fixed_navigation_in_reach(self):
+        for width, font_size in ((320, 16), (320, 20), (375, 16), (390, 16), (1440, 16)):
+            with self.subTest(width=width, font_size=font_size):
                 page = self.navigation_page(width, font_size=font_size)
-                if preview:
+                if width == 1440:
                     page.evaluate("Object.defineProperty(window, 'localStorage', {value: {getItem: () => 'mobile'}})")
                     page.evaluate(self.mode_script)
-                toggle = page.get_by_role('button', name='Toggle navigation')
-                toggle.click()
-                drawer = page.locator('#navbarNav.show')
-                drawer.wait_for()
                 boxes = [page.locator(selector).bounding_box() for selector in (
-                    '.navbar-brand', '.navbar .checkbox-label', '#nav-avatar-trigger', '.navbar-toggler',
+                    '.navbar-brand', '.navbar .checkbox-label', '#nav-avatar-trigger',
                 )]
-                self.assertLessEqual(max(box['y'] for box in boxes),
-                                     min(box['y'] + box['height'] for box in boxes), boxes)
+                self.assertLessEqual(max(box['y'] for box in boxes), min(box['y'] + box['height'] for box in boxes))
                 for left, right in itertools.pairwise(boxes):
                     self.assertLessEqual(left['x'] + left['width'], right['x'] + 1, boxes)
-                self.assertLessEqual(max(box['y'] + box['height'] for box in boxes), drawer.bounding_box()['y'])
                 for control in boxes[1:]:
                     self.assertGreaterEqual(min(control['height'], control['width']), 44)
+                pages = page.locator('#navbarNav')
+                dock = pages.bounding_box()
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
+                self.assertAlmostEqual(dock['y'] + dock['height'], page.viewport_size['height'], delta=12)
+                self.assertLessEqual(dock['width'], min(width, 390))
+                self.assertAlmostEqual(dock['x'] + dock['width'] / 2, width / 2, delta=1)
+                links = pages.get_by_role('link').all()
+                self.assertEqual(len(links), 6)
+                for link in links:
+                    box = link.bounding_box()
+                    icon = link.locator('.nav-icon').bounding_box()
+                    self.assertGreaterEqual(min(box['width'], box['height']), 44)
+                    self.assertAlmostEqual(icon['x'] + icon['width'] / 2, box['x'] + box['width'] / 2, delta=1)
+                    self.assertGreaterEqual(box['x'], dock['x'])
+                    self.assertLessEqual(box['x'] + box['width'], dock['x'] + dock['width'])
+                page.evaluate('window.scrollTo({top: document.body.scrollHeight, behavior: "instant"})')
+                self.assertGreater(page.evaluate('scrollY'), 0)
+                self.assertAlmostEqual(pages.bounding_box()['y'], dock['y'], delta=1)
+                self.assertLessEqual(page.locator('#request-hub-page').evaluate('el => el.getBoundingClientRect().bottom'), dock['y'])
 
-    def test_short_navigation_animates_through_intermediate_heights_in_both_directions(self):
-        page = self.navigation_page(640, 280, dark=True, seasonal=True, reduce_motion=False)
-        toggle = page.get_by_role('button', name='Toggle navigation')
-        sample = '''button => {
-            const drawer = document.getElementById(button.getAttribute('aria-controls'));
-            const height = () => drawer.getBoundingClientRect().height;
-            height();
-            button.click();
-            const animation = drawer.getAnimations().find(a => a.transitionProperty === 'grid-template-rows');
-            if (!animation) return [height(), height(), height()];
-            animation.pause();
-            const duration = animation.effect.getComputedTiming().duration;
-            const heights = [0, duration / 2, duration].map(time => {
-                animation.currentTime = time;
-                return height();
-            });
-            animation.finish();
-            return heights;
-        }'''
-        opening = toggle.evaluate(sample)
-        self.assertEqual(opening[0], 0, opening)
-        self.assertGreater(opening[1], opening[0], opening)
-        self.assertLess(opening[1], opening[2], opening)
-        nav = page.get_by_role('navigation', name='Main navigation').bounding_box()
-        self.assertLessEqual(nav['y'] + nav['height'], 280)
-        closing = toggle.evaluate(sample)
-        self.assertAlmostEqual(closing[0], opening[2], delta=1)
-        self.assertGreater(closing[0], closing[1], closing)
-        self.assertGreater(closing[1], closing[2], closing)
-        self.assertEqual(closing[2], 0, closing)
-
-    def test_compact_navigation_reverses_and_keeps_its_state_across_breakpoint(self):
-        page = self.navigation_page(640, 280, reduce_motion=False)
-        toggle = page.locator('.navbar-toggler')
-        drawer = page.locator('#navbarNav')
-        heights = toggle.evaluate('''button => {
-            const drawer = document.getElementById(button.getAttribute('aria-controls'));
-            const height = () => drawer.getBoundingClientRect().height;
-            height();
-            button.click();
-            const opening = drawer.getAnimations().find(a => a.transitionProperty === 'grid-template-rows');
-            if (opening) {
-                opening.pause();
-                opening.currentTime = opening.effect.getComputedTiming().duration / 3;
-            }
-            const before = height();
-            button.click();
-            return [before, height()];
+    def test_phone_dashboard_chat_does_not_cover_notifications(self):
+        fixture = self.context()
+        fixture['user'].show_chatbot = True
+        page = self.page(390, template='hub/dashboard.html', fixture=fixture)
+        dock = page.locator('#navbarNav')
+        toggle = page.locator('#ai-chat-toggle-btn').bounding_box()
+        self.assertLessEqual(toggle['y'] + toggle['height'], dock.bounding_box()['y'])
+        page.evaluate('''() => {
+            const base = document.createElement('base');
+            base.href = 'http://testserver/';
+            document.head.append(base);
         }''')
-        self.assertEqual(toggle.get_attribute('aria-expanded'), 'false')
-        self.assertAlmostEqual(*heights, delta=2)
-        reports = drawer.locator('a[href]').filter(has_text='Reports')
-        self.assertFalse(reports.evaluate('el => { el.focus(); return el === document.activeElement; }'))
-        page.set_viewport_size({'width': 1440, 'height': 460})
-        self.assertFalse(toggle.is_visible())
-        drawer.get_by_role('link', name='Reports').focus()
-        self.assertTrue(drawer.get_by_role('link', name='Reports').evaluate('el => el === document.activeElement'))
-        page.set_viewport_size({'width': 640, 'height': 280})
-        self.assertTrue(toggle.is_visible())
-        self.assertEqual(toggle.get_attribute('aria-expanded'), 'false')
-        page.wait_for_function("document.activeElement === document.querySelector('.navbar-toggler')")
-        self.assertFalse(reports.evaluate('el => { el.focus(); return el === document.activeElement; }'))
-        toggle.click()
-        page.set_viewport_size({'width': 1440, 'height': 460})
-        page.set_viewport_size({'width': 640, 'height': 280})
-        self.assertEqual(toggle.get_attribute('aria-expanded'), 'true')
-        drawer.get_by_role('link', name='Reports').wait_for()
+        page.route('http://testserver/notifications/', lambda route: route.fulfill(body='Notifications', content_type='text/html'))
+        dock.get_by_role('link', name='Notifications').tap()
+        page.wait_for_url('http://testserver/notifications/')
+
+    def test_navigation_keeps_focus_across_breakpoints(self):
+        page = self.navigation_page(640, 280, reduce_motion=False)
+        reports = page.locator('#navbarNav').get_by_role('link', name='Reports')
+        reports.focus()
+        for width in (1440, 1259, 390):
+            page.set_viewport_size({'width': width, 'height': 460})
+            page.wait_for_function("mobile => document.body.classList.contains('view-mobile') === mobile", arg=width < 768)
+            self.assertTrue(reports.evaluate('el => el === document.activeElement'))
+            self.assertEqual(reports.bounding_box()['y'] > 350, width < 768)
 
     def test_christmas_navigation_keeps_rounded_panel_corners_in_compact_layouts(self):
         for width, preview in ((640, False), (1037, False), (1440, False), (1440, True)):
@@ -1542,9 +1529,7 @@ class MobileBrowserTests(SimpleTestCase):
                 if width == 1440 and not preview:
                     self.assertGreaterEqual(nav.evaluate(radius), nav.bounding_box()['height'] / 2)
                     continue
-                toggle = page.get_by_role('button', name='Toggle navigation')
-                toggle.click()
-                self.assertLess(nav.evaluate(radius), toggle.bounding_box()['height'])
+                self.assertLess(nav.evaluate(radius), nav.bounding_box()['height'] / 2)
                 self.assertTrue(page.locator('#navbarNav').get_by_role('link', name='Reports').is_visible())
                 self.assertEqual(page.locator('#navbarNav').evaluate('el => el.getAnimations().length'), 0)
 
@@ -1562,58 +1547,45 @@ class MobileBrowserTests(SimpleTestCase):
         self.assertEqual(page.evaluate('scrollY'), 0)
         self.assertGreater(menu.evaluate('el => el.scrollTop'), 0)
         box = logout.bounding_box()
-        self.assertLessEqual(box['y'] + box['height'], 280)
+        self.assertLessEqual(box['y'] + box['height'], page.locator('#navbarNav').bounding_box()['y'])
         page.keyboard.press('Escape')
         self.assertTrue(avatar.evaluate('el => el === document.activeElement'))
         self.assertEqual(avatar.get_attribute('aria-expanded'), 'false')
         self.assertEqual(menu.get_by_role('button', name='Log Out').count(), 0)
 
     def test_navigation_fits_at_tablet_and_desktop_widths(self):
-        for width, font_size, compact in ((992, 16, True), (1200, 20, True), (1440, 16, False), (1440, 20, False)):
+        for width, font_size in ((768, 20), (992, 16), (1200, 20), (1259, 16), (1300, 16), (1300, 20), (1440, 20)):
             with self.subTest(width=width, font_size=font_size):
                 page = self.navigation_page(width, font_size=font_size)
-                toggle = page.get_by_role('button', name='Toggle navigation')
-                drawer = page.locator('#navbarNav')
-                self.assertEqual(toggle.is_visible(), compact)
-                if compact:
-                    self.assertFalse(drawer.is_visible())
-                    toggle.tap()
-                    drawer.wait_for()
-                nav = page.get_by_role('navigation', name='Main navigation').bounding_box()
-                notifications = drawer.get_by_role('link', name='Notifications', exact=False)
-                self.assertEqual(notifications.locator('[data-notification-count]').text_content(), '128')
-                for control in (notifications, page.locator('#nav-avatar-trigger')):
-                    box = control.bounding_box()
-                    self.assertGreaterEqual(box['x'], nav['x'])
-                    self.assertLessEqual(box['x'] + box['width'], nav['x'] + nav['width'], box)
-                if not compact:
-                    links = [link.bounding_box() for link in drawer.get_by_role('link').all()]
-                    self.assertAlmostEqual(max(box['y'] for box in links), min(box['y'] for box in links), delta=1)
+                pages = page.locator('#navbarNav')
+                notifications = pages.get_by_role('link', name='Notifications')
+                count = notifications.locator('[data-notification-count]')
+                self.assertEqual(count.inner_text(), '128')
+                self.assertTrue(count.is_visible())
+                label = notifications.locator('.nav-label')
+                self.assertEqual(label.evaluate('el => getComputedStyle(el).opacity'), '0' if width < 1300 else '1')
+                links = [link.bounding_box() for link in pages.get_by_role('link').all()]
+                self.assertEqual(len(links), 6)
+                self.assertAlmostEqual(max(box['y'] for box in links), min(box['y'] for box in links), delta=1)
+                brand = page.locator('.navbar-brand').bounding_box()
+                controls = page.locator('.rh-primary-nav__controls').bounding_box()
+                for left, right in itertools.pairwise([brand, *links, controls]):
+                    self.assertLessEqual(left['x'] + left['width'], right['x'] + 1)
+                self.assertLessEqual(controls['x'] + controls['width'], width)
 
-    def test_short_landscape_navigation_scrolls_to_keyboard_focused_links(self):
+    def test_short_landscape_navigation_reaches_every_link_without_scrolling(self):
         for width, height, seasonal in ((820, 260, False), (640, 280, True)):
             with self.subTest(width=width, height=height, seasonal=seasonal):
                 page = self.navigation_page(width, height, dark=True, seasonal=seasonal)
-                toggle = page.get_by_role('button', name='Toggle navigation')
-                toggle.focus()
-                page.keyboard.press('Enter')
-                drawer = page.locator('#navbarNav.show')
-                drawer.wait_for()
-                nav = page.get_by_role('navigation', name='Main navigation').bounding_box()
-                self.assertLessEqual(nav['y'] + nav['height'], height)
+                page.locator('#nav-avatar-trigger').focus()
                 for name in ('Dashboard', 'PPT', 'SQR', 'Management', 'Reports', 'Notifications'):
                     page.keyboard.press('Tab')
-                    link = drawer.get_by_role('link', name=name)
+                    link = page.locator('#navbarNav').get_by_role('link', name=name)
                     self.assertTrue(link.evaluate('el => document.activeElement === el'), name)
+                    box = link.bounding_box()
+                    self.assertGreaterEqual(box['y'], 0)
+                    self.assertLessEqual(box['y'] + box['height'], height)
                 self.assertEqual(page.evaluate('scrollY'), 0)
-                self.assertGreater(drawer.locator('.navbar-nav').evaluate('el => el.scrollTop'), 0)
-                box = link.bounding_box()
-                self.assertGreaterEqual(box['y'], 0)
-                self.assertLessEqual(box['y'] + box['height'], height)
-                page.keyboard.press('Escape')
-                page.locator('#navbarNav').wait_for(state='hidden')
-                self.assertEqual(toggle.get_attribute('aria-expanded'), 'false')
-                self.assertTrue(toggle.evaluate('el => document.activeElement === el'))
 
     def test_shared_pages_fit_phone_and_tablet_in_both_themes(self):
         for template in ('hub/management.html', 'hub/report.html', 'hub/notifications.html',

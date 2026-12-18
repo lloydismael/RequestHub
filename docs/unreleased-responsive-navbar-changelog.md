@@ -2,24 +2,34 @@
 
 ## Fixed
 
-- The signed-in navbar keeps the brand, theme switch, account button, and menu button on one row on phones and in Profile’s mobile preview. Tablets keep the compact menu until there’s room for inline links on wider screens.
-- The sticky menu eases open and closed, can reverse mid-animation, and remembers its compact state when resizing to desktop and back. It skips animation with reduced motion. The links and account dropdown scroll independently in short viewports, so Reports, Notifications, Settings, and Log Out stay reachable.
-- The current page stays highlighted but is no longer a link. PPT and SQR update that state when switching views. Other destinations and role permissions are unchanged.
-- The compact Christmas navbar uses rounded panel corners instead of a wide pill that cuts into the menu. The desktop pill is unchanged. The lights follow the menu as it resizes without restarting their twinkle animation.
-- The compact controls have 44px touch targets and visible focus. Escape closes the focused menu and returns focus to its button. The unread count sits beside the Notifications label instead of covering it.
-- The compact menu responds to the first click on Reports even while Chart.js is still loading. Navigation initializes before page content without changing how charts load.
+- Signed-in users can switch pages directly without opening a menu. At compact widths such as 1,259px, the navbar centers the permitted page icons between the Request Hub wordmark and the theme and account controls. Wide screens retain text labels from 81.25em (normally 1,300px).
+- Below 768px and in Profile’s mobile preview, the same icons stay in a fixed bottom bar. The page can scroll past the bar, and the chat button, mobile toasts and short-screen account menu leave space for it.
+- The current page stays highlighted but is not a link. PPT and SQR update that state when switching views. Role permissions, unread counts and account actions are unchanged.
+- Compact targets are at least 44px, with visible keyboard focus and labels on focus or hover. The Christmas header retains rounded compact corners, the desktop pill and seasonal lights. The brand is now a wordmark only, without the placeholder hexagon.
 
 ## Maintenance
 
-- Added Chromium coverage for narrow and short viewports, enlarged text, keyboard navigation, interrupted motion, breakpoint changes, reduced motion, and seasonal corners. Added regression checks for current destinations, PPT/SQR view changes, and Christmas light node reuse. Updated the seasonal Profile integration check to avoid depending on navbar class order.
-- Added a full-page Chromium regression that holds the Chart.js request open and verifies that a click opens the Reports menu and Enter closes it before the document finishes loading.
+- Removed the drawer button, animation and open/close logic. One shared list keeps the same links and keyboard focus across layout changes. Updated the dashboard stylesheet cache version.
+- Replaced drawer regressions with Chromium checks for direct touch and keyboard access, icon alignment, enlarged text, breakpoint changes, seasonal corners, unread counts, chat clearance and scrolling to the end of a page. The Reports check verifies navigation is usable while Chart.js is still pending.
+- Retained checks for current destinations, PPT/SQR view changes and Christmas light node reuse. The seasonal Profile integration check does not depend on navbar class order.
 - The navbar fix did not redesign Reports; that work is tracked in the [Reports release notes](unreleased-ppt-inspired-reports-changelog.md).
 
 ### Local browser checks
 
 The opt-in Chromium checks in [hub/test_mobile_ui.py](../hub/test_mobile_ui.py) render local templates without live network requests. With Playwright and Chromium installed, set `RUN_MOBILE_BROWSER_TESTS=1`, `MOBILE_BOOTSTRAP_CSS` to local Bootstrap 5.3.2 CSS, `MOBILE_BOOTSTRAP_JS` to its bundle, and `MOBILE_CHART_JS` to a local Chart.js 4.4.0 UMD bundle. Place the Bootstrap Icons 1.11.1 stylesheet (`bootstrap-icons.css`) and font (`bootstrap-icons.woff2`) next to the Bootstrap CSS. Run `python manage.py test hub.test_mobile_ui --settings=request_hub.settings_ci` in an isolated test environment. These checks do not replace real-device testing.
 
-## Before and after
+## Before and after: direct navigation
+
+| View | Before | After |
+| --- | --- | --- |
+| Compact, 1,259 × 360 | [Pages hidden behind the menu](../hub/changelog_assets/pending-responsive-navbar/direct-compact-before.png) | [Six inline admin icons and the unread count](../hub/changelog_assets/pending-responsive-navbar/direct-compact-after.png) |
+| Phone, 390 × 760 | [Menu button in the header](../hub/changelog_assets/pending-responsive-navbar/direct-phone-before.png) | [Fixed bottom bar with Reports selected](../hub/changelog_assets/pending-responsive-navbar/direct-phone-after.png) |
+
+[Capture metadata and SHA-256 checksums](../hub/changelog_assets/pending-responsive-navbar/direct-navigation.json) cover both working-tree comparisons. Each uses the same synthetic Reports page with 128 unread items. Neither image represents a published revision.
+
+### Earlier drawer work (superseded)
+
+These historical comparisons document intermediate fixes, not the current navigation.
 
 | View | Before | After |
 | --- | --- | --- |
@@ -34,7 +44,13 @@ The [original capture metadata](../hub/changelog_assets/pending-responsive-navba
 
 ## Verification and release handoff
 
+- Direct navigation passed 24 focused Django and Chromium checks across 320–1,440px, including Profile preview, light and dark themes, short landscape screens and 20px root text. Offline taps reached Reports from Dashboard and SQR, and Notifications with chat enabled.
+- Three isolated Notifications checks passed with disposable in-memory SQLite and session-only adapters for PostgreSQL index ordering and JSON containment. A signed-in reader could not see either draft or access its images. After test publication, **Notifications → Changelogs** showed both comparisons and their captions. All four served PNGs matched the recorded hashes.
+- No live release was published. After commit, bind or regenerate the two direct-navigation pairs against the exact first-parent and change revisions using the [release changelog workflow](cd-workflow-testing.md#preparing-screenshot-evidence). Recheck the published entry in Notifications.
+
+### Historical verification (superseded drawer)
+
 - The original layout pass covered 219 Django and Chromium checks and 94 JavaScript checks. The motion follow-up passed 31 focused Django/Chromium checks on disposable PostgreSQL and 87 JavaScript checks. Chromium measured a 28px compact Christmas corner radius, a non-actionable PPT item, and a landscape navbar that moves from 244px open through 162px at 80 ms to 78px closed. A live probe confirmed that the updated SVG, bulbs, and twinkle animations remain connected as the drawer changes height.
 - The toggle follow-up passed 54 focused Django and Chromium checks and 20 companion JavaScript checks. Under the same pending Chart.js request, the first click left the drawer at 0px before the fix and opened it to 286px after the fix. The regression also verifies keyboard close before the request finishes.
 - Verified all six pairs in **Notifications → Changelogs** with a synthetic entry in the disposable database. A signed-in reader could not see the draft or retrieve its images. After test publication, all captions and twelve PNGs were available.
-- No real release was published. Once the change is committed, bind or regenerate the evidence against the exact first-parent and change revisions using the [release changelog workflow](cd-workflow-testing.md#preparing-screenshot-evidence). For the toggle pair, run page scripts and hold Chart.js open in both revisions. Recheck the published entry in Notifications.
+- The earlier toggle pair was captured with page scripts running and Chart.js held open in both versions. It does not represent the final design.
