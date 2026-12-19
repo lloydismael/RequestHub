@@ -2,6 +2,12 @@
 
 Start at **Dashboard**. What you can see and change depends on your role and the work assigned to you. Open **Notifications** for assignments, mentions, and release notes.
 
+## Notifications
+
+**Activity** opens on unread notifications. Choose **All** or **Read** to include older activity, then narrow the list by category. A dot on the category icon marks unread items. Use the request link to follow an update, the checkmark to mark it read, or **Reset** to return to the unread list.
+
+**Changelogs** lists published updates. Expand a visual change to compare before and after, then select a screenshot to see it full size.
+
 ## Seasonal sign-in
 
 When the Christmas sign-in theme is active, the lights run at full speed and snow falls in both appearances. Dark appearance also adds colored reflections from the bulbs. Drag the cord along the top or bottom of the card. Snow pauses while the tab is hidden or a theme change is in progress. If your system requests reduced motion, the scene stays still. Below 480 px, snow remains but the cord and bulbs are hidden.
@@ -10,7 +16,7 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 1. **Submit.** Choose an account, engagement type, product category, priority, and requested start date. Request Hub assigns a reference code.
 2. **Assign.** An Admin or PM-ESG assigns the primary engineer and, when needed, a backup. The SLA due date adds **5 working days** for Medium priority or **3** for High, skipping weekends.
-3. **Deliver.** The primary engineer acknowledges the assignment and records progress. Current assignees can post updates within their permissions, and eligible engineers can log billable or non-billable hours.
+3. **Deliver.** On **Manage Request**, check **Current stage** and **Next action**. A request can have **Ongoing** status while its stage is still **Assigned**. The primary owner selects **Acknowledge request**, then sends the email from the draft that opens. Managers can use **Follow up** to start an update or **Reassign** to open the assignment field. Review and select **Post update** or **Save changes** to apply it. Open **Edit details** for the full form or **Related Activity Logs** to review hours. Engineers and admins with edit access can select **Add Activity Logs** in the header without expanding the logs.
 4. **Close and review.** The primary engineer or an authorized management role marks the request complete. A request may have multiple linked Service Quotation Requests (SQRs). Linking a request is optional when filing an SQR.
 
 ### Updates and mentions
@@ -34,11 +40,12 @@ Record-specific assignment and review rules still apply. The application’s **A
 ## Dashboards and reports
 
 - **Dashboard:** Open a request from its reference code. Engineers can switch between primary and backup assignments.
-- **Operational Reports:** Compare created and completed requests, see work needing attention, and review assignment trends.
-- **Activity Logs Reports:** Review monthly hours, billable share, and work location. Available actions depend on your role.
-- **Filters** shows the selected period even when collapsed. **Export CSV** uses that period. Select **Load more** for all results in a capped card and **View chart values** for exact values.
+- **Operational:** Review active, completed and unassigned requests and the on-time rate. **Overdue** means due before today. **Due in 7 days** includes today through seven days from now. **Other active** covers later deadlines and requests without a due date. Unassigned work can fall in any of these groups.
+- **Activity Logs:** Review total hours, billable hours, entries and accounts. Utilisation is the billable share of total hours. A dash means no hours were logged. Page through the detailed logs and edit entries where your role permits.
+- **Filters** shows the selected months even when collapsed. Switching views and choosing **Export CSV** keep that period.
+- Switch between **Bars** and **Table** in a ranking card. **Load more** opens the full ranking beyond the first five, including all activity accounts. **View chart values** shows exact figures. In **Needs Attention**, **Load more** shows up to ten urgent requests.
 
-See [chart conventions](unreleased-chart-consistency-changelog.md#chart-conventions), [Reports details](unreleased-ppt-inspired-reports-changelog.md), and [responsive navigation](unreleased-responsive-navbar-changelog.md).
+See [chart conventions](unreleased-chart-consistency-changelog.md#chart-conventions), [Reports details](unreleased-reports-overview-changelog.md), and [responsive navigation](unreleased-responsive-navbar-changelog.md).
 
 ## Quotations and project performance
 

@@ -12,24 +12,20 @@
         engineer-dashboard
     {% endif %}
 {% endblock %}
-{% block extra_head %}{% if is_requestor_ui or role == 'engineer' and active_tab == 'report' %}<link rel="stylesheet" href="{% static 'css/charts.css' %}">{% endif %}{% endblock %}
+{% block extra_head %}
+    {% if role == 'engineer' %}<link rel="stylesheet" href="{% static 'css/engineer-dashboard.css' %}">{% endif %}
+    {% if is_requestor_ui %}<link rel="stylesheet" href="{% static 'css/charts.css' %}">{% endif %}
+{% endblock %}
 {% block content %}
+{% if role == 'engineer' %}
+    {% include 'hub/partials/engineer_dashboard.html' %}
+{% else %}
 <div class="row g-4">
-    <div class="{% if role == 'admin' %}col-12 col-xl-12{% elif role == 'engineer' %}col-12 col-xl-12{% else %}col-12{% endif %}">
+    <div class="{% if role == 'admin' %}col-12 col-xl-12{% else %}col-12{% endif %}">
         <div class="glass-card p-4 mb-5 glass-card--expanded lg-enter" data-lg-delay="0">
-            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
-                {% if role == 'engineer' %}
-                    <ul class="nav nav-pills">
-                        <li class="nav-item">
-                            <a class="nav-link {% if active_tab != 'backup' and active_tab != 'report' %}active{% endif %}" href="?tab=assigned"><i class="bi bi-clipboard2-check-fill me-1"></i>Assigned Requests</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if active_tab == 'backup' %}active{% endif %}" href="?tab=backup"><i class="bi bi-shield-check me-1"></i>Backup Requests</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link {% if active_tab == 'report' %}active{% endif %}" href="?tab=report"><i class="bi bi-bar-chart-line-fill me-1"></i>Report Request Graph</a>
-                        </li>
-                    </ul>
+            <div class="dashboard-request-header d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+                {% if role == 'admin' %}
+                    <h2 class="h5 mb-0"><i class="bi bi-inbox me-2" aria-hidden="true"></i>All Requests</h2>
                 {% else %}
                     {% if is_pm_esg %}
                         <ul class="nav nav-pills">
@@ -111,80 +107,6 @@
             {% endif %}
             {% if role == 'admin' %}
                 {% include "hub/partials/dashboard_admin_metrics.html" %}
-            {% elif role == 'engineer' %}
-                {% if active_tab == 'report' %}
-                    <div class="row g-4 mt-2 mb-5">
-                        <div class="col-12 col-md-4">
-                            <div class="glass-card p-4 h-100 text-center border-0 shadow-sm">
-                                <h3 class="h6 text-secondary fw-semibold text-uppercase mb-3">Avg Acknowledgement Response Time</h3>
-                                <div class="fs-1 fw-bold text-primary">{{ engineer_report_data.avg_ack_time }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <div class="glass-card p-4 h-100 text-center border-0 shadow-sm">
-                                <h3 class="h6 text-secondary fw-semibold text-uppercase mb-3">Avg Request Resolution Time</h3>
-                                <div class="fs-1 fw-bold text-success">{{ engineer_report_data.avg_resolution_time }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <div class="glass-card p-4 h-100 text-center border-0 shadow-sm">
-                                <h3 class="h6 text-secondary fw-semibold text-uppercase mb-3">Avg Requests Per Week</h3>
-                                <div class="fs-1 fw-bold text-warning">{{ engineer_report_data.avg_requests_per_week }}</div>
-                            </div>
-                        </div>
-                        <div class="col-12 mt-4">
-                            <div class="glass-card rh-chart-card">
-                                <div class="d-flex flex-wrap justify-content-between align-items-start align-items-md-center gap-2 mb-3">
-                                    <div>
-                                        <h3 class="h5 mb-1 text-secondary fw-semibold">Count of Requests by Requestor</h3>
-                                        <p class="small text-muted mb-0">Assigned requests grouped by who raised them. View chart values for exact counts and shares.</p>
-                                    </div>
-                                    <div class="d-flex flex-wrap gap-2" id="engineer-requestor-chart-summary" aria-hidden="true">
-                                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle px-3 py-2" data-summary="total">Total: 0</span>
-                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-2" data-summary="top">Top: &mdash;</span>
-                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2" data-summary="requestors">Requestors: 0</span>
-                                    </div>
-                                </div>
-                                {% include "hub/partials/chart_plot.html" with chart_id="engineer-requestor-chart" title="Count of Requests by Requestor" unit="Requests" only %}
-                            </div>
-                        </div>
-                    </div>
-                {% else %}
-                    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4 dashboard-metrics">
-                        <div class="col">
-                        <a href="{{ metric_links.ongoing }}" class="dashboard-metric-card-link d-block text-decoration-none text-reset" role="button" aria-pressed="{% if active_metric_filter == 'ongoing' %}true{% else %}false{% endif %}">
-                            <div class="dashboard-metric-card {% if active_metric_filter == 'ongoing' %}dashboard-metric-card--active{% endif %}">
-                                <span class="dashboard-metric-card__label">Ongoing</span>
-                                <span class="dashboard-metric-card__value">{{ metrics.ongoing }}</span>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col">
-                        <a href="{{ metric_links.due_soon }}" class="dashboard-metric-card-link d-block text-decoration-none text-reset" role="button" aria-pressed="{% if active_metric_filter == 'due_soon' %}true{% else %}false{% endif %}">
-                            <div class="dashboard-metric-card {% if active_metric_filter == 'due_soon' %}dashboard-metric-card--active{% endif %}">
-                                <span class="dashboard-metric-card__label">Due Soon</span>
-                                <span class="dashboard-metric-card__value">{{ metrics.due_soon }}</span>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col">
-                        <a href="{{ metric_links.overdue }}" class="dashboard-metric-card-link d-block text-decoration-none text-reset" role="button" aria-pressed="{% if active_metric_filter == 'overdue' %}true{% else %}false{% endif %}">
-                            <div class="dashboard-metric-card {% if active_metric_filter == 'overdue' %}dashboard-metric-card--active{% endif %}">
-                                <span class="dashboard-metric-card__label">Overdue</span>
-                                <span class="dashboard-metric-card__value">{{ metrics.overdue }}</span>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col">
-                        <a href="{{ metric_links.completed }}" class="dashboard-metric-card-link d-block text-decoration-none text-reset" role="button" aria-pressed="{% if active_metric_filter == 'completed' %}true{% else %}false{% endif %}">
-                            <div class="dashboard-metric-card {% if active_metric_filter == 'completed' %}dashboard-metric-card--active{% endif %}">
-                                <span class="dashboard-metric-card__label">Completed</span>
-                                <span class="dashboard-metric-card__value">{{ metrics.completed }}</span>
-                            </div>
-                        </a>
-                    </div>
-                </div>
-                {% endif %}
             {% elif is_requestor_ui %}
                 <div class="row row-cols-1 row-cols-sm-2 g-3 mb-4 dashboard-metrics">
                     <div class="col">
@@ -280,7 +202,6 @@
                     </div>
                 </form>
             {% endif %}
-            {% if role != 'engineer' or active_tab != 'report' %}
             {% if requests_list_limited and not page_obj %}
             <div class="alert alert-info border-0 py-2 px-3 mb-3 small" role="status">Showing {{ requests_displayed_count }} of {{ requests_total_count }} matching requests.</div>
             {% endif %}
@@ -345,8 +266,6 @@
                                         {% endif %}
                                     </a>
                                 </th>
-                            {% elif role == 'engineer' %}
-                                <th>Requestor</th>
                             {% elif is_requestor_ui %}
                                 {% if is_pm_ess %}
                                     <th>Requestor</th>
@@ -457,7 +376,6 @@
                 </table>
             </div>
             {% include 'hub/partials/pagination.html' with pagination_id='dashboard-live-pagination' %}
-            {% endif %}
             {% if is_requestor_ui %}
                     </div>
                     <div class="tab-pane" id="request-report-graph-pane" role="tabpanel" aria-labelledby="request-report-graph-tab" tabindex="0">
@@ -493,6 +411,7 @@
         </div>
     </div>
 </div>
+{% endif %}
 {% if is_requestor_ui or can_create_request %}
     <div class="requestor-modal" id="create-request-modal" aria-hidden="true" data-open-on-load="{% if form_has_errors %}true{% else %}false{% endif %}">
         <div class="requestor-modal__backdrop" id="create-request-backdrop"></div>
@@ -1179,11 +1098,8 @@
     </script>
 {% endif %}
 
-{% if role == 'engineer' and active_tab == 'report' and engineer_report_data %}
-    {{ engineer_report_data|json_script:"engineer-report-data" }}
-{% endif %}
-
-{% if role == 'engineer' %}
+{% if role == 'engineer' and active_tab != 'report' %}
+    <script src="{% static 'js/engineer-queue.js' %}" defer></script>
     <script>
         (function () {
             const timers = document.querySelectorAll('[data-ack-timer]');
@@ -1307,7 +1223,7 @@
 {% endblock %}
 
 {% block page_scripts %}
-{% if is_requestor_ui or role == 'engineer' and active_tab == 'report' and engineer_report_data %}
+{% if is_requestor_ui %}
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
     <script src="{% static 'js/chart-values.js' %}" defer></script>
     <script src="{% static 'js/chart-theme.js' %}" defer></script>

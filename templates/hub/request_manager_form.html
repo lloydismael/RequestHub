@@ -4,7 +4,8 @@
 {% block title %}Manage Request {{ object.reference_code }} · Request Hub{% endblock %}
 {% block body_class %}request-manager-page{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/request-progress.css' %}">
+    <link rel="stylesheet" href="{% static 'css/request-progress.css' %}?v=2">
+    <script src="{% static 'js/request-actions.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -19,11 +20,7 @@
                     <i class="bi bi-building"></i>
                     {{ object.account.name|default:"—" }}
                 </span>
-                <span class="rmf-meta-chip rmf-meta-chip--date">
-                    <i class="bi bi-calendar3"></i>
-                    {{ object.created_at|timezone:"Asia/Manila"|date:"M d, Y" }}
-                </span>
-                <span class="rmf-status-dot rmf-status-dot--{{ object.status }}">{{ object.get_status_display }}</span>
+                <a class="rmf-back-link" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back</a>
                 {% for linked_sqr in linked_sqrs %}
                 <a href="{% url 'hub:sqr' %}" class="rmf-meta-chip rmf-meta-chip--sqr text-decoration-none" aria-label="View linked SQR {{ linked_sqr.reference_code }}">
                     <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
@@ -33,60 +30,48 @@
             </div>
         </div>
     </div>
+    <div class="rmf-summary">
+        <div>Request status <span class="rmf-status-dot rmf-status-dot--{{ object.status }}">{{ object.get_status_display }}</span></div>
+        {% if lifecycle %}<div>Current stage: <strong>{{ lifecycle.current_stage_label }}</strong></div>{% endif %}
+        <div>Due date <strong>{{ object.due_date|date:"M j, Y"|default:"Not set" }}</strong></div>
+    </div>
 </div>
 
 {% if lifecycle %}
 <section class="rmf-card rmf-progress-card mb-4" aria-labelledby="request-progress-title">
-    <div class="rmf-card__header">
-        <div class="rmf-card__header-icon rmf-card__header-icon--progress">
-            <i class="bi bi-signpost-split" aria-hidden="true"></i>
-        </div>
-        <div>
-            <h2 class="rmf-card__header-title mb-0" id="request-progress-title">Request progress</h2>
-            <div class="rmf-card__header-sub">Current stage: <strong>{{ lifecycle.current_stage_label }}</strong></div>
-        </div>
-    </div>
+    <h2 id="request-progress-title" class="visually-hidden">Request progress</h2>
+    {% include 'hub/partials/request_action.html' %}
     <div class="rmf-progress__body">
         <ol class="rmf-progress__list" aria-label="Request lifecycle stages">
             {% for stage in lifecycle.stages %}
             <li class="rmf-progress__step rmf-progress__step--{{ stage.state }}"{% if stage.is_current %} aria-current="step"{% endif %}>
-                <span class="rmf-progress__marker" aria-hidden="true">
-                    {% if stage.is_complete %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}
-                </span>
-                <span class="rmf-progress__content">
-                    <span class="rmf-progress__label">{{ stage.label }}</span>
-                    <span class="rmf-progress__state">{{ stage.state_label }}</span>
-                </span>
+                <button type="button" class="rmf-stage" popovertarget="stage-{{ stage.value }}">
+                    <span class="rmf-progress__marker" aria-hidden="true">
+                        {% if stage.is_complete %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}
+                    </span>
+                    <span class="rmf-progress__content">
+                        <span class="rmf-progress__label">{{ stage.label }}</span>
+                        <span class="rmf-progress__state">{{ stage.state_label }}</span>
+                    </span>
+                </button>
+                <div class="rmf-card rmf-stage-info" id="stage-{{ stage.value }}" popover>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <strong>{{ stage.label }} · {{ stage.state_label }}</strong>
+                        <button type="button" class="btn btn-sm" aria-label="Close stage details" popovertarget="stage-{{ stage.value }}" popovertargetaction="hide"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                    </div>
+                    {% if stage.value == 'created' %}The request is submitted for assignment.
+                    {% elif stage.value == 'assigned' %}The primary owner is responsible for confirming receipt.
+                    {% elif stage.value == 'acknowledged' %}The owner confirms receipt and sends the acknowledgement email.
+                    {% elif stage.value == 'ongoing' %}Work begins after acknowledgement. The request status can already be Ongoing before this stage.
+                    {% else %}Work is complete and no further action is pending.{% endif %}
+                </div>
             </li>
             {% endfor %}
         </ol>
 
-        <aside class="rmf-progress__action" aria-labelledby="current-action-title">
-            <div class="rmf-progress__eyebrow" id="current-action-title">Current action</div>
-            <p class="rmf-progress__action-text">{{ lifecycle.current_action_label }}</p>
-            <div class="rmf-progress__owner"><i class="bi bi-person-circle" aria-hidden="true"></i><span><strong>Owner:</strong> {{ lifecycle.current_owner_label }}</span></div>
-            {% if lifecycle.backup_support_label %}
-            <div class="rmf-progress__support"><strong>Backup support:</strong> {{ lifecycle.backup_support_label }}</div>
-            {% endif %}
-            {% if lifecycle.can_acknowledge or lifecycle.acknowledge_sent %}
-            <form method="post" action="{{ lifecycle.acknowledge_url }}" class="mt-3">
-                {% csrf_token %}
-                <input type="hidden" name="assignment_revision" value="{{ lifecycle.assignment_revision }}">
-                <button
-                    class="btn btn-primary"
-                    type="submit"
-                    {% if lifecycle.acknowledge_sent %}disabled aria-disabled="true" title="Acknowledgement already sent for this assignment."{% endif %}
-                >
-                    <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>
-                    {% if lifecycle.acknowledge_sent %}Acknowledgement sent{% else %}Acknowledge request{% endif %}
-                </button>
-            </form>
-            {% endif %}
-        </aside>
-
         {% if lifecycle.events %}
         <details class="rmf-progress-history">
-            <summary>Progress history ({{ lifecycle.events|length }})</summary>
+            <summary><i class="bi bi-clock-history me-1" aria-hidden="true"></i><span class="visually-hidden">Progress </span>History ({{ lifecycle.events|length }})</summary>
             <ol class="rmf-progress-history__list">
                 {% for event in lifecycle.events %}
                 <li>
@@ -108,23 +93,21 @@
 {% endif %}
 
 {# ── Two-column layout ── #}
-<div class="row g-4 align-items-start">
+<div class="rmf-workspace">
 
     {# ── LEFT: Details form ── #}
-    <div class="col-lg-7 d-flex flex-column">
+    <div>
         <div class="rmf-card rmf-card--details">
-            <div class="rmf-card__header">
-                <div class="rmf-card__header-icon">
-                    <i class="bi bi-pencil-square"></i>
-                </div>
-                <div>
-                    <div class="rmf-card__header-title">Request Details</div>
-                </div>
-            </div>
-
             {% if request_read_only %}
                 <p class="alert alert-info mx-3 mt-3">Read-only request: only current assignees can make updates.</p>
             {% endif %}
+            <details id="request-details"{% if form.errors %} open{% endif %}>
+            <summary class="rmf-card__header">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <span class="rmf-card__header-title">Request Details</span>
+                <span class="rmf-edit-label ms-auto"><i class="bi bi-pencil me-1" aria-hidden="true"></i>{% if request_read_only %}View fields{% else %}Edit details{% endif %}</span>
+                <span class="rmf-hide-label ms-auto">Hide fields <i class="bi bi-chevron-up" aria-hidden="true"></i></span>
+            </summary>
             <form method="post" novalidate class="rmf-form">
                 {% csrf_token %}
                 <input type="hidden" name="form_type" value="details">
@@ -310,11 +293,29 @@
                     </a>
                 </div>
             </form>
+            </details>
+            <dl class="rmf-overview">
+                {% if form.description and not form.description|form_editor_initially_hidden %}
+                <div class="rmf-overview__description"><dt>{{ form.description.label }}</dt><dd>{{ object.description|default:"No description provided." }}</dd></div>
+                {% endif %}
+                {% if not form.requestor or not form.requestor|form_editor_initially_hidden %}
+                <div><dt><i class="bi bi-person" aria-hidden="true"></i> Requestor</dt><dd>{{ object.requestor.get_full_name|default:object.requestor.username }}</dd></div>
+                {% endif %}
+                {% if form.product_category and not form.product_category|form_editor_initially_hidden %}
+                <div><dt><i class="bi bi-box" aria-hidden="true"></i> {{ form.product_category.label }}</dt><dd>{{ object.get_product_category_display|default:"—" }}</dd></div>
+                {% endif %}
+                <div><dt><i class="bi bi-calendar3" aria-hidden="true"></i> Request date</dt><dd>{{ object.start_date|date:"M j, Y" }}</dd></div>
+                {% if form.priority and not form.priority|form_editor_initially_hidden %}
+                    {% if not form.engagement_type or object.engagement_type == 'support' %}
+                    <div><dt><i class="bi bi-flag" aria-hidden="true"></i> {{ form.priority.label }}</dt><dd>{{ object.get_priority_display }}</dd></div>
+                    {% endif %}
+                {% endif %}
+            </dl>
         </div>
     </div>
 
     {# ── RIGHT: Status + Log ── #}
-    <div class="col-lg-5 d-flex flex-column">
+    <div class="rmf-workspace__updates">
 
         {# Status card #}
         {% if status_form %}
@@ -366,7 +367,7 @@
                     <i class="bi bi-chat-left-text"></i>
                 </div>
                 <div>
-                    <div class="rmf-card__header-title">Updates</div>
+                    <h2 class="rmf-card__header-title mb-0">Updates <span class="rmf-update-count">{{ status_logs|length }}</span></h2>
                 </div>
             </div>
 
@@ -400,7 +401,7 @@
             {% endif %}
 
             {% if not request_read_only %}
-            <form method="post" class="rmf-log-form" novalidate>
+            <form method="post" id="request-update" class="rmf-log-form" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="form_type" value="status_log">
                 <div class="rmf-log-form__field">
@@ -416,17 +417,22 @@
             {% endif %}
         </div>
 
-        <div class="rmf-card mt-4">
-            <div class="rmf-card__header">
-                <div class="rmf-card__header-icon">
-                    <i class="bi bi-clock-history"></i>
-                </div>
-                <div>
-                    <div class="rmf-card__header-title">Related Activity Logs</div>
-                </div>
-            </div>
+    </div>
 
-            <div class="px-3 pb-3">
+    <details class="rmf-card rmf-activity"{% if editing_activity_log %} open{% endif %}>
+        <summary class="rmf-card__header">
+            <i class="bi bi-activity" aria-hidden="true"></i>
+            <span class="rmf-card__header-title me-auto">Related Activity Logs <span class="rmf-update-count">{{ related_activity_summary.count|default:0 }}</span></span>
+            {% if not request_read_only %}
+                {% if request.user.role == 'engineer' or request.user.role == 'admin' %}
+                    <a href="{% url 'hub:activity-logs' %}?request={{ object.pk }}" class="btn btn-primary btn-sm request-activity-empty-state__action">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i>Add Activity Logs
+                    </a>
+                {% endif %}
+            {% endif %}
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </summary>
+        <div class="p-3">
                 <div class="row g-2 mb-3">
                     <div class="col-sm-4">
                         <div class="request-activity-stat-card border rounded-3 p-3 h-100">
@@ -447,16 +453,6 @@
                         </div>
                     </div>
                 </div>
-
-                {% if not request_read_only %}
-                {% if request.user.role == 'engineer' or request.user.role == 'admin' %}
-                <div class="d-flex justify-content-end mb-3">
-                    <a href="{% url 'hub:activity-logs' %}?request={{ object.pk }}" class="btn btn-primary btn-sm request-activity-empty-state__action">
-                        <i class="bi bi-plus-circle me-1"></i>Add Activity Logs
-                    </a>
-                </div>
-                {% endif %}
-                {% endif %}
 
                 {% if related_activity_logs %}
                     <div class="table-responsive request-activity-table-wrap">
@@ -526,9 +522,8 @@
                         <div class="text-muted small">No activity logs are linked to this request yet.</div>
                     </div>
                 {% endif %}
-            </div>
         </div>
-    </div>
+    </details>
 </div>
 
 <div class="requestor-modal" id="request-activity-edit-modal" aria-hidden="true" data-open-on-load="{% if editing_activity_log and activity_form %}true{% else %}false{% endif %}">

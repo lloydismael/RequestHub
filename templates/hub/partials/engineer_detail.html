@@ -1,0 +1,36 @@
+<article id="request-{{ item.pk }}" {% if not forloop.first %}hidden{% endif %}>
+    <div class="eq-between">
+        <a class="eq-id" href="{% url 'hub:request-manage-collab' item.pk %}">{{ item.reference_code }}</a>
+        <span class="eq-priority eq-{{ item.priority }}">{{ item.get_priority_display }}</span>
+    </div>
+    <h2>{{ item.account.name }}</h2>
+    <p class="eq-description">{{ item.description|default:'No description provided' }}</p>
+    <div class="eq-identity">
+        {% if item.requestor.profile_photo %}
+            <img src="{{ item.requestor.profile_photo.url }}" alt="" loading="lazy" width="38" height="38">
+        {% else %}
+            <span aria-hidden="true">{{ item.queue_requestor|first|upper }}</span>
+        {% endif %}
+        <div><small>Requestor</small><b>{{ item.queue_requestor }}</b></div>
+    </div>
+    <dl>
+        <dt>Role</dt><dd>{{ active_tab|capfirst }} engineer</dd>
+        <dt>Status</dt><dd>{{ item.get_status_display }}</dd>
+        <dt>Acknowledgement</dt>
+        <dd title="{{ item.ack_sla_tooltip }}">{% if item.is_acknowledged %}<span class="eq-green">Received</span>{% elif item.ack_start_iso and item.status != 'completed' %}<span class="eq-amber">Pending</span>{% else %}—{% endif %}</dd>
+        <dt>Working days</dt><dd {% if item.sla_overrun %}class="eq-red"{% endif %}>{{ item.days_since_creation }}</dd>
+        <dt>End date</dt><dd>{{ item.end_date|date:"M j, Y"|default:'—' }}</dd>
+        <dt>Due date</dt><dd {% if item.days_until_due < 0 and item.status != 'completed' or item.missed_sla %}class="eq-red"{% endif %}>{{ item.due_date|date:"M j, Y"|default:'—' }}</dd>
+    </dl>
+    <div class="eq-actions">
+        <a class="btn btn-primary" href="{% url 'hub:request-manage-collab' item.pk %}">Manage</a>
+        <form method="post" action="{% url 'hub:request-outlook' item.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-success" type="submit" {% if item.is_acknowledged %}disabled title="Request has already been acknowledged"{% elif item.outlook_limit_reached %}disabled title="Outlook draft already launched for this request."{% endif %}>Outlook</button>
+        </form>
+        <form method="post" action="{% url 'hub:request-teams' item.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-outline-info" type="submit" {% if not item.teams_chat_url %}disabled title="Add requestor and engineer emails to start a chat"{% elif item.teams_limit_reached %}disabled title="Teams chat already launched for this request."{% endif %}>Teams</button>
+        </form>
+    </div>
+</article>

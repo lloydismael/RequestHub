@@ -1,0 +1,35 @@
+<div class="eq-report">
+    <div class="eq-kpis">
+        <section class="eq-card">
+            <h2><i class="bi bi-clock eq-blue" aria-hidden="true"></i>Avg. acknowledgement</h2>
+            <strong>{{ report.avg_ack_time }}</strong>
+        </section>
+        <section class="eq-card">
+            <h2><i class="bi bi-check-circle eq-green" aria-hidden="true"></i>Avg. resolution</h2>
+            <strong>{{ report.avg_resolution_time }}</strong>
+        </section>
+        <section class="eq-card">
+            <h2><i class="bi bi-bar-chart eq-amber" aria-hidden="true"></i>Avg. requests / week</h2>
+            <strong>{{ report.avg_requests_per_week }}</strong>
+        </section>
+    </div>
+    <section class="eq-card eq-ranking">
+        <h2>Requests by requestor</h2>
+        {% if report.ranking %}
+            <p>{{ report.total }} assigned request{{ report.total|pluralize }} · {{ report.ranking|length }} requestor{{ report.ranking|length|pluralize }} · Top: {{ report.ranking.0.name }}</p>
+            <ol>
+                {% for row in report.ranking %}
+                    <li>
+                        <div class="eq-between">
+                            <b><span class="eq-count" aria-hidden="true">{{ forloop.counter }}</span> {{ row.name }}</b>
+                            <strong>{{ row.count }} <small>({{ row.share|floatformat:"-2" }}%)</small></strong>
+                        </div>
+                        <div class="eq-track" aria-hidden="true"><div style="width: {{ row.share|floatformat:'-4u' }}%"></div></div>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p>No assigned requests yet. Counts and shares will appear here when work is assigned to you.</p>
+        {% endif %}
+    </section>
+</div>

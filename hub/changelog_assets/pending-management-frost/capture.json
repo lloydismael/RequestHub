@@ -1,0 +1,70 @@
+{
+  "checkout_head_at_start": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+  "fixture": "Offline Chromium, same synthetic administrator and records, local assets, simulated monitoring responses. Before: saved pre-redesign templates and static assets. After: working tree. Not exact release revisions.",
+  "viewport": {
+    "width": 1366,
+    "height": 900
+  },
+  "pairs": {
+    "users": {
+      "before": {
+        "file": "users-before.webp",
+        "sha256": "e899bde7e5e63be16fae6809da9bca167a1a7a8279dffc6dff2a1297a47b8e26"
+      },
+      "after": {
+        "file": "users-after.webp",
+        "sha256": "e171efe22a5f0add04660f9bd4384489e6eca0ebd49895d53d69f0042a973aeb"
+      }
+    },
+    "accounts": {
+      "before": {
+        "file": "accounts-before.webp",
+        "sha256": "0c06aefce01a055cda238a77288e20bf9fd87e9e2470ceeda5fae5faed12ccf4"
+      },
+      "after": {
+        "file": "accounts-after.webp",
+        "sha256": "87c5040d8a7b2573a8cad22e3aba7a7e70ccbc36d081a74c297a73794fc859a4"
+      }
+    },
+    "activity": {
+      "before": {
+        "file": "activity-before.webp",
+        "sha256": "75b524e9a21326767a6b96e6ffad593e36fdf2e7815055529d30c0cce983cd0f"
+      },
+      "after": {
+        "file": "activity-after.webp",
+        "sha256": "9f6ed6bc3303892398d11f0b72d1f3e7c70a01f3ff5a2a5db84868a9605c082a"
+      }
+    },
+    "forms": {
+      "before": {
+        "file": "forms-before.webp",
+        "sha256": "f10ff401fca5277ae49e9d9f414ed3f92aa2c520f22d9e7df041d5efbb2f17b1"
+      },
+      "after": {
+        "file": "forms-after.webp",
+        "sha256": "6c60f74a74bab9ecb5cc04924dbff9d251f79b2d3a858b06d672a5fbe22dff77"
+      }
+    },
+    "changelogs": {
+      "before": {
+        "file": "changelogs-before.webp",
+        "sha256": "b8f4b5dd36d7cf1a4c41bd53ad4a4965dc7a9c39c3e3cdf6dffc56b42992333f"
+      },
+      "after": {
+        "file": "changelogs-after.webp",
+        "sha256": "fdcbdb740ef21d856db275a4791d69029d521c05b705c49572b3c450aaa7e174"
+      }
+    },
+    "monitoring": {
+      "before": {
+        "file": "monitoring-before.webp",
+        "sha256": "d8a8c54af7a7137bedfa4853f35ab402f168bb64f085c9cb44875f31be0f4ed3"
+      },
+      "after": {
+        "file": "monitoring-after.webp",
+        "sha256": "dc53caebd9bf85e497930cafeb2aac984615029e65677fcd3932d0cb932862cc"
+      }
+    }
+  }
+}

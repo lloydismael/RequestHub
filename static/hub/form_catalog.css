@@ -138,3 +138,54 @@ body.dark-mode .form-catalog {
 @media (prefers-reduced-motion: reduce) {
     .catalog-card { transition: none; }
 }
+
+.management-page .form-catalog {
+    --catalog-surface: var(--frost-panel);
+    --catalog-border: var(--frost-line);
+    --catalog-muted: var(--frost-muted);
+    --cat: var(--frost-blue);
+    --catalog-padding: 26px;
+    margin-top: 18px;
+    color: var(--frost-ink);
+    overflow-wrap: anywhere;
+}
+.management-page .form-catalog > summary { padding: 18px var(--catalog-padding); }
+.management-page .form-catalog__total { margin: 0; flex: none; }
+.management-page .form-catalog__body { margin: 0; padding: 0 var(--catalog-padding) var(--catalog-padding); }
+.management-page .form-catalog__toolbar { flex-flow: row wrap; align-items: flex-end; }
+.management-page .form-catalog__search { flex: 1 1 14rem; min-width: 0; }
+.management-page .catalog-filter {
+    color: var(--frost-muted);
+    background: var(--frost-soft);
+    border-color: transparent;
+    min-height: 39px;
+}
+.management-page .catalog-filter:is(:hover, [aria-pressed="true"]) {
+    color: var(--frost-blue);
+    background: var(--frost-wash);
+    border-color: var(--frost-blue);
+}
+.management-page .catalog-filter .catalog-filter__count { background: var(--frost-panel); }
+.management-page .catalog-badge { padding: 0; color: var(--frost-muted); background: transparent; }
+.management-page .catalog-card {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 9px;
+    color: var(--frost-ink);
+    padding: 10px 14px;
+    font-size: .875rem;
+    border-left-width: 1px;
+    border-radius: 11px;
+}
+.management-page .catalog-card:hover {
+    color: var(--frost-blue);
+    border-color: var(--frost-blue);
+    background: var(--frost-wash);
+    box-shadow: none;
+}
+.management-page .form-catalog :is(button, input, a):focus-visible { outline-color: var(--frost-blue); }
+@media (max-width: 740px) {
+    .management-page .form-catalog { --catalog-padding: 16px; }
+    .management-page .form-catalog > summary { font-size: .875rem; }
+}

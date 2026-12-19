@@ -65,6 +65,7 @@
     var el = {
         pipeline: $('pipeline'), body: $('body'), items: $('items'), more: $('more'),
         editor: $('editor'), search: $('search'), filters: $('filters'), filterNotice: $('filter-notice'),
+        filterToggle: $('filter-toggle'), popover: $('filter-popover'), matchCount: $('match-count'), filterBadge: $('filter-badge'),
         toast: $('toast'), toastText: $('toast-text'), toastUndo: $('toast-undo'), toastClose: $('toast-close'),
         approve: $('approve'), revise: $('revise'), reviseNotes: $('revise-notes'), reviseError: $('revise-error'),
         table: $('table'), listView: $('list-view'), tableView: $('table-view'), dateColumns: $('date-columns'), resultNotice: $('result-notice'), sort: $('sort')
@@ -425,6 +426,14 @@
     function renderFilters() {
         if (!filterControls) {
             filterControls = window.SqrFilterControls.mount(el.filters, {state: state.filters, getDimensions: filterDimensions,
+                quickFilters: ['pm_id', 'sse_id', 'mine'],
+                onSummary: function (results, active) {
+                    el.filterToggle.disabled = false;
+                    el.matchCount.textContent = results;
+                    el.filterBadge.hidden = !active;
+                    el.filterBadge.textContent = String(active);
+                },
+                onShow: function () { el.popover.hidePopover(); },
                 getResultCount: function () { return visibleRecords().length; }, onApply: function (next) {
                     state.filters = core.normalizeFilters(next, FILTER_KEYS).state; state.shown = PAGE_SIZE;
                     el.search.value = state.filters.search; resultNotice(); savePrefs(); renderAll();
@@ -1232,6 +1241,23 @@
     }
 
     /* ── wiring ──────────────────────────────────────────────────── */
+    // The glass header contains paint, so the panel needs the browser's top layer.
+    function placeFilters() {
+        var anchor = el.filterToggle.getBoundingClientRect();
+        el.popover.style.setProperty('--filter-top', anchor.bottom + 8 + 'px');
+        el.popover.style.setProperty('--filter-left', anchor.left + 'px');
+    }
+    el.popover.addEventListener('beforetoggle', function (event) {
+        if (event.newState === 'open') {
+            placeFilters();
+            window.addEventListener('resize', placeFilters);
+            window.addEventListener('scroll', placeFilters);
+        } else {
+            window.removeEventListener('resize', placeFilters);
+            window.removeEventListener('scroll', placeFilters);
+            filterControls.close();
+        }
+    });
     var searchTimer = 0;
     el.search.addEventListener('input', function () {
         clearTimeout(searchTimer);
@@ -1264,6 +1290,7 @@
             else if (Date.now() - state.loadedAt > STALE_MS) load(true);
             return;
         }
+        if (el.popover.matches(':popover-open')) el.popover.hidePopover();
         if (state.dirtyClassic) {
             // The classic tables are server-rendered; reload so they never show pre-edit values.
             try { localStorage.setItem(VIEW_KEY, view || 'tracker'); } catch (error) { /* ignore */ }

@@ -116,12 +116,7 @@ def queue_new_request_notifications(request_obj: Request, *, actor_user: User) -
         current = Request.all_objects.select_related("requestor", "account").get(pk=request_id)
         actor = User.objects.get(pk=actor_id)
         actor_name = _user_label(actor)
-        due = current.due_date.strftime("%b %d, %Y") if current.due_date else "No due date"
-        message = (
-            f"New {current.get_priority_display()} ticket {current.reference_code} for "
-            f"{current.account.name} ({current.get_product_category_display()}) "
-            f"submitted by {actor_name}. Due {due}."
-        )
+        message = Notification.new_request_message(current, actor_name)
         recipients = User.objects.filter(role__in=ADMIN_NOTIFICATION_ROLES).exclude(pk=actor_id)
         for recipient in recipients:
             Notification.objects.get_or_create(

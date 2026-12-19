@@ -6,48 +6,6 @@
                                     <td class="request-id-cell{% if item.ack_sla_status %} request-id-cell--{{ item.ack_sla_status }}{% endif %}" title="{{ item.ack_sla_tooltip }}">
                                         <a href="{% url 'hub:request-manage' item.pk %}" class="text-reset text-decoration-none" title="{{ item.description|default:'No description provided' }}">{{ item.reference_code }}</a>
                                     </td>
-                                {% elif role == 'engineer' %}
-                                    <td class="engineer-id-cell{% if item.ack_sla_status %} request-id-cell request-id-cell--{{ item.ack_sla_status }}{% endif %}">
-                                        <a href="{% url 'hub:request-manage-collab' item.pk %}" class="text-reset text-decoration-none fw-bold" title="{{ item.description|default:'No description provided' }}">{{ item.reference_code }}</a>
-                                        <div class="engineer-id-cell__meta d-flex flex-wrap align-items-center gap-1 mt-1">
-                                            {% if item.status_log_count and item.status_log_count > 0 %}
-                                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle d-inline-flex align-items-center gap-1"
-                                                      data-bs-toggle="tooltip"
-                                                      title="{{ item.latest_status_log_tooltip|default:'Status log updated' }}">
-                                                    <i class="bi bi-chat-left-text"></i>
-                                                    <span>{{ item.status_log_count }}</span>
-                                                </span>
-                                            {% endif %}
-                                            {% if item.has_recent_changes %}
-                                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1"
-                                                      data-bs-toggle="tooltip"
-                                                      title="{{ item.recent_change_tooltip|default:'Request details were updated' }}">
-                                                    <i class="bi bi-pencil-square"></i>
-                                                    <span>Edited</span>
-                                                </span>
-                                            {% endif %}
-                                            {% if item.ack_start_iso and item.status != 'completed' %}
-                                                {% if item.is_acknowledged %}
-                                                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle d-inline-flex align-items-center gap-1"
-                                                          data-bs-toggle="tooltip"
-                                                          title="{{ item.ack_sla_tooltip }}">
-                                                        <i class="bi bi-check2-circle"></i>
-                                                        <span>Ack</span>
-                                                    </span>
-                                                {% else %}
-                                                    <span class="badge rounded-pill engineer-ack-timer engineer-ack-timer--{{ item.ack_sla_status|default:'neutral' }} d-inline-flex align-items-center gap-1"
-                                                          data-ack-timer
-                                                          data-ack-start="{{ item.ack_start_iso }}"
-                                                          data-bs-toggle="tooltip"
-                                                          title="{{ item.ack_sla_tooltip }}">
-                                                        <i class="bi bi-stopwatch"></i>
-                                                        <span class="engineer-ack-timer__label">Ack pending</span>
-                                                        <span class="engineer-ack-timer__value">…</span>
-                                                    </span>
-                                                {% endif %}
-                                            {% endif %}
-                                        </div>
-                                    </td>
                                 {% else %}
                                     <td title="{{ item.description|default:'No description provided' }}">
                                         <a href="{% url 'hub:request-manage-collab' item.pk %}" class="text-reset" aria-label="Manage {{ item.reference_code }}">{{ item.reference_code }}</a>
@@ -113,32 +71,6 @@
                                             <span class="text-muted text-nowrap">&ndash;</span>
                                         {% endif %}
                                     </td>
-                                    {% elif role == 'engineer' %}
-                                        <td>
-                                            {% with manager_user=item.requestor %}
-                                                {% if manager_user %}
-                                                    {% with fallback_name=manager_user.get_full_name|default:manager_user.username %}
-                                                        {% with manager_name=item.account_manager|default:fallback_name %}
-                                                            <div class="d-flex align-items-center gap-2">
-                                                                {% if manager_user.profile_photo %}
-                                                                    <img src="{{ manager_user.profile_photo.url }}" alt="{{ manager_name }}" class="table-avatar">
-                                                                {% else %}
-                                                                    <span class="table-avatar table-avatar--placeholder">{{ manager_name|slice:":1"|upper }}</span>
-                                                                {% endif %}
-                                                                <span>{{ manager_name }}</span>
-                                                            </div>
-                                                        {% endwith %}
-                                                    {% endwith %}
-                                                {% elif item.account_manager %}
-                                                    <div class="d-flex align-items-center gap-2">
-                                                        <span class="table-avatar table-avatar--placeholder">{{ item.account_manager|slice:":1"|upper }}</span>
-                                                        <span>{{ item.account_manager }}</span>
-                                                    </div>
-                                                {% else %}
-                                                    <span class="text-muted">Unknown</span>
-                                                {% endif %}
-                                            {% endwith %}
-                                        </td>
                                     {% elif is_requestor_ui %}
                                         {% if is_pm_ess %}
                                             <td>
@@ -337,6 +269,6 @@
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="{% if role == 'admin' %}12{% elif role == 'engineer' %}9{% elif is_pm_ess %}8{% elif is_requestor_ui %}7{% else %}8{% endif %}" class="text-center text-muted py-4">{% if dashboard_search_query %}No requests match your search.{% else %}No requests yet.{% endif %}</td>
+                                <td colspan="{% if role == 'admin' %}12{% elif is_pm_ess %}8{% elif is_requestor_ui %}7{% else %}8{% endif %}" class="text-center text-muted py-4">{% if dashboard_search_query %}No requests match your search.{% else %}No requests yet.{% endif %}</td>
                             </tr>
                         {% endfor %}

@@ -60,13 +60,20 @@
         });
     }
 
+    function icon(classes) {
+        const glyph = node('i', undefined, `bi ${classes}`);
+        glyph.setAttribute('aria-hidden', 'true');
+        return glyph;
+    }
+
     function cardShell(title, help) {
         const card = node('section', undefined, 'people-card');
         const heading = node('h3', title, 'people-card__title h6');
         heading.id = nextId('people-title');
         card.setAttribute('aria-labelledby', heading.id);
         const head = node('div', undefined, 'people-card__head');
-        head.append(heading, node('p', help, 'people-card__help small text-muted mb-0'));
+        head.append(heading);
+        if (help) head.append(node('p', help, 'people-card__help small text-muted mb-0'));
         card.append(head);
         return card;
     }
@@ -79,7 +86,7 @@
         return box;
     }
 
-    function modeOption(groupName, checked, title, hint, focusKey, onSelect) {
+    function modeOption(groupName, checked, title, hint, focusKey, onSelect, glyph) {
         const label = node('label', undefined, 'people-option');
         const input = node('input', undefined, 'form-check-input');
         input.type = 'radio';
@@ -89,8 +96,9 @@
         input.addEventListener('change', () => {
             if (input.checked) onSelect();
         });
-        const text = node('span', undefined, 'people-option__text');
-        text.append(node('span', title, 'fw-semibold'), node('span', hint, 'people-option__hint'));
+        if (glyph) label.append(icon(`${glyph} people-icon`));
+        const text = node('span', title, 'people-option__text fw-semibold');
+        if (hint) text.append(node('span', hint, 'people-option__hint fw-normal'));
         label.append(input, text);
         return label;
     }
@@ -112,6 +120,7 @@
 
     function initPeople(root) {
         const find = selector => root.querySelector(selector);
+        const rail = find('[data-people-rail]');
         const tabs = Array.from(root.querySelectorAll('[data-people-key]'));
         const panel = find('[role="tabpanel"]');
         const form = find('[data-people-form]');
@@ -122,6 +131,7 @@
         const statusText = find('[data-people-status]');
         const discard = find('[data-people-discard]');
         const save = find('[data-people-save]');
+        const saveLabel = save.querySelector('span') || save;
         const reload = find('[data-people-reload]');
         const endpoints = {request: root.dataset.requestUrl, sqr_submission: root.dataset.sqrUrl};
         const summaries = {};
@@ -145,7 +155,21 @@
             tab.setAttribute('aria-controls', panel.id);
         });
 
+        if (rail) {
+            const tablist = rail.querySelector('[role="tablist"]');
+            const compact = window.matchMedia('(max-width: 965px)');
+            const orient = () => tablist.setAttribute('aria-orientation', compact.matches ? 'horizontal' : 'vertical');
+            orient();
+            compact.addEventListener('change', orient);
+        }
+
         const dirty = () => ready && JSON.stringify(fields) !== baseline;
+        // The SQR approver is required; an empty optional engineer list is valid.
+        const missingApprover = () => rail && key === 'sqr_submission' && fields.pm_esg_reviewer?.length === 0;
+        function tabSummary(list) {
+            if (!rail) return summarize(list);
+            return list.map(([, field]) => field.property === 'member_options' ? 'Account Managers' : field.label).join(' · ');
+        }
         const activeTab = () => tabs.find(tab => tab.dataset.peopleKey === key);
 
         function notify(text, error = false, moveFocus = error) {
@@ -188,9 +212,108 @@
             return body;
         }
 
+        function renderEligibility(name, title, choices) {
+            const card = cardShell(title);
+            const faces = node('div', undefined, 'people-faces');
+            faces.setAttribute('aria-hidden', 'true');
+            const count = node('span', undefined, 'people-chip');
+            count.setAttribute('role', 'status');
+            card.querySelector('.people-card__head').append(faces, count);
+            const labels = new Map(choices.map(choice => [choice.value, choice.label]));
+            const eligible = [...labels.keys()];
+            const everyone = fields[name] === null;
+            const modeName = nextId('people-mode');
+            const modes = node('fieldset', undefined, 'people-modes');
+            function changeMode(values) {
+                fields[name] = values;
+                const replacement = renderEligibility(name, title, choices);
+                card.replaceWith(replacement);
+                replacement.querySelector('input:checked').focus();
+                updateChrome();
+            }
+            modes.append(
+                node('legend', `${title} eligibility`, 'visually-hidden'),
+                modeOption(modeName, everyone, 'All eligible', null, `mode:${name}:all`, () => changeMode(null), 'bi-people'),
+                modeOption(modeName, !everyone, 'Selected only', null, `mode:${name}:pick`, () => changeMode(eligible), 'bi-person')
+            );
+            card.append(modes);
+            if (everyone) {
+                count.textContent = `${eligible.length} eligible`;
+                return card;
+            }
+
+            const tools = node('div', undefined, 'people-picker-tools');
+            const bulk = actionButton({text: '', className: 'btn-link'});
+            const error = node('span', undefined, 'people-error');
+            error.setAttribute('role', 'alert');
+            tools.append(bulk, error);
+            const list = node('div', undefined, 'people-picklist');
+            list.setAttribute('role', 'group');
+            list.setAttribute('aria-label', title);
+            // Preserve retired accounts until explicitly deselected, even if they no longer appear in choices.
+            const unavailable = fields[name].filter(value => !labels.has(value));
+            const order = [...new Set([...fields[name], ...eligible])];
+            const boxes = [...eligible, ...unavailable].map(value => {
+                const row = node('label');
+                const input = node('input', undefined, 'form-check-input');
+                input.type = 'checkbox';
+                input.value = value;
+                row.append(input, node('span', labels.get(value) || `Unavailable account (ID ${value})`));
+                list.append(row);
+                input.addEventListener('change', () => {
+                    const selected = new Set(fields[name]);
+                    if (input.checked) selected.add(value);
+                    else selected.delete(value);
+                    fields[name] = order.filter(id => selected.has(id));
+                    refresh();
+                });
+                return input;
+            });
+            if (boxes.length > 10) {
+                const search = labelled(tools, 'Find a person');
+                search.type = 'search';
+                enterKey(search, () => {});
+                const empty = node('span', 'No matches', 'people-empty');
+                empty.hidden = true;
+                list.append(empty);
+                search.addEventListener('input', () => {
+                    const query = search.value.trim().toLocaleLowerCase();
+                    boxes.forEach(box => {
+                        const row = box.parentElement;
+                        row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+                    });
+                    empty.hidden = boxes.some(box => !box.parentElement.hidden);
+                });
+            }
+            function refresh() {
+                const selected = new Set(fields[name]);
+                const chosen = fields[name].filter(value => labels.has(value));
+                const retired = selected.size - chosen.length;
+                count.textContent = `${chosen.length} / ${eligible.length} selected${retired ? ` · ${retired} unavailable` : ''}`;
+                faces.replaceChildren();
+                chosen.slice(0, 3).forEach(value => {
+                    const initials = labels.get(value).trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+                    faces.append(node('span', initials.toLocaleUpperCase()));
+                });
+                bulk.textContent = selected.size ? 'Clear selection' : 'Select all';
+                bulk.disabled = !selected.size && !eligible.length;
+                boxes.forEach(box => { box.checked = selected.has(box.value); });
+                error.textContent = name === 'pm_esg_reviewer' && missingApprover() ? 'Select at least one person.' : '';
+                updateChrome();
+            }
+            bulk.addEventListener('click', () => {
+                fields[name] = fields[name].length ? [] : eligible;
+                refresh();
+            });
+            card.append(tools, list);
+            refresh();
+            return card;
+        }
+
         function renderPeopleCard(name, metadata) {
-            const card = cardShell(metadata.label, 'Choose who can be selected in this dropdown.');
             const choices = (metadata.choices || []).map(choice => ({value: String(choice.value), label: choice.label}));
+            if (rail) return renderEligibility(name, metadata.label, choices);
+            const card = cardShell(metadata.label, 'Choose who can be selected in this dropdown.');
             const byValue = new Map(choices.map(choice => [choice.value, choice]));
             const everyone = fields[name] === null;
             const modeName = nextId('people-mode');
@@ -351,18 +474,25 @@
             return row;
         }
 
-        function renderNamesCard(name, metadata) {
+        function renderNamesCard(name, metadata, expanded) {
             const groups = (metadata.groups || []).map(group => ({value: String(group.value), label: group.label}));
             const members = fields[name];
-            const card = cardShell(name === 'customer_contact' ? 'Account Managers' : metadata.label, 'Names shown in this dropdown, grouped by department. They are form options only and do not create login accounts.');
-
-            const addTitle = node('p', 'Add an Account Manager', 'people-subhead');
+            const title = name === 'customer_contact' ? 'Account Managers' : metadata.label;
+            const card = rail ? node('details', undefined, 'people-managers') : cardShell(title, 'Names shown in this dropdown, grouped by department. They are form options only and do not create login accounts.');
+            if (rail) {
+                const summary = node('summary');
+                summary.append(icon('bi-people'), title, node('span', String(members.length), 'people-chip'), icon('bi-chevron-down'));
+                card.open = expanded;
+                card.append(summary);
+            } else {
+                card.append(node('p', 'Add an Account Manager', 'people-subhead'));
+            }
             const addRow = node('div', undefined, 'people-add people-add--names');
             const nameInput = labelled(addRow, 'Name');
             nameInput.type = 'text';
             nameInput.maxLength = 255;
             nameInput.autocomplete = 'off';
-            nameInput.placeholder = 'For example, Jane Doe';
+            if (!rail) nameInput.placeholder = 'For example, Jane Doe';
             nameInput.dataset.focusKey = `add-name:${name}`;
             const departmentInput = labelled(addRow, 'Department', 'select');
             option(departmentInput, '', 'Choose a department');
@@ -392,7 +522,7 @@
             }
             addButton.addEventListener('click', submitAdd);
             enterKey(nameInput, submitAdd);
-            card.append(addTitle, addRow, addError);
+            card.append(addRow, addError);
 
             const sections = groups.slice();
             members.forEach(member => {
@@ -415,19 +545,20 @@
                 group.append(title, list);
                 wrap.append(group);
             });
-            if (!shown) wrap.append(node('p', 'No Account Managers yet. Add a name above to show it in this dropdown.', 'people-empty'));
+            if (!shown) wrap.append(node('p', rail ? 'No Account Managers' : 'No Account Managers yet. Add a name above to show it in this dropdown.', 'people-empty'));
             card.append(wrap);
             return card;
         }
 
         function renderAll(focusKey) {
+            const expanded = Boolean(host.querySelector('.people-managers')?.open);
             host.replaceChildren();
-            if (key === 'request') {
+            if (!rail && key === 'request') {
                 host.append(note('Account Manager is filled in automatically with the person who submits the request, so only the engineer list is managed here.'));
             }
             if (!entries.length) host.append(node('p', 'No people fields are configured for this form.', 'text-muted'));
             entries.forEach(([name, metadata]) => {
-                host.append(metadata.property === 'person_ids' ? renderPeopleCard(name, metadata) : renderNamesCard(name, metadata));
+                host.append(metadata.property === 'person_ids' ? renderPeopleCard(name, metadata) : renderNamesCard(name, metadata, expanded));
             });
             updateChrome();
             if (!focusKey) return;
@@ -440,8 +571,18 @@
             controls.disabled = busy || !ready || hasDraft;
             reload.disabled = busy;
             discard.disabled = busy || !changed;
-            save.disabled = busy || !ready || hasDraft || conflict || !changed;
-            save.textContent = saving ? 'Saving…' : 'Save and apply';
+            save.disabled = busy || !ready || hasDraft || conflict || !changed || missingApprover();
+            saveLabel.textContent = saving ? 'Saving…' : rail ? 'Save & apply' : 'Save and apply';
+            if (rail) {
+                stateText.textContent = ready ? `v${revision}${statusLabel === 'Published' ? '' : ` · ${statusLabel}`}` : '';
+                const label = !ready ? '' : hasDraft ? 'Draft' : conflict ? 'Conflict' : changed ? 'Unsaved' : 'Saved';
+                if (statusText.textContent !== label) {
+                    statusText.dataset.state = label;
+                    statusText.replaceChildren();
+                    if (label) statusText.append(icon(label === 'Saved' ? 'bi-check-lg' : 'bi-clock'), label);
+                }
+                return;
+            }
             if (hasDraft) statusText.textContent = 'Publish or reset the advanced draft before changing people here.';
             else if (conflict) statusText.textContent = 'These settings changed elsewhere. Reload to review them before saving.';
             else if (changed) statusText.textContent = 'You have unsaved changes.';
@@ -484,7 +625,7 @@
             ready = true;
             conflict = false;
             editing = null;
-            summaries[key] = summarize(list);
+            summaries[key] = tabSummary(list);
             renderAll();
             renderTabs();
             if (hasDraft) notify('An advanced-editor draft exists. Publish or reset it before changing people here.', true);
@@ -515,7 +656,7 @@
 
         async function loadSummary(name) {
             try {
-                summaries[name] = summarize(supportedEntries(await request(endpoints[name])));
+                summaries[name] = tabSummary(supportedEntries(await request(endpoints[name])));
             } catch (_) {
                 summaries[name] = 'Unavailable';
             }
@@ -536,9 +677,12 @@
         }
 
         tabs.forEach((tab, index) => {
-            tab.addEventListener('click', () => switchTab(tab.dataset.peopleKey));
+            tab.addEventListener('click', () => {
+                if (!switchTab(tab.dataset.peopleKey) && rail) activeTab().focus();
+            });
             tab.addEventListener('keydown', event => {
                 const steps = {ArrowRight: 1, ArrowLeft: -1};
+                if (rail) Object.assign(steps, {ArrowDown: 1, ArrowUp: -1});
                 let target = null;
                 if (event.key === 'Home') target = tabs[0];
                 else if (event.key === 'End') target = tabs[tabs.length - 1];
@@ -559,12 +703,15 @@
             fields = JSON.parse(baseline);
             editing = null;
             renderAll();
-            notify('Unsaved changes discarded.', false, true);
+            if (rail) {
+                if (!conflict) notify('');
+                activeTab().focus();
+            } else notify('Unsaved changes discarded.', false, true);
         });
 
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (busy || !ready || hasDraft || conflict || !dirty()) return;
+            if (busy || !ready || hasDraft || conflict || missingApprover() || !dirty()) return;
             if (editing) {
                 notify('Save or cancel the name you are editing before saving.', true);
                 return;
@@ -582,7 +729,8 @@
                     body: JSON.stringify({expected_revision: revision, fields: payload()}),
                 });
                 apply(response);
-                if (!hasDraft) notify(`${formNames[key]} people saved and applied.`, false, true);
+                if (!hasDraft && !rail) notify(`${formNames[key]} people saved and applied.`, false, true);
+                if (!hasDraft && rail) activeTab().focus();
             } catch (error) {
                 notify(error.message, true);
             } finally {

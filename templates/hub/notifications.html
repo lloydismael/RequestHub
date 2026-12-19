@@ -4,6 +4,7 @@
 {% block body_class %}notifications-page{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'hub/changelogs.css' %}?v=20261106-evidence">
+<link rel="stylesheet" href="{% static 'hub/notifications.css' %}?v=2-refined">
 {% if active_tab == 'changelogs' %}<script src="{% static 'hub/changelog-previews.js' %}" defer></script>{% endif %}
 {% endblock %}
 {% block content %}
@@ -32,7 +33,7 @@
             <form method="post" action="{% url 'hub:notification-mark-all-read' %}" class="nq-head__action">
                 {% csrf_token %}
                 <button type="submit" class="nq-btn nq-btn--primary">
-                    <i class="bi bi-check2-all"></i> Mark all as read
+                    <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
                 </button>
             </form>
         {% endif %}
@@ -54,14 +55,7 @@
 
     {% if active_tab == 'changelogs' %}
         <section aria-labelledby="changelogs-heading">
-            <div class="cl-section-heading">
-                <div>
-                    <p class="cl-eyebrow">PRODUCT UPDATES</p>
-                    <h2 id="changelogs-heading">See what's changed</h2>
-                    <p class="text-muted mb-0">Explore new features with a clear look at before and after.</p>
-                </div>
-                <span class="cl-version">{{ page_obj.paginator.count }} update{{ page_obj.paginator.count|pluralize }}</span>
-            </div>
+            <h2 id="changelogs-heading" class="visually-hidden">See what's changed</h2>
             {% for entry in changelogs %}
                 {% include 'hub/partials/changelog_entry.html' with defer_comparisons=True %}
             {% empty %}
@@ -80,6 +74,7 @@
             {% endif %}
         </section>
     {% else %}
+    <div class="nq-panel">
     <section class="nq-toolbar" aria-label="Notification filters">
         <div class="nq-segment" role="group" aria-label="Read status">
             <a href="?filter=unread{% if current_category %}&category={{ current_category }}{% endif %}"
@@ -100,38 +95,33 @@
         </div>
 
         <div class="nq-chips" role="group" aria-label="Category">
-            <a href="?{% if current_filter and current_filter != 'all' %}filter={{ current_filter }}{% endif %}"
-               class="nq-chip{% if not current_category %} is-active{% endif %}">
-                <i class="bi bi-grid"></i> All types
+            {% with status=current_filter|default:'unread'|urlencode %}
+            <a href="?filter={{ status }}" class="nq-chip" {% if not current_category %}aria-current="true"{% endif %}>
+                <i class="bi bi-grid" aria-hidden="true"></i> All types
             </a>
-            <a href="?category=new_request{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--new_request{% if current_category == 'new_request' %} is-active{% endif %}">
-                <i class="bi bi-plus-circle-fill"></i> New
+            <a href="?category=new_request&amp;filter={{ status }}" class="nq-chip nq-chip--new_request" {% if current_category == 'new_request' %}aria-current="true"{% endif %}>
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> New
             </a>
-            <a href="?category=assignment{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--assignment{% if current_category == 'assignment' %} is-active{% endif %}">
-                <i class="bi bi-person-workspace"></i> Assigned
+            <a href="?category=assignment&amp;filter={{ status }}" class="nq-chip nq-chip--assignment" {% if current_category == 'assignment' %}aria-current="true"{% endif %}>
+                <i class="bi bi-person-check" aria-hidden="true"></i> Assigned
             </a>
-            <a href="?category=update{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--update{% if current_category == 'update' %} is-active{% endif %}">
-                <i class="bi bi-chat-left-text-fill"></i> Updated
+            <a href="?category=update&amp;filter={{ status }}" class="nq-chip nq-chip--update" {% if current_category == 'update' %}aria-current="true"{% endif %}>
+                <i class="bi bi-chat-left-text" aria-hidden="true"></i> Updated
             </a>
-            <a href="?category=mention{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--update{% if current_category == 'mention' %} is-active{% endif %}">
+            <a href="?category=mention&amp;filter={{ status }}" class="nq-chip nq-chip--mention" {% if current_category == 'mention' %}aria-current="true"{% endif %}>
                 <i class="bi bi-at" aria-hidden="true"></i> Mentions
             </a>
-            <a href="?category=completion{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--completion{% if current_category == 'completion' %} is-active{% endif %}">
-                <i class="bi bi-check2-circle"></i> Done
+            <a href="?category=completion&amp;filter={{ status }}" class="nq-chip nq-chip--completion" {% if current_category == 'completion' %}aria-current="true"{% endif %}>
+                <i class="bi bi-check2-circle" aria-hidden="true"></i> Done
             </a>
-            <a href="?category=reminder{% if current_filter and current_filter != 'all' %}&filter={{ current_filter }}{% endif %}"
-               class="nq-chip nq-chip--reminder{% if current_category == 'reminder' %} is-active{% endif %}">
-                <i class="bi bi-alarm"></i> Reminders
+            <a href="?category=reminder&amp;filter={{ status }}" class="nq-chip nq-chip--reminder" {% if current_category == 'reminder' %}aria-current="true"{% endif %}>
+                <i class="bi bi-alarm" aria-hidden="true"></i> Reminders
             </a>
+            {% endwith %}
         </div>
 
         {% if current_filter != 'unread' or current_category %}
-            <a href="?" class="nq-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            <a href="?" class="nq-reset"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset</a>
         {% endif %}
     </section>
 
@@ -150,42 +140,50 @@
                             </span>
 
                             <div class="nq-item__main">
-                                <p class="nq-item__message">
-                                    {% if not notification.is_read %}<span class="nq-item__dot" title="Unread"></span><span class="visually-hidden">Unread: </span>{% endif %}{{ notification.message }}
-                                </p>
+                                {% with ticket=notification.related_request %}
+                                <span class="nq-item__account">
+                                    {% if not notification.is_read %}<span class="visually-hidden">Unread: </span>{% endif %}
+                                    {% if ticket %}{{ ticket.account.name }}{% else %}{{ notification.message }}{% endif %}
+                                </span>
+                                <span class="nq-item__type">{{ notification.category_label }}</span>
                                 <div class="nq-item__meta">
-                                    <span class="nq-item__type">{{ notification.category_label }}</span>
-                                    {% if notification.related_request %}
-                                        <span class="nq-meta-chip nq-meta-chip--ref"><i class="bi bi-hash"></i>{{ notification.related_request.reference_code }} · {{ notification.related_request.account.name }}</span>
+                                    {% if ticket %}<span class="nq-ref">{{ ticket.reference_code }}</span>{% endif %}
+                                    {% if notification.matches_new_request %}
+                                        <span>{{ ticket.get_priority_display }} · {{ ticket.get_product_category_display }}</span>
+                                        <span>Submitted by {{ notification.actor }}</span>
+                                        <span><i class="bi bi-calendar3" aria-hidden="true"></i> {% if ticket.due_date %}Due {{ ticket.due_date|date:"M j, Y" }}{% else %}No due date{% endif %}</span>
+                                    {% else %}
+                                        {% if ticket %}<span>{{ notification.message }}</span>{% endif %}
+                                        {% if notification.actor and notification.actor not in notification.message %}
+                                            <span><i class="bi bi-person" aria-hidden="true"></i> {{ notification.actor }}</span>
+                                        {% endif %}
                                     {% endif %}
-                                    {% if notification.actor %}
-                                        <span class="nq-meta-chip"><i class="bi bi-person-fill"></i>{{ notification.actor }}</span>
-                                    {% endif %}
-                                    <time class="nq-item__time" datetime="{{ notification.created_at|date:'c' }}" title="{{ notification.created_at|timezone:'Asia/Manila'|date:'N j, Y g:i A' }}">
-                                        {% if group_label == "Today" or group_label == "Yesterday" %}{{ notification.created_at|timezone:"Asia/Manila"|date:"g:i A" }}{% else %}{{ notification.created_at|timezone:"Asia/Manila"|date:"M j, g:i A" }}{% endif %}
-                                    </time>
                                 </div>
+                                {% endwith %}
                             </div>
+                            <time class="nq-item__time" datetime="{{ notification.created_at|date:'c' }}" title="{{ notification.created_at|timezone:'Asia/Manila'|date:'N j, Y g:i A' }}">
+                                {% if group_label == "Today" or group_label == "Yesterday" %}{{ notification.created_at|timezone:"Asia/Manila"|date:"g:i A" }}{% else %}{{ notification.created_at|timezone:"Asia/Manila"|date:"M j, g:i A" }}{% endif %}
+                            </time>
 
                             <div class="nq-item__actions">
                                 {% if notification.related_request %}
                                     <a class="nq-btn nq-btn--open"
                                        href="{% url 'hub:notification-follow' notification.pk %}">
-                                        <span>{{ notification.action_label }}</span> <i class="bi bi-arrow-right"></i>
+                                        <span>{{ notification.action_label }}</span> <i class="bi bi-arrow-right" aria-hidden="true"></i>
                                     </a>
                                 {% endif %}
                                 {% if not notification.is_read %}
                                     <form method="post" action="{% url 'hub:notification-read' notification.pk %}" class="nq-inline-form">
                                         {% csrf_token %}
                                         <button class="nq-icon-btn" type="submit" title="Mark as read" aria-label="Mark as read">
-                                            <i class="bi bi-check2"></i>
+                                            <i class="bi bi-check2" aria-hidden="true"></i>
                                         </button>
                                     </form>
                                 {% endif %}
                                 <form method="post" action="{% url 'hub:notification-delete' notification.pk %}" class="nq-inline-form">
                                     {% csrf_token %}
                                     <button class="nq-icon-btn nq-icon-btn--danger" type="submit" title="Delete" aria-label="Delete notification">
-                                        <i class="bi bi-trash3"></i>
+                                        <i class="bi bi-trash3" aria-hidden="true"></i>
                                     </button>
                                 </form>
                             </div>
@@ -197,36 +195,22 @@
         </section>
     {% else %}
         <section class="nq-empty" aria-live="polite">
-            <div class="nq-empty__icon">
-                {% if current_filter == 'unread' %}
-                    <i class="bi bi-check2-circle"></i>
-                {% elif current_category %}
-                    <i class="bi bi-inbox"></i>
-                {% else %}
-                    <i class="bi bi-bell-slash"></i>
-                {% endif %}
-            </div>
-            <h2 class="nq-empty__title">
-                {% if current_filter == 'unread' %}
-                    You are all caught up
-                {% elif current_category %}
-                    No notifications match this category
-                {% else %}
-                    No notifications yet
-                {% endif %}
-            </h2>
-            <p class="nq-empty__sub">
-                {% if current_filter == 'unread' %}
-                    Everything in your notification center has already been read.
-                {% elif current_category %}
-                    Try clearing filters or selecting another category to see more updates.
-                {% else %}
-                    New request activity will appear here as soon as it happens.
-                {% endif %}
-            </p>
-            {% if current_filter or current_category %}
+            {% if current_category or current_filter == 'read' %}
+                <i class="nq-empty__icon bi bi-inbox" aria-hidden="true"></i>
+                <h2 class="nq-empty__title">No notifications match these filters</h2>
+                <p class="nq-empty__sub">Try a different read status or category.</p>
+            {% elif current_filter == 'unread' %}
+                <i class="nq-empty__icon bi bi-check2-circle" aria-hidden="true"></i>
+                <h2 class="nq-empty__title">You are all caught up</h2>
+                <p class="nq-empty__sub">Everything in your notification center has already been read.</p>
+            {% else %}
+                <i class="nq-empty__icon bi bi-bell-slash" aria-hidden="true"></i>
+                <h2 class="nq-empty__title">No notifications yet</h2>
+                <p class="nq-empty__sub">New request activity will appear here as soon as it happens.</p>
+            {% endif %}
+            {% if current_filter != 'all' or current_category %}
                 <a href="?filter=all" class="nq-btn nq-btn--primary">
-                    <i class="bi bi-arrow-left"></i> Show all notifications
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Show all notifications
                 </a>
             {% endif %}
         </section>
@@ -236,24 +220,24 @@
         <nav class="nq-pagination" aria-label="Notifications pages">
             {% if page_obj.has_previous %}
                 <a class="nq-btn" href="?page={{ page_obj.previous_page_number }}{% if current_filter %}&filter={{ current_filter }}{% endif %}{% if current_category %}&category={{ current_category }}{% endif %}">
-                    <i class="bi bi-chevron-left"></i> Newer
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Newer
                 </a>
             {% else %}
-                <span class="nq-btn nq-btn--disabled" aria-disabled="true"><i class="bi bi-chevron-left"></i> Newer</span>
+                <span class="nq-btn nq-btn--disabled" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i> Newer</span>
             {% endif %}
 
             <span class="nq-pagination__info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
 
             {% if page_obj.has_next %}
                 <a class="nq-btn" href="?page={{ page_obj.next_page_number }}{% if current_filter %}&filter={{ current_filter }}{% endif %}{% if current_category %}&category={{ current_category }}{% endif %}">
-                    Older <i class="bi bi-chevron-right"></i>
+                    Older <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </a>
             {% else %}
-                <span class="nq-btn nq-btn--disabled" aria-disabled="true">Older <i class="bi bi-chevron-right"></i></span>
+                <span class="nq-btn nq-btn--disabled" aria-disabled="true">Older <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
             {% endif %}
         </nav>
     {% endif %}
-
+    </div>
     {% endif %}
 </div>
 {% endblock %}

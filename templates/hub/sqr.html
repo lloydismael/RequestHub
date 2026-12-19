@@ -6,11 +6,11 @@
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/liquid-glass-sqr.css' %}?v=25">
 {% if active_sqr_tab != 'reports' %}
-<link rel="stylesheet" href="{% static 'css/sqr-tracker-prototype.css' %}?v=7">
+<link rel="stylesheet" href="{% static 'css/sqr-tracker-prototype.css' %}?v=8">
 <link rel="stylesheet" href="{% static 'css/sqr-filter-controls.css' %}?v=1">
 <script src="{% static 'js/sqr-filter-core.js' %}?v=3" defer></script>
-<script src="{% static 'js/sqr-filter-controls.js' %}?v=1" defer></script>
-<script src="{% static 'js/sqr-tracker-prototype.js' %}?v=13" defer></script>
+<script src="{% static 'js/sqr-filter-controls.js' %}?v=2" defer></script>
+<script src="{% static 'js/sqr-tracker-prototype.js' %}?v=14" defer></script>
 {% endif %}
 {% if is_pm %}
 <link rel="stylesheet" href="{% static 'css/charts.css' %}?v=2">
@@ -250,6 +250,36 @@
             {% endif %}
             {# SQR Tracker stage filters: rendered by sqr-tracker-prototype.js #}
             <div class="d-flex flex-wrap gap-2 mt-3" id="sqr-proto-pipeline" role="group" aria-label="Filter by pipeline stage" data-sqr-prototype-only hidden></div>
+            {% if active_sqr_tab != 'reports' %}
+            <div class="sqr-proto__toolbar" data-sqr-prototype-only hidden>
+                <div class="sqr-proto__filter-summary">
+                    <button type="button" id="sqr-proto-filter-toggle" popovertarget="sqr-proto-filter-popover" aria-haspopup="dialog" disabled>
+                        <i class="bi bi-sliders" aria-hidden="true"></i> Filters
+                        <span id="sqr-proto-filter-badge" hidden></span>
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <span id="sqr-proto-match-count" role="status"></span>
+                </div>
+                <div id="sqr-proto-filter-popover" class="sqr-proto__popover" popover role="dialog" aria-labelledby="sqr-proto-filter-title">
+                    <div class="sqr-proto__popover-heading">
+                        <strong id="sqr-proto-filter-title">Filters</strong>
+                        <button type="button" aria-label="Close filters" popovertarget="sqr-proto-filter-popover" popovertargetaction="hide" autofocus>
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="sqr-proto-filters" aria-label="Filter SQRs"></div>
+                </div>
+                <div class="sqr-proto__presentation" role="group" aria-label="Tracker presentation">
+                    <button type="button" id="sqr-proto-list-view" aria-pressed="true"><i class="bi bi-list-ul" aria-hidden="true"></i> List</button>
+                    <button type="button" id="sqr-proto-table-view" aria-pressed="false"><i class="bi bi-table" aria-hidden="true"></i> Table</button>
+                </div>
+                <div class="sqr-proto__sort">
+                    <i class="bi bi-arrow-down-up" aria-hidden="true"></i>
+                    <span id="sqr-proto-sort"></span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         {% if is_pm and active_sqr_tab == 'reports' %}

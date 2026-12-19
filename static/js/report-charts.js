@@ -59,7 +59,7 @@
         entries.set(id, { title, spec: fullSpec });
         charts.mount(canvas, capped ? limitPreview(fullSpec, limit) : fullSpec);
         if (capped) {
-            const footer = card.querySelector('.rpt-card-more');
+            const footer = card.querySelector('.rpt-bars .rpt-card-more');
             footer.querySelector('.rpt-preview-count').textContent = `Showing ${limit} of ${fullSpec.labels.length}`;
             card.querySelector('.rpt-expand-btn').hidden = true;
             footer.hidden = false;

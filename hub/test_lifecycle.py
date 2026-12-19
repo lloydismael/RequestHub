@@ -489,8 +489,40 @@ class RequestLifecycleManagePageTests(TestCase):
         self.assertContains(response, "Request progress")
         self.assertContains(response, "Current stage: <strong>Assigned</strong>", html=True)
         self.assertContains(response, "Primary Engineer")
+        self.assertContains(response, "Your next action")
         self.assertContains(response, "Acknowledge request")
         self.assertContains(response, 'aria-current="step"')
+        self.assertNotContains(response, "data-request-assign")
+        self.assertNotContains(response, "Follow up")
+
+    def test_manager_can_follow_up_or_reassign_without_acknowledging(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("hub:request-manage", args=[self.request.pk]))
+
+        self.assertContains(response, "Awaiting acknowledgement")
+        self.assertContains(response, f'data-request-update="{self.primary.pk}"')
+        self.assertContains(response, 'href="#id_engineer"')
+        self.assertNotContains(response, "Acknowledge request")
+        self.assertNotContains(response, 'id="request-details" open')
+
+    def test_invalid_details_stay_open_for_correction(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("hub:request-manage", args=[self.request.pk]), {"form_type": "details"})
+
+        self.assertTrue(response.context["form"].errors)
+        self.assertContains(response, 'id="request-details" open')
+
+    def test_read_only_owner_has_no_action_controls(self):
+        self.primary.role = User.Roles.ON_HOLD
+        self.primary.save(update_fields=["role"])
+        self.client.force_login(self.primary)
+        response = self.client.get(reverse("hub:request-manage-collab", args=[self.request.pk]))
+
+        self.assertContains(response, "Awaiting acknowledgement")
+        self.assertContains(response, "View fields")
+        self.assertNotContains(response, "Acknowledge request")
+        self.assertNotContains(response, "data-request-update")
+        self.assertNotContains(response, "data-request-assign")
 
     def test_acknowledge_endpoint_advances_request_and_opens_email_draft(self):
         self.request.refresh_from_db()

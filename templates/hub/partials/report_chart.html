@@ -1,20 +1,39 @@
-{# Chart card. Context: chart_id, title, subtitle, has_data, description, empty_message, donut (optional), wide (optional). #}
+{# Supply rows and dimension for a switchable ranking with a complete server-rendered table. #}
 <article class="glass-card rpt-chart-card rpt-chart-card--tile rh-chart-card{% if wide %} rpt-chart-card--wide{% endif %}">
     <div class="rpt-chart-head">
         <div>
             <h3 class="rpt-chart-title" id="{{ chart_id }}-heading">{{ title }}</h3>
-            {% if subtitle %}<p class="rpt-chart-sub">{{ subtitle }}</p>{% endif %}
+            {% if count_label %}
+                <p class="rpt-chart-sub">{{ count }} {{ count_label }}{{ count|pluralize }}</p>
+            {% elif subtitle %}
+                <p class="rpt-chart-sub">{{ subtitle }}</p>
+            {% endif %}
         </div>
         {% if has_data %}
-            <button type="button" class="rpt-expand-btn ms-auto" data-expand-chart="{{ chart_id }}" aria-label="Expand {{ title }} chart"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+            <div class="rpt-chart-actions ms-auto">
+                {% if rows %}
+                    <div class="rpt-switch" role="group" aria-labelledby="{{ chart_id }}-heading" hidden>
+                        <button type="button" aria-controls="{{ chart_id }}-bars" aria-pressed="true">Bars</button>
+                        <button type="button" aria-controls="{{ chart_id }}-table" aria-pressed="false">Table</button>
+                    </div>
+                {% endif %}
+                <button type="button" class="rpt-expand-btn" data-expand-chart="{{ chart_id }}" aria-label="Expand {{ title }} chart"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+            </div>
         {% endif %}
     </div>
     {% if has_data %}
-        {% include "hub/partials/chart_plot.html" with report_chart=True %}
-        <div class="rpt-card-more" hidden>
-            <button type="button" class="btn btn-outline-secondary" data-expand-chart="{{ chart_id }}" aria-describedby="{{ chart_id }}-heading" aria-haspopup="dialog" aria-controls="rptChartModal">Load more</button>
-            <span class="rpt-preview-count"></span>
+        <div id="{{ chart_id }}-bars" class="rpt-bars">
+            {% include "hub/partials/chart_plot.html" with report_chart=True %}
+            <div class="rpt-card-more" hidden>
+                <button type="button" class="btn btn-outline-secondary" data-expand-chart="{{ chart_id }}" aria-describedby="{{ chart_id }}-heading" aria-haspopup="dialog" aria-controls="rptChartModal">Load more</button>
+                <span class="rpt-preview-count"></span>
+            </div>
         </div>
+        {% if rows %}
+            <div id="{{ chart_id }}-table" class="rpt-ranking">
+                {% include "hub/partials/report_ranking.html" %}
+            </div>
+        {% endif %}
     {% else %}
         <div class="rpt-empty"><i class="bi bi-bar-chart" aria-hidden="true"></i><p>{{ empty_message|default:"No data available for this chart in the selected period." }}</p></div>
     {% endif %}

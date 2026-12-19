@@ -1,0 +1,29 @@
+<span id="{{ chart_id }}-table-title" class="visually-hidden">{{ table_title|default:title }}</span>
+<div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="{{ chart_id }}-table-title" tabindex="0" data-no-smooth>
+    <table class="table table-sm align-middle mb-0">
+        <thead class="rpt-table-head">
+            <tr>
+                <th scope="col">{{ dimension }}</th>
+                {% if entries %}<th scope="col" class="text-end">Entries</th>{% endif %}
+                <th scope="col" class="text-end">Total{% if hours %} hours{% endif %}</th>
+                {% if not location %}
+                    <th scope="col" class="text-end">{% if hours %}Billable{% else %}Completed{% endif %}</th>
+                    <th scope="col" class="text-end">{% if hours %}Not Billable{% else %}Ongoing{% endif %}</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <th scope="row">{% firstof row.name row.label %}</th>
+                    {% if entries %}<td class="text-end">{{ row.entries }}</td>{% endif %}
+                    <td class="text-end fw-bold">{% if hours %}{{ row.total_hours|floatformat:'-2' }}{% else %}{{ row.total }}{% endif %}</td>
+                    {% if not location %}
+                        <td class="text-end">{% if hours %}{{ row.billable_hours|floatformat:'-2' }}{% else %}{{ row.completed }}{% endif %}</td>
+                        <td class="text-end">{% if hours %}{{ row.non_billable_hours|floatformat:'-2' }}{% else %}{{ row.ongoing }}{% endif %}</td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

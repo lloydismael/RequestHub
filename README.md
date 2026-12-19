@@ -27,8 +27,8 @@ Request Hub gives Phil-Data’s Enterprise Services Group one place to assign wo
 
 ## UI preview
 
-<a href="./hub/changelog_assets/pending-ppt-inspired-reports/operational-desktop-after.png">
-  <img src="./hub/changelog_assets/pending-ppt-inspired-reports/operational-desktop-after.png" width="720" alt="Open the full-size Operational Reports example with delivery metrics, request trends, and work needing attention">
+<a href="./hub/changelog_assets/pending-reports-overview/operational-desktop-after.png">
+  <img src="./hub/changelog_assets/pending-reports-overview/operational-desktop-after.png" width="720" alt="Open the full-size Operational Reports example with delivery metrics, deadlines, request trends, and work needing attention">
 </a>
 
 *Operational Reports shown with synthetic data.*

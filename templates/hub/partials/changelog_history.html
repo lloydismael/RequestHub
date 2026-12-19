@@ -1,0 +1,61 @@
+<section aria-labelledby="changelog-history-heading">
+    <header class="cl-tools">
+        <h2 id="changelog-history-heading">Release history <span class="cl-pill">{{ changelog_page.paginator.count }}</span></h2>
+        <form class="cl-search" action="{{ management_url }}" method="get" role="search" aria-label="Release history">
+            <input type="hidden" name="tab" value="changelogs">
+            <input type="search" name="changelog_q" aria-label="Search releases" placeholder="Search releases" value="{{ changelog_q }}">
+            <button type="submit" aria-label="Submit search"><i class="bi bi-search" aria-hidden="true"></i></button>
+            {% if changelog_q %}<a href="{{ management_url }}?tab=changelogs" aria-label="Clear search"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+        </form>
+        <a class="cl-action cl-primary" id="changelog-new" href="{% url 'hub:changelog-create' %}{{ history_query }}" data-no-page-transition>
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> New changelog
+        </a>
+    </header>
+    {% for entry in changelog_page %}
+        <article class="cl-timeline-item{% if not entry.is_published %} cl-draft{% endif %}" aria-labelledby="release-{{ entry.pk }}">
+            <time datetime="{{ entry.release_date|date:'Y-m-d' }}"><strong>{{ entry.release_date|date:"M j" }}</strong> <small>{{ entry.release_date|date:"Y" }}</small></time>
+            <span class="cl-pin" aria-hidden="true"></span>
+            <div class="cl-history-entry">
+                <details class="cl-disclosure">
+                    <summary class="cl-preview-toggle">
+                        <span class="cl-name">
+                            <strong id="release-{{ entry.pk }}">{{ entry.title }}</strong>
+                            <small>{% if entry.previous_version %}{{ entry.previous_version }} &rarr; {% endif %}{{ entry.new_version }}</small>
+                        </span>
+                        <span class="cl-flags">
+                            {% if not entry.is_published %}
+                                <span class="cl-pill cl-warn"><i class="bi bi-clock" aria-hidden="true"></i>Draft</span>
+                            {% elif entry.release_date > changelog_today %}
+                                <span class="cl-pill"><i class="bi bi-calendar-event" aria-hidden="true"></i>Scheduled</span>
+                            {% else %}
+                                <span class="cl-pill cl-good"><i class="bi bi-check2" aria-hidden="true"></i>Published</span>
+                            {% endif %}
+                            {% if entry.is_automatic %}<span class="badge text-bg-info">Automatic</span>{% endif %}
+                            {% if entry.missing_comparisons or not entry.is_automatic and not entry.before_image or not entry.is_automatic and not entry.after_image %}
+                                <span class="cl-pill cl-warn">Screenshots needed</span>
+                            {% endif %}
+                        </span>
+                        <span class="cl-compare"><i class="bi bi-layout-split" aria-hidden="true"></i><span>Compare</span><span>Close</span></span>
+                    </summary>
+                    <div class="cl-proof" data-changelog-preview>
+                        <a href="{% url 'hub:changelog-preview' entry.pk %}{% if changelog_page.number > 1 or changelog_q %}?page={{ changelog_page.number|stringformat:'d' }}{% if changelog_q %}&amp;changelog_q={{ changelog_q|urlencode }}{% endif %}{% endif %}" data-changelog-preview-link data-no-page-transition>Open preview</a>
+                        <p class="text-muted small mb-2" role="status" data-changelog-preview-status hidden></p>
+                    </div>
+                </details>
+                <a class="cl-action cl-edit" id="changelog-edit-{{ entry.pk }}" href="{% url 'hub:changelog-edit' entry.pk %}{{ history_query }}" aria-label="Edit {{ entry.title }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+            </div>
+        </article>
+    {% empty %}
+        <p class="cl-empty" role="status">{% if changelog_q %}No matching releases{% else %}No changelogs yet{% endif %}</p>
+    {% endfor %}
+    <footer class="cl-tools">
+        <a href="{% url 'hub:notifications' %}?tab=changelogs">View published updates</a>
+        {% if changelog_page.has_other_pages %}
+            <nav class="cl-pagination" aria-label="Admin changelog pages">
+                {% if changelog_page.has_previous %}<a href="{{ management_url }}{% querystring tab='changelogs' comparison_page=None changelog_page=changelog_page.previous_page_number %}">Newer</a>{% endif %}
+                <span>Page {{ changelog_page.number }} of {{ changelog_page.paginator.num_pages }}</span>
+                {% if changelog_page.has_next %}<a href="{{ management_url }}{% querystring tab='changelogs' comparison_page=None changelog_page=changelog_page.next_page_number %}">Older</a>{% endif %}
+            </nav>
+        {% endif %}
+    </footer>
+</section>
