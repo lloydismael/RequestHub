@@ -3,14 +3,12 @@
 
     const charts = window.rhCharts;
 
-    function draw(id, data, { label = 'Requests', semantic, trend = false, field = 'values', share = false, empty } = {}) {
+    function draw(id, data, { label = 'Requests', semantic, trend = false, field = 'values' } = {}) {
         const series = [{ label, values: data?.[field] || [] }];
         const labels = data?.labels || [];
         const spec = trend ? { labels, series } : charts.rank(labels, series);
-        if (share) spec.extraValues = [{ label: 'Share', values: spec.series[0].values.map(v => charts.percent(v, series[0].values)), format: String }];
         charts.mount(document.getElementById(id), { ...spec, type: trend ? 'line' : 'bar', horizontal: !trend,
-            integer: label !== 'Hours', semantic, share, empty });
-        return spec;
+            integer: label !== 'Hours', semantic });
     }
 
     const requestor = charts.read('requestor-report-data');
@@ -28,16 +26,4 @@
         draw('activity-type-chart', activity.activity_type, { label: 'Activities' });
         draw('activity-monthly-chart', activity.monthly, { label: 'Hours', field: 'hours', trend: true });
     });
-
-    const engineer = charts.read('engineer-report-data');
-    if (engineer) {
-        const { labels, series: [{ values }] } = draw('engineer-requestor-chart', engineer.requests_by_requestor,
-            { share: true, empty: 'No assigned requests yet. Once requests are assigned to you, they will appear here grouped by requestor.' });
-        const summary = document.getElementById('engineer-requestor-chart-summary');
-        if (!summary) return;
-        summary.querySelector('[data-summary="total"]').textContent = 'Total: ' + values.reduce((n, v) => n + Number(v || 0), 0);
-        summary.querySelector('[data-summary="requestors"]').textContent = 'Requestors: ' + labels.length;
-        summary.querySelector('[data-summary="top"]').textContent = labels.length ? `Top: ${labels[0]} (${values[0]})` : 'Top: —';
-        summary.setAttribute('aria-hidden', 'false');
-    }
 }());

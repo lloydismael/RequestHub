@@ -1,0 +1,100 @@
+<div class="eq">
+    <header class="eq-between">
+        <h1>Engineer dashboard</h1>
+        <span class="eq-date"><i class="bi bi-calendar3" aria-hidden="true"></i> {{ dashboard_date|date:"l, M j, Y" }}</span>
+    </header>
+    <nav class="eq-tabs" aria-label="Engineer dashboard">
+        <a href="?tab=assigned" {% if active_tab == 'assigned' %}aria-current="page"{% endif %}><i class="bi bi-clipboard-check" aria-hidden="true"></i>Assigned Requests</a>
+        <a href="?tab=backup" {% if active_tab == 'backup' %}aria-current="page"{% endif %}><i class="bi bi-shield-check" aria-hidden="true"></i>Backup Requests</a>
+        <a href="?tab=report" {% if active_tab == 'report' %}aria-current="page"{% endif %}><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Report Request Graph</a>
+    </nav>
+    {% if active_tab == 'report' %}
+        {% include 'hub/partials/engineer_report.html' with report=engineer_report_data only %}
+    {% else %}
+        <nav class="eq-filters" aria-label="Filter requests">
+            <a class="eq-card eq-blue" href="{{ metric_links.ongoing }}" {% if active_metric_filter == 'ongoing' %}aria-current="true"{% endif %}>
+                <i class="bi bi-clock" aria-hidden="true"></i>Ongoing <strong>{{ metrics.ongoing }}</strong>
+            </a>
+            <a class="eq-card eq-amber" href="{{ metric_links.due_soon }}" {% if active_metric_filter == 'due_soon' %}aria-current="true"{% endif %}>
+                <i class="bi bi-calendar-event" aria-hidden="true"></i>Due Soon <strong>{{ metrics.due_soon }}</strong>
+            </a>
+            <a class="eq-card eq-red" href="{{ metric_links.overdue }}" {% if active_metric_filter == 'overdue' %}aria-current="true"{% endif %}>
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Overdue <strong>{{ metrics.overdue }}</strong>
+            </a>
+            <a class="eq-card eq-green" href="{{ metric_links.completed }}" {% if active_metric_filter == 'completed' %}aria-current="true"{% endif %}>
+                <i class="bi bi-check-circle" aria-hidden="true"></i>Completed <strong>{{ metrics.completed }}</strong>
+            </a>
+        </nav>
+        {% if requests %}
+            <div class="eq-layout">
+                <section class="eq-card eq-list" aria-labelledby="queue-title">
+                    <div class="eq-between eq-heading">
+                        <h2 id="queue-title">{{ active_tab|capfirst }} queue <span class="eq-count">{{ requests_total_count }}</span></h2>
+                        <small><i class="bi bi-sort-down" aria-hidden="true"></i> Priority first</small>
+                    </div>
+                    {% regroup requests by priority as groups %}
+                    {% for group in groups %}
+                        <h3 class="eq-group eq-between eq-{{ group.grouper }}">
+                            <span><i class="bi {% if group.grouper == 'high' %}bi-chevron-double-up{% else %}bi-dash-lg{% endif %}" aria-hidden="true"></i> {{ group.grouper|capfirst }} priority</span>
+                            <span>{{ group.list|length }}{% if requests_list_limited %} on this page{% endif %}</span>
+                        </h3>
+                        {% for item in group.list %}
+                            <a href="{% url 'hub:request-manage-collab' item.pk %}" class="eq-row" data-queue-row aria-controls="request-{{ item.pk }}">
+                                <span>
+                                    <b>{{ item.account.name }}</b>
+                                    <small>{{ item.reference_code }} · {{ item.get_status_display }}</small>
+                                    {% if item.ack_start_iso and item.status != 'completed' %}
+                                        {% if item.is_acknowledged %}
+                                            <small class="eq-green" title="{{ item.ack_sla_tooltip }}"><i class="bi bi-check-circle" aria-hidden="true"></i> Acknowledged</small>
+                                        {% else %}
+                                            <span class="engineer-ack-timer engineer-ack-timer--{{ item.ack_sla_status|default:'neutral' }}" data-ack-timer data-ack-start="{{ item.ack_start_iso }}" title="{{ item.ack_sla_tooltip }}">Ack pending <span class="engineer-ack-timer__value">…</span></span>
+                                        {% endif %}
+                                    {% endif %}
+                                    {% if item.status_log_count or item.has_recent_changes %}
+                                        <small>
+                                            {% if item.status_log_count %}<span title="{{ item.latest_status_log_tooltip }}"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ item.status_log_count }} update{{ item.status_log_count|pluralize }}</span>{% endif %}
+                                            {% if item.has_recent_changes %}<span title="{{ item.recent_change_tooltip }}">Edited</span>{% endif %}
+                                        </small>
+                                    {% endif %}
+                                </span>
+                                <span class="eq-person">{{ item.queue_requestor }}<small>Requestor</small></span>
+                                <span class="eq-deadline">
+                                    {% if item.status == 'completed' %}
+                                        <b class="{% if item.missed_sla %}eq-red{% else %}eq-green{% endif %}">{% if item.missed_sla %}Completed late{% else %}Completed{% endif %}</b>
+                                        <small>{{ item.end_date|date:"M j" }}</small>
+                                    {% elif not item.due_date %}
+                                        <small>No due date</small>
+                                    {% else %}
+                                        {% if item.days_until_due < 0 %}<b class="eq-red">{{ item.days_overdue }}d overdue</b>
+                                        {% elif item.days_until_due == 0 %}<b class="eq-amber">Due today</b>
+                                        {% elif item.days_until_due == 1 %}<b class="eq-amber">Tomorrow</b>
+                                        {% else %}<b {% if item.days_until_due <= 3 %}class="eq-amber"{% endif %}>In {{ item.days_until_due }} days</b>{% endif %}
+                                        <small>{{ item.due_date|date:"M j" }}</small>
+                                    {% endif %}
+                                </span>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        {% endfor %}
+                    {% endfor %}
+                </section>
+                <aside class="eq-card eq-details" aria-label="Selected request">
+                    {% for item in requests %}
+                        {% include 'hub/partials/engineer_detail.html' %}
+                    {% endfor %}
+                </aside>
+                <dialog aria-label="Request details" class="eq-dialog">
+                    <form method="dialog"><button type="submit" aria-label="Close details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></form>
+                </dialog>
+            </div>
+            {% include 'hub/partials/pagination.html' %}
+        {% else %}
+            <section class="eq-card eq-empty">
+                <h2>No {% if active_metric_filter == 'due_soon' %}{{ active_tab }} requests due soon{% else %}{{ active_metric_filter }} {{ active_tab }} requests{% endif %}</h2>
+                {% if metrics.ongoing %}<a href="{{ metric_links.ongoing }}">View ongoing requests ({{ metrics.ongoing }})</a>
+                {% elif metrics.completed %}<a href="{{ metric_links.completed }}">View completed requests ({{ metrics.completed }})</a>
+                {% elif active_tab == 'backup' %}<a href="?tab=assigned">View assigned requests</a>
+                {% else %}<a href="?tab=backup">View backup requests</a>{% endif %}
+            </section>
+        {% endif %}
+    {% endif %}
+</div>

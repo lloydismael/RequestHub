@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Count, Max, Q
+from django.db.models import Count, F, Max, Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -220,106 +220,76 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 metric_filter = ""
             effective_metric_filter = metric_filter or "ongoing"
 
+            context["active_tab"] = tab if tab in {"assigned", "backup", "report"} else "assigned"
+            context["dashboard_date"] = today = timezone.now().astimezone(MANILA_TZ).date()
+            context["new_ticket_count"] = user.notifications.filter(
+                is_read=False, source__icontains="assignment",
+            ).count()
+            if tab == "report":
+                context["engineer_report_data"] = self._build_engineer_report_data(
+                    requests=list(Request.objects.filter(engineer=user).select_related("requestor")), user=user,
+                )
+                return context
+
             assignment = {"backup_engineer" if tab == "backup" else "engineer": user}
+            # High sorts before Medium. Preserve newest-first history within each completed group.
+            secondary_order = "-created_at" if effective_metric_filter == "completed" else F("due_date").asc(nulls_last=True)
             requests = list(
                 Request.objects.filter(**assignment)
                 .select_related("account", "requestor", "engineer", "backup_engineer")
-                .order_by("status", "due_date")
+                .order_by("priority", secondary_order, "pk")
             )
 
-            context["active_tab"] = tab
-            if tab == "report":
-                context["engineer_report_data"] = self._build_engineer_report_data(
-                    requests=[req for req in Request.objects.filter(engineer=user).select_related("requestor")],
-                    user=user
-                )
-
-            request_ids = [req.pk for req in requests]
-            outlook_limited: set[int] = set()
-            teams_limited: set[int] = set()
-            if request_ids:
-                communications = RequestCommunication.objects.filter(
-                    request_id__in=request_ids,
-                    user__role__in=ENGINEER_ACCESS_ROLES,
-                ).only("request_id", "channel", "user_id")
-                for comm in communications:
-                    if comm.channel == RequestCommunication.Channel.OUTLOOK:
-                        outlook_limited.add(comm.request_id)
-                    elif comm.channel == RequestCommunication.Channel.TEAMS:
-                        if getattr(comm, "user_id", None) == user.id:
-                            teams_limited.add(comm.request_id)
-            for req in requests:
-                req.outlook_limit_reached = req.pk in outlook_limited
-            today = timezone.now().astimezone(MANILA_TZ).date()
-            metrics = {
-                "ongoing": sum(1 for req in requests if req.status == Request.Status.ONGOING),
-                "due_soon": sum(
-                    1
-                    for req in requests
-                    if req.status == Request.Status.ONGOING
-                and req.engagement_type not in {
-                    Request.Engagement.DEPLOYMENT, Request.Engagement.CERTIFICATION
-                }
-                    and req.due_date
-                    and 0 <= (req.due_date - today).days <= 3
-                ),
-                "overdue": sum(
-                    1
-                    for req in requests
-                    if req.status == Request.Status.ONGOING and req.due_date and req.due_date < today
-                ),
-                "completed": sum(1 for req in requests if req.status == Request.Status.COMPLETED),
+            ongoing = [req for req in requests if req.status == Request.Status.ONGOING]
+            queues = {
+                "ongoing": ongoing,
+                "due_soon": [
+                    req for req in ongoing
+                    if req.engagement_type not in {Request.Engagement.DEPLOYMENT, Request.Engagement.CERTIFICATION}
+                    and req.due_date and 0 <= (req.due_date - today).days <= 3
+                ],
+                "overdue": [req for req in ongoing if req.due_date and req.due_date < today],
+                "completed": [req for req in requests if req.status == Request.Status.COMPLETED],
             }
-
-            filtered_requests = requests
-            if effective_metric_filter == "ongoing":
-                filtered_requests = [req for req in requests if req.status == Request.Status.ONGOING]
-            elif effective_metric_filter == "due_soon":
-                filtered_requests = [
-                    req
-                    for req in requests
-                    if req.status == Request.Status.ONGOING
-                    and req.engagement_type not in {
-                        Request.Engagement.DEPLOYMENT, Request.Engagement.CERTIFICATION
-                    }
-                    and req.due_date
-                    and 0 <= (req.due_date - today).days <= 3
-                ]
-            elif effective_metric_filter == "overdue":
-                filtered_requests = [
-                    req
-                    for req in requests
-                    if req.status == Request.Status.ONGOING and req.due_date and req.due_date < today
-                ]
-            elif effective_metric_filter == "completed":
-                filtered_requests = [req for req in requests if req.status == Request.Status.COMPLETED]
-                filtered_requests = sorted(filtered_requests, key=lambda req: req.created_at, reverse=True)
-
-            display_requests, list_meta = self._limit_dashboard_rows(filtered_requests)
+            metrics = {key: len(rows) for key, rows in queues.items()}
+            display_requests, list_meta = self._limit_dashboard_rows(queues[effective_metric_filter])
+            communications = RequestCommunication.objects.filter(
+                request_id__in=[req.pk for req in display_requests], user__role__in=ENGINEER_ACCESS_ROLES,
+            ).values_list("request_id", "channel", "user_id")
+            outlook_limited = set()
+            teams_limited = set()
+            for request_id, channel, user_id in communications:
+                if channel == RequestCommunication.Channel.OUTLOOK:
+                    outlook_limited.add(request_id)
+                elif channel == RequestCommunication.Channel.TEAMS and user_id == user.pk:
+                    teams_limited.add(request_id)
+            for req in display_requests:
+                req.outlook_limit_reached = req.pk in outlook_limited
+                req.teams_limit_reached = req.pk in teams_limited
+                req.queue_requestor = req.account_manager or (
+                    (req.requestor.get_full_name() or req.requestor.username) if req.requestor else "Unknown"
+                )
+                if req.due_date:
+                    req.days_until_due = (req.due_date - today).days
+                    req.days_overdue = -req.days_until_due
             self._annotate_acknowledgement_status(display_requests)
             self._annotate_engineer_activity(display_requests)
 
             metric_links = {}
             for key in ("ongoing", "due_soon", "overdue", "completed"):
                 params = self.request.GET.copy()
-                is_active_key = metric_filter == key or (key == "ongoing" and metric_filter == "")
-                if is_active_key:
+                params.pop("page", None)
+                if key == "ongoing":
                     params.pop("metric_filter", None)
                 else:
                     params["metric_filter"] = key
-                encoded = params.urlencode()
-                metric_links[key] = f"?{encoded}" if encoded else "?"
+                metric_links[key] = f"?{params.urlencode()}"
 
             context["requests"] = display_requests
             context.update(list_meta)
             context["metrics"] = metrics
             context["metric_links"] = metric_links
             context["active_metric_filter"] = effective_metric_filter
-            context["active_tab"] = tab
-            context["new_ticket_count"] = user.notifications.filter(
-                is_read=False,
-                source__icontains="assignment",
-            ).count()
         else:
             context.update(self._build_admin_dashboard_context(user))
 

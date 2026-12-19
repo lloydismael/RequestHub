@@ -1055,6 +1055,33 @@ class MobileBrowserTests(SimpleTestCase):
                 self.assertTrue(toolbar.get_by_role('button', name='New Request').evaluate(
                     "el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'"))
 
+    def test_engineer_queue_keeps_selected_actions_when_switching_layouts(self):
+        from playwright.sync_api import expect
+
+        items = [SimpleNamespace(
+            pk=pk, reference_code=f'REQ-{pk}', account=SimpleNamespace(name=f'Account {pk}'),
+            queue_requestor='Example requestor', priority=priority, status='ongoing',
+            teams_chat_url='available', teams_limit_reached=pk == 2,
+        ) for pk, priority in [(1, 'high'), (2, 'medium')]]
+        fixture = {**self.context(), 'role': 'engineer', 'active_tab': 'backup', 'requests': items,
+                   'requests_total_count': 2, 'active_metric_filter': 'ongoing'}
+        page = self.page(1024, template='hub/dashboard.html', fixture=fixture, mobile=False, dark=True,
+                         scripts=[settings.BASE_DIR / 'static' / 'js' / 'engineer-queue.js'])
+        rows = page.locator('[data-queue-row]')
+        rows.nth(1).press('Space')
+        panel = page.get_by_role('complementary', name='Selected request')
+        expect(panel.get_by_role('link', name='Manage')).to_have_attribute('href', '/requests/2/manage/collab/')
+        expect(panel.get_by_role('button', name='Teams')).to_be_disabled()
+        page.set_viewport_size({'width': 375, 'height': 812})
+        rows.first.press('Enter')
+        dialog = page.get_by_role('dialog', name='Request details')
+        expect(dialog.get_by_role('link', name='Manage')).to_have_attribute('href', '/requests/1/manage/collab/')
+        expect(dialog.get_by_role('button', name='Teams')).to_be_enabled()
+        page.keyboard.press('Escape')
+        expect(rows.first).to_be_focused()
+        page.set_viewport_size({'width': 1024, 'height': 812})
+        expect(panel.get_by_role('link', name='Manage')).to_have_attribute('href', '/requests/1/manage/collab/')
+
     def test_dashboard_and_sqr_contain_scrolling_tables(self):
         for template in ('hub/dashboard.html', 'hub/sqr.html'):
             for width in (320, 390, 520, 600, 767, 768, 1280):

@@ -112,6 +112,43 @@ class DashboardPerformanceTests(TestCase):
                 user_only = lambda queries: sum(f'FROM "{table}"' in query['sql'] for query in queries)
                 self.assertEqual(user_only(small), user_only(large), 'Standalone user lookups grew with request rows')
 
+    def test_engineer_priority_precedes_pagination_on_both_queues(self):
+        engineer = User.objects.create(username='queue-engineer', role=User.Roles.ENGINEER, must_change_password=False)
+        self.client.force_login(engineer)
+        for tab, field in [('assigned', 'engineer'), ('backup', 'backup_engineer')]:
+            with self.subTest(tab=tab):
+                Request.objects.update(engineer=None, backup_engineer=None)
+                Request.objects.update(**{field: engineer})
+                Request.objects.filter(reference_code__in=['PERF-148', 'PERF-149', 'PERF-150']).update(
+                    priority=Request.Priority.HIGH, due_date=None,
+                )
+                Request.objects.filter(reference_code='PERF-149').update(due_date=date(2026, 12, 8))
+                Request.objects.filter(reference_code='PERF-150').update(due_date=date(2026, 12, 7))
+                response = self.client.get('/dashboard/', {'tab': tab, 'page_size': 25, 'page': 1})
+                rows = response.context['requests']
+                self.assertEqual([r.reference_code for r in rows[:3]], ['PERF-150', 'PERF-149', 'PERF-148'])
+                self.assertEqual(len(rows), 25)
+                self.assertNotIn('page=', response.context['metric_links']['completed'])
+                self.assertContains(response, 'data-queue-row', count=25)
+                self.assertContains(response, f'/requests/{rows[0].pk}/manage/collab/')
+                self.assertContains(response, 'No due date')
+                empty = self.client.get('/dashboard/', {'tab': tab, 'metric_filter': 'completed'})
+                self.assertContains(empty, 'No completed')
+                self.assertContains(empty, 'View ongoing')
+
+    def test_engineer_report_ranks_assigned_requests_only(self):
+        engineer = User.objects.create(username='report-engineer', role=User.Roles.ENGINEER, must_change_password=False)
+        self.client.force_login(engineer)
+        Request.objects.update(backup_engineer=engineer)
+        self.assertContains(self.client.get('/dashboard/?tab=report'), 'No assigned requests yet')
+        Request.objects.filter(reference_code__lte='PERF-003').update(engineer=engineer, backup_engineer=None)
+        Request.objects.filter(reference_code='PERF-000').update(requestor=self.pm)
+        response = self.client.get('/dashboard/?tab=report')
+        self.assertContains(response, '75%')
+        self.assertContains(response, '25%')
+        self.assertEqual(response.context['engineer_report_data']['total'], 4)
+        self.assertEqual(response.context['engineer_report_data']['ranking'][0]['name'], self.admin.username)
+
     def test_metrics_cover_full_filtered_population(self):
         result = self.context({'page': '3', 'page_size': '25'})
         self.assertEqual(len(result['requests']), 25)

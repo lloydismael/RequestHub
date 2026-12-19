@@ -129,11 +129,14 @@ def build_engineer_report_data(requests: list[Request], user: User) -> dict[str,
     else:
         avg_requests_per_week = "0"
 
+    total = len(assigned_requests)
+    ranking = [
+        {"name": name, "count": count, "share": 100 * count / total}
+        for name, count in sorted(requestor_counts.items(), key=lambda pair: (-pair[1], pair[0].casefold()))
+    ]
     return {
-        "requests_by_requestor": {
-            "labels": list(requestor_counts.keys()),
-            "values": list(requestor_counts.values()),
-        },
+        "total": total,
+        "ranking": ranking,
         "avg_ack_time": avg_ack_time,
         "avg_resolution_time": avg_resolution_time,
         "avg_requests_per_week": avg_requests_per_week,
