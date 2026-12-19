@@ -1,0 +1,52 @@
+{
+  "recipe": "login-layout",
+  "base_revision": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+  "source": "Working tree before and after the snowfall change. Both include the existing sign-in footer edits. Not exact-release evidence.",
+  "fixture": "Offline synthetic Christmas login, dark mode, reduced motion, Chromium 156.0.8078.4, 1x scale, WebP quality 94.",
+  "before_file_sha256": {
+    "static/js/login-christmas.js": "91ce0ac7551d98a0fbfedd3a238ce7351101bbacde516eb6fe3cb63bdd73b47a",
+    "templates/accounts/login.html": "a92050dbe7f6117408135f494e0e27e9b84a59f8555a3796c22492ec18e147aa"
+  },
+  "images": [
+    {
+      "file": "desktop-before.webp",
+      "viewport": [
+        1200,
+        900
+      ],
+      "flakes": 129,
+      "sha256": "f856a58738848baf97f22cc024c11b42be014b42796e7c7bfa9947d5fc5f59f9"
+    },
+    {
+      "file": "desktop-after.webp",
+      "viewport": [
+        1200,
+        900
+      ],
+      "flakes": 1548,
+      "sha256": "6f09a5af54d5a678215f848ba53edd6c7a8e6c5d73103abee930c7da257cebc1"
+    },
+    {
+      "file": "phone-before.webp",
+      "viewport": [
+        375,
+        844
+      ],
+      "flakes": 63,
+      "sha256": "a924d13056b27af639ae343053994a15dca3eccd809ecfd092f807bac94d546c"
+    },
+    {
+      "file": "phone-after.webp",
+      "viewport": [
+        375,
+        844
+      ],
+      "flakes": 756,
+      "sha256": "2d9a3f6c6d4484c135eb3be5e07e52800a44fff8664de0300197c4de623d322b"
+    }
+  ],
+  "after_file_sha256": {
+    "static/js/login-christmas.js": "0926582ab9528b40b0546cb03db6ccf011a2679e07851ce851a0b33fcbc60c50",
+    "templates/accounts/login.html": "d14557b531329a396aadfaac7150c94913fbc0c758f852f815b5d10b42b39592"
+  }
+}

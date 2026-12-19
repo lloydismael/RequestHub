@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 *.sqlite3
+*.mmdb
 .env
 .venv/
 staticfiles/

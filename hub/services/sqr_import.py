@@ -89,8 +89,10 @@ class SqrWorkbookImport:
         return cache.get(cls._status_cache_key(user_id, job_id))
 
     @classmethod
-    def _update_status(cls, user_id: int, job_id: str, **changes: Any) -> None:
-        """Merge progress changes and refresh the job's expiration."""
+    def _update_status(cls, user_id: int, job_id: str | None, **changes: Any) -> None:
+        """Only background jobs publish progress to the cache."""
+        if job_id is None:
+            return
         current = cache.get(cls._status_cache_key(user_id, job_id), {}) or {}
         current.update(changes)
         cache.set(cls._status_cache_key(user_id, job_id), current, timeout=cls.IMPORT_STATUS_TIMEOUT)
@@ -118,60 +120,7 @@ class SqrWorkbookImport:
                 message="Replacing current SQR table…",
             )
 
-            created_count = 0
-            with transaction.atomic():
-                # Delete only the locked snapshot; a newly inserted row was not checked.
-                existing_ids = list(SqrSubmission.objects.order_by("pk").select_for_update().values_list("pk", flat=True))
-                existing = SqrSubmission.objects.filter(pk__in=existing_ids)
-                if not User.objects.filter(pk=actor.pk, is_superuser=True).exists() and existing.filter(
-                    SqrSubmission.protected_from_deletion(),
-                ).exists():
-                    raise PermissionDenied("Only Django superusers can replace protected SQRs.")
-                existing.delete()
-                for index, payload in enumerate(row_payloads, start=1):
-                    submission = SqrSubmission()
-                    data = payload["data"].copy()
-                    created_at_value = data.pop("created_at", None)
-                    reference_code = data.pop("reference_code", "")
-                    year = data.pop("year", None)
-                    sequence_number = data.pop("sequence_number", None)
-
-                    for field_name, field_value in data.items():
-                        setattr(submission, field_name, field_value)
-
-                    if year:
-                        submission.year = year
-                    if sequence_number:
-                        submission.sequence_number = sequence_number
-                    if reference_code:
-                        submission.reference_code = reference_code
-
-                    submission.save()
-
-                    updates = {}
-                    if created_at_value:
-                        updates["created_at"] = created_at_value
-                    if reference_code:
-                        updates["reference_code"] = reference_code
-                    if sequence_number:
-                        updates["sequence_number"] = sequence_number
-                    if year:
-                        updates["year"] = year
-                    if updates:
-                        SqrSubmission.objects.filter(pk=submission.pk).update(**updates)
-
-                    created_count += 1
-                    percent = min(100, 5 + int((index / total) * 95))
-                    self._update_status(
-                        user_id,
-                        job_id,
-                        state="running",
-                        processed=index,
-                        created=created_count,
-                        total=total,
-                        percent=percent,
-                        message=f"Imported {index} of {total} row(s)…",
-                    )
+            created_count = self.replace_rows(actor, row_payloads, job_id=job_id)
 
             self._update_status(
                 user_id,
@@ -200,6 +149,41 @@ class SqrWorkbookImport:
         finally:
             close_connections()
 
+    @transaction.atomic
+    def replace_rows(self, actor: User, row_payloads: list[_ImportRow], *, job_id: str | None = None) -> int:
+        """Replace only the locked snapshot; let the caller roll back on any error."""
+        total = len(row_payloads)
+        if not total:
+            raise ValueError("Import failed: the file does not contain any data rows.")
+        existing_ids = list(SqrSubmission.objects.order_by("pk").select_for_update().values_list("pk", flat=True))
+        existing = SqrSubmission.objects.filter(pk__in=existing_ids)
+        if not User.objects.filter(pk=actor.pk, is_superuser=True).exists() and existing.filter(
+            SqrSubmission.protected_from_deletion(),
+        ).exists():
+            raise PermissionDenied("Only Django superusers can replace protected SQRs.")
+        existing.delete()
+        for index, payload in enumerate(row_payloads, start=1):
+            data = payload["data"].copy()
+            updates = {}
+            for field in ("created_at", "reference_code", "year", "sequence_number"):
+                value = data.pop(field, None)
+                if value:
+                    updates[field] = value
+            submission = SqrSubmission(**data)
+            for field, value in updates.items():
+                if field != "created_at":
+                    setattr(submission, field, value)
+            submission.save()
+            if updates:
+                SqrSubmission.objects.filter(pk=submission.pk).update(**updates)
+            if job_id is not None:
+                self._update_status(
+                    actor.pk, job_id, state="running", processed=index, created=index, total=total,
+                    percent=min(100, 5 + int((index / total) * 95)),
+                    message=f"Imported {index} of {total} row(s)…",
+                )
+        return total
+
     def _parse_import_file(
         self, *, file_bytes: bytes, actor: User, user_id: int, job_id: str,
     ) -> list[_ImportRow]:
@@ -214,6 +198,9 @@ class SqrWorkbookImport:
         except Exception as exc:
             raise ValueError("The selected file could not be read. Please upload a valid Excel file.") from exc
 
+        return self._parse_worksheet(worksheet, actor=actor, user_id=user_id, job_id=job_id)
+
+    def _parse_worksheet(self, worksheet, *, actor: User, user_id: int, job_id: str | None) -> list[_ImportRow]:
         request_map = {
             _normalize_import_text(item.reference_code): item
             for item in Request.objects.select_related("account", "engineer").all()

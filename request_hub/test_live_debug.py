@@ -113,13 +113,82 @@ class LiveDebugTests(TestCase):
             patch.object(self.launcher, "call_command") as run,
         ):
             sys.modules.pop("request_hub", None)
+            os.environ["TRUSTED_PROXY_CIDRS"] = "127.0.0.1"
             self.launcher.main()
+            self.assertEqual(os.environ["TRUSTED_PROXY_CIDRS"], "")
             self.assertEqual(Path(sys.path[0]), snapshot)
             self.assertEqual(os.environ["APP_REVISION"], revision)
             self.assertEqual(os.environ["DB_HOST"], "example.postgres.database.azure.com")
             self.assertEqual(os.environ["DJANGO_SETTINGS_MODULE"], "request_hub.settings")
         check.assert_called_once_with(frozenset({("hub", "0014_retired")}))
         run.assert_called_once_with("runserver", "127.0.0.1:8000")
+
+    def test_management_preview_is_opt_in_and_scoped_to_one_release(self):
+        revision = "a" * 40
+        preview = self.snapshot_root / "previews" / revision
+        template = preview / "templates" / "hub" / "management.html"
+        css = preview / "static" / "hub" / "management.css"
+        config = SimpleNamespace(TEMPLATES=[{"DIRS": ["original"]}], STATICFILES_DIRS=["assets"])
+        with patch.object(self.launcher, "settings", config):
+            template.parent.mkdir(parents=True)
+            template.touch()
+            self.assertFalse(self.launcher.enable_management_preview(revision))
+            css.parent.mkdir(parents=True)
+            css.touch()
+            self.assertFalse(self.launcher.enable_management_preview("b" * 40))
+            unrelated = preview / "templates" / "base.html"
+            unrelated.touch()
+            self.assertFalse(self.launcher.enable_management_preview(revision))
+            unrelated.unlink()
+            self.assertEqual(config.TEMPLATES[0]["DIRS"], ["original"])
+            self.assertEqual(config.STATICFILES_DIRS, ["assets"])
+            self.assertTrue(self.launcher.enable_management_preview(revision))
+        self.assertEqual(config.TEMPLATES[0]["DIRS"], [preview / "templates", "original"])
+        self.assertEqual(config.STATICFILES_DIRS, [preview / "static", "assets"])
+        from django.template import Context, Engine
+
+        engine = Engine(libraries=config.TEMPLATES[0]["OPTIONS"]["libraries"])
+        row = engine.from_string("{% load preview_locations %}{% network_location ip as loc %}{{ loc.label }}")
+        self.assertEqual(row.render(Context({"ip": "127.0.0.1"})), "Localhost")
+
+    def test_preview_location_explains_nonpublic_addresses_without_opening_database(self):
+        with patch.object(self.launcher, "_city_reader") as reader:
+            for address, expected in (
+                ("", "IP unavailable"), ("unknown", "IP unavailable"),
+                ("127.0.0.1", "Localhost"), ("::1", "Localhost"),
+                ("169.254.129.1", "Link-local address"), ("::ffff:169.254.129.1", "Link-local address"),
+                ("fe80::1", "Link-local address"),
+                ("::ffff:10.0.0.8", "Private network"), ("fd00::1", "Private network"),
+                ("100.64.0.1", "Non-public address"), ("203.0.113.1", "Non-public address"),
+            ):
+                with self.subTest(address=address):
+                    location = self.launcher.network_location(address)
+                    self.assertEqual(location.label, expected)
+                    self.assertEqual(location.hide_ip, expected in ("IP unavailable", "Link-local address"))
+                    if expected == "Link-local address":
+                        self.assertIn(address, location.detail)
+                    if expected in ("Private network", "Non-public address"):
+                        self.assertIn("shared gateway", location.detail)
+                        self.assertIn("no public IP", location.detail)
+            reader.assert_not_called()
+
+    def test_preview_location_uses_available_names_and_handles_missing_results(self):
+        with patch.object(self.launcher, "_city_reader") as reader:
+            lookup = reader.return_value.get
+            lookup.return_value = {
+                "city": {"names": {"en": "Makati"}},
+                "subdivisions": [{"names": {"en": "Metro Manila"}}],
+                "country": {"names": {"en": "Philippines"}},
+            }
+            location = self.launcher.network_location("::ffff:8.8.8.8")
+            self.assertEqual(location.label, "Makati, Metro Manila, Philippines")
+            lookup.assert_called_once_with("8.8.8.8")
+            lookup.return_value = {"country": {"names": {"en": "Philippines"}}}
+            self.assertEqual(self.launcher.network_location("2001:4860:4860::8888").label, "Philippines")
+            lookup.return_value = None
+            self.assertEqual(self.launcher.network_location("8.8.8.8").label, "No location match")
+            lookup.side_effect = OSError("unreadable file")
+            self.assertEqual(self.launcher.network_location("8.8.8.8").label, "Location database unavailable")
 
     def test_workspace_manifest_keeps_verified_history_without_pinning_source(self):
         self.snapshot_root.mkdir()

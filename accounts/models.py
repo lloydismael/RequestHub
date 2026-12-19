@@ -18,6 +18,17 @@ def user_profile_photo_upload_to(instance, filename):
     return f"profile_photos/{uuid4().hex}{suffix}"
 
 
+class ProfilePhotoRevision(models.Model):
+    """Current replacement intent and fingerprint of the expected profile photo key."""
+
+    user = models.OneToOneField('User', primary_key=True, on_delete=models.CASCADE, related_name='+')
+    revision = models.UUIDField(default=uuid4, editable=False)
+    photo_key = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        default_permissions = ()
+
+
 class StoredFile(models.Model):
     name = models.CharField(max_length=255, unique=True)
     original_name = models.CharField(max_length=255, blank=True)
@@ -96,6 +107,13 @@ class SignInLog(models.Model):
         SIGNED_OUT = "signed_out", "Signed out"
         IDLE_TIMEOUT = "idle_timeout", "Idle timeout"
 
+    class IPSource(models.TextChoices):
+        PEER = "peer", "Connection address"
+        IGNORED = "ignored", "Forwarding ignored"
+        FORWARDED = "forwarded", "Trusted proxy"
+        PROXY = "proxy", "Proxy only"
+        UNKNOWN = "unknown", "Unavailable"
+
     user = models.ForeignKey("User", null=True, blank=True, on_delete=models.SET_NULL, related_name="sign_in_logs")
     username = models.CharField(max_length=150, blank=True)
     role = models.CharField(max_length=20, blank=True)
@@ -107,6 +125,8 @@ class SignInLog(models.Model):
     signed_out_at = models.DateTimeField(null=True, blank=True)
     end_reason = models.CharField(max_length=20, choices=EndReason.choices, blank=True)
     ip_address = models.CharField(max_length=45, blank=True)
+    ip_source = models.CharField(max_length=12, choices=IPSource.choices, blank=True, default="", db_default="")
+    ip_location = models.CharField(max_length=255, blank=True, default="", db_default="")
     user_agent = models.CharField(max_length=500, blank=True)
     browser = models.CharField(max_length=40, blank=True)
     operating_system = models.CharField(max_length=40, blank=True)

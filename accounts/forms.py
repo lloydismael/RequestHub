@@ -8,6 +8,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models.fields.files import FieldFile
 from django.utils.functional import Promise
 from django.views.decorators.debug import sensitive_variables
 
@@ -187,15 +188,17 @@ class ProfileForm(forms.ModelForm):
         the upload is center-cropped to a square and bounded before storage.
         """
         photo = self.cleaned_data.get("profile_photo")
-        if not photo or not hasattr(photo, "read"):
+        if not photo or (isinstance(photo, FieldFile) and photo._committed) or not hasattr(photo, "read"):
             return photo
-        try:
-            from PIL import Image, UnidentifiedImageError
-        except ImportError:  # pragma: no cover - Pillow is a pinned dependency
-            return photo
+        return ProfileForm.normalize_photo(photo)
+
+    @staticmethod
+    def normalize_photo(photo, *, formats=None):
+        from PIL import Image, UnidentifiedImageError
+
         try:
             photo.seek(0)
-            with Image.open(photo) as source:
+            with Image.open(photo, formats=formats) as source:
                 width, height = source.size
                 if width * height > AVATAR_MAX_PIXELS:
                     raise ValidationError(
@@ -306,9 +309,12 @@ class ProfileForm(forms.ModelForm):
                     fresh_user.set_password(new_password)
                     if fresh_user.must_change_password:
                         fresh_user.must_change_password = False
-                for field in ("first_name", "last_name", "email", "phone_number", "department", "profile_photo", "banner_gradient"):
+                update_fields = ["first_name", "last_name", "email", "phone_number", "department", "banner_gradient"]
+                # An unrelated edit must not write back a stale avatar after a worker swap.
+                if self.add_prefix("profile_photo") in self.files or self.data.get("delete_photo"):
+                    update_fields.append("profile_photo")
+                for field in update_fields:
                     setattr(fresh_user, field, getattr(user, field))
-                update_fields = ["first_name", "last_name", "email", "phone_number", "department", "profile_photo", "banner_gradient"]
                 if new_password:
                     update_fields.extend(["password", "must_change_password"])
                 fresh_user.save(update_fields=update_fields)
@@ -456,7 +462,14 @@ class UserManagementForm(forms.ModelForm):
             user.is_active = True
 
         if commit:
-            user.save()
+            # Management formsets can hold an older instance than the locked account.
+            if user.pk:
+                fields = list(self._meta.fields)
+                if password:
+                    fields.extend(['password', 'must_change_password'])
+                user.save(update_fields=fields)
+            else:
+                user.save()
             self.save_m2m()
         return user
 

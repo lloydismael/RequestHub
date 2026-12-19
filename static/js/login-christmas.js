@@ -27,50 +27,14 @@
         };
     }
 
-    function flakeSprite(size, stops) {
+    function flakeSprite(color, stops) {
         const sprite = document.createElement('canvas');
-        sprite.width = sprite.height = size;
+        sprite.width = sprite.height = 64;
         const context = sprite.getContext('2d');
-        const r = size / 2;
-        const gradient = context.createRadialGradient(r, r, 0, r, r, r);
-        stops.forEach(([offset, alpha]) => gradient.addColorStop(offset, `rgba(255, 255, 255, ${alpha})`));
+        const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+        stops.forEach(([offset, alpha]) => gradient.addColorStop(offset, `rgba(${color}, ${alpha})`));
         context.fillStyle = gradient;
-        context.fillRect(0, 0, size, size);
-        return sprite;
-    }
-
-    // Six-armed dendrite drawn once and stamped for the mid-depth crystal flakes.
-    function crystalSprite(size) {
-        const sprite = document.createElement('canvas');
-        sprite.width = sprite.height = size;
-        const context = sprite.getContext('2d');
-        const r = size / 2;
-        context.translate(r, r);
-        context.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-        context.lineCap = 'round';
-        context.shadowColor = 'rgba(255, 255, 255, 0.9)';
-        context.shadowBlur = size * 0.06;
-        context.lineWidth = size * 0.045;
-        for (let arm = 0; arm < 6; arm++) {
-            context.save();
-            context.rotate(arm * Math.PI / 3);
-            context.beginPath();
-            context.moveTo(0, 0);
-            context.lineTo(0, -r * 0.82);
-            [0.36, 0.58].forEach((at, index) => {
-                const branch = r * (index ? 0.17 : 0.24);
-                context.moveTo(0, -r * at);
-                context.lineTo(-branch, -r * at - branch);
-                context.moveTo(0, -r * at);
-                context.lineTo(branch, -r * at - branch);
-            });
-            context.stroke();
-            context.restore();
-        }
-        context.fillStyle = 'rgba(255, 255, 255, 0.95)';
-        context.beginPath();
-        context.arc(0, 0, size * 0.06, 0, Math.PI * 2);
-        context.fill();
+        context.fillRect(0, 0, sprite.width, sprite.height);
         return sprite;
     }
 
@@ -81,10 +45,9 @@
         scene.appendChild(canvas);
         const context = canvas.getContext('2d');
         if (!context) return;
-        // Soft-edged sprites: crisp distant flakes and out-of-focus bokeh flakes up front.
-        const crisp = flakeSprite(32, [[0, 1], [0.35, 0.9], [0.62, 0.35], [1, 0]]);
-        const bokeh = flakeSprite(64, [[0, 0.5], [0.55, 0.38], [0.8, 0.14], [1, 0]]);
-        const crystal = crystalSprite(64);
+        const far = flakeSprite('230, 241, 255', [[0, 1], [0.46, 0.95], [0.78, 0.4], [1, 0]]);
+        const middle = flakeSprite('255, 255, 255', [[0, 1], [0.33, 0.92], [0.65, 0.47], [1, 0]]);
+        const near = flakeSprite('255, 255, 255', [[0, 0.76], [0.4, 0.58], [0.78, 0.15], [1, 0]]);
 
         let width = 0;
         let height = 0;
@@ -93,69 +56,51 @@
         let last = 0;
         let queued = 0;
         let time = 0;
-        let random = seeded(2712);
-
-        // kind: 'dust' (distant, crisp), 'crystal' (mid-depth dendrite), 'front' (out-of-focus bokeh).
-        function makeFlake(kind, anywhere) {
-            const front = kind === 'front';
-            const isCrystal = kind === 'crystal';
-            const radius = front ? 6 + random() * 7
-                : isCrystal ? 3.5 + random() * 3.5
-                    : 0.8 + Math.pow(random(), 1.8) * 3;
-            return {
-                kind,
-                radius,
-                depth: front ? 1.6 : isCrystal ? 1 : 0.35 + radius / 6,
-                x: random() * width,
-                y: anywhere ? random() * height : -radius * 3 - random() * 40,
-                speed: front ? 55 + random() * 35 : isCrystal ? 28 + random() * 18 : 14 + radius * 12 + random() * 14,
-                drift: front ? 18 + random() * 22 : 5 + random() * 16,
-                sway: 0.35 + random() * 0.8,
-                phase: random() * Math.PI * 2,
-                wind: 3 + random() * 9,
-                angle: random() * Math.PI * 2,
-                spin: (random() - 0.5) * 1.6,
-                alpha: front ? 0.3 + random() * 0.3 : isCrystal ? 0.55 + random() * 0.35 : 0.4 + random() * 0.55,
-            };
-        }
 
         function resize() {
             width = scene.clientWidth;
             height = scene.clientHeight;
-            random = seeded(2712);
+            const random = seeded(2712);
             time = 0;
             const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1800000 / (width * height)));
             canvas.width = Math.round(width * ratio);
             canvas.height = Math.round(height * ratio);
             context.setTransform(ratio, 0, 0, ratio, 0, 0);
-            const count = mobileQuery.matches ? 55 : (width < 1100 ? 85 : 110);
-            const frontCount = mobileQuery.matches ? 3 : 7;
-            const crystalCount = mobileQuery.matches ? 5 : 12;
-            const make = (length, kind) => Array.from({ length }, () => makeFlake(kind, true));
-            // Far to near, so nearer flakes paint over distant ones.
-            flakes = make(count, 'dust').sort((a, b) => a.radius - b.radius)
-                .concat(make(crystalCount, 'crystal'), make(frontCount, 'front'));
+
+            // Layered Drift: 12 times the original total at each viewport, mostly distant snow.
+            const count = 12 * (mobileQuery.matches ? 63 : width < 1100 ? 104 : 129);
+            flakes = [];
+            const between = (min, max) => min + random() * (max - min);
+            function addLayer(end, sprite, { depth, alpha, size, speed }) {
+                while (flakes.length < end) {
+                    flakes.push({
+                        sprite,
+                        x: random() * (width + 60),
+                        y: random() * (height + 40),
+                        size: between(...size),
+                        speed: between(...speed),
+                        depth: depth * between(0.75, 1.25),
+                        alpha: alpha + random() * 0.32,
+                        phase: random() * Math.PI * 2,
+                        sway: between(0.38, 0.94),
+                    });
+                }
+            }
+            addLayer(count * 0.55, far, { depth: 0.48, alpha: 0.55, size: [2.4, 5.8], speed: [15, 31] });
+            addLayer(count * 0.938, middle, { depth: 0.9, alpha: 0.64, size: [5, 11], speed: [30, 52] });
+            addLayer(count, near, { depth: 1.42, alpha: 0.28, size: [14, 33], speed: [49, 78] });
         }
 
         function draw(time) {
             context.clearRect(0, 0, width, height);
             for (const flake of flakes) {
-                const x = flake.x + Math.sin(flake.phase + time * 0.001 * flake.sway) * flake.drift;
-                context.globalAlpha = flake.alpha;
-                if (flake.kind === 'crystal') {
-                    const size = flake.radius * 2.6;
-                    // Tumbling: the flake foreshortens as it turns edge-on.
-                    const tilt = 0.55 + 0.45 * Math.abs(Math.cos(flake.angle * 0.7));
-                    context.save();
-                    context.translate(x, flake.y);
-                    context.rotate(flake.angle);
-                    context.scale(1, tilt);
-                    context.drawImage(crystal, -size / 2, -size / 2, size, size);
-                    context.restore();
-                    continue;
-                }
-                const size = flake.radius * (flake.kind === 'front' ? 2.2 : 3);
-                context.drawImage(flake.kind === 'front' ? bokeh : crisp, x - size / 2, flake.y - size / 2, size, size);
+                const { sprite, size, phase } = flake;
+                const wave = Math.sin(time * flake.sway + phase) + 0.42 * Math.sin(time * 0.51 + phase * 0.4);
+                // Wrap beyond the edges so even the largest soft flakes enter gradually.
+                const x = (flake.x + width + 60 + flake.depth * (9 * time + 15 * wave)) % (width + 60) - 30;
+                const y = (flake.y + flake.speed * time) % (height + 40) - 20;
+                context.globalAlpha = flake.alpha * (0.93 + 0.07 * Math.sin(time * 0.77 + phase));
+                context.drawImage(sprite, x - size / 2, y - size / 2, size, size);
             }
             context.globalAlpha = 1;
         }
@@ -169,16 +114,7 @@
             }
             const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
             last = now;
-            time += dt * 1000;
-            // Slow, layered gusts push every flake sideways; nearer flakes move more.
-            const gust = Math.max(0, Math.sin(time * 0.00021) * 0.7 + Math.sin(time * 0.00067 + 1.3) * 0.3) * 34;
-            for (const flake of flakes) {
-                flake.y += flake.speed * dt;
-                flake.x += (flake.wind + gust * flake.depth) * dt;
-                flake.angle += flake.spin * dt;
-                if (flake.y - flake.radius * 2 > height) Object.assign(flake, makeFlake(flake.kind, false));
-                if (flake.x > width + 40) flake.x -= width + 80;
-            }
+            time += dt;
             draw(time);
             frame = requestAnimationFrame(step);
         }

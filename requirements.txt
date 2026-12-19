@@ -1,6 +1,7 @@
 Django>=6.1.4,<6.2
 psycopg2-binary>=2.9.10,<3
 Pillow>=13.0.0,<14
+maxminddb>=3.3.0,<4
 azure-communication-email>=1.0.0,<2
 azure-identity>=1.25.0,<2
 msal>=1.39.0,<2

@@ -60,6 +60,8 @@ requirements-windows.in
 requirements-changelog-capture.txt
 requirements-changelog-capture.in
 scripts/release_evidence.py
+scripts/dependency_policy.py
+scripts/image_evidence.py
 scripts/check_container_smoke.py
 scripts/smoke-container.sh
 scripts/test_*.py
@@ -69,6 +71,10 @@ scripts/test_capture_release_changelog.py
 scripts/test_changelog_capture_workflow.py
 .changelog-capture-vendor/
 request_hub/settings_ci.py
+
+# Mount licensed location data separately at runtime.
+*.mmdb
+**/*.mmdb
 
 # OS noise
 .DS_Store

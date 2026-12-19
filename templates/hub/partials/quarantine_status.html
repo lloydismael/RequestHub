@@ -1,0 +1,22 @@
+<section aria-label="Upload status">
+    <div role="status" aria-atomic="true">
+        <strong>{{ status.title }}</strong>
+        {% if status.guidance %}<p class="mb-2">{{ status.guidance }}</p>{% endif %}
+    </div>
+    {% if status.resume %}
+        <form method="post" action="{{ status_url }}" class="mt-2">
+            {% csrf_token %}
+            {% if confirm_overwrite %}
+                <label class="d-block mb-2">
+                    <input type="checkbox" name="confirm_overwrite" value="1" required>
+                    I confirm that this import will replace all current SQRs.
+                </label>
+            {% endif %}
+            <button class="btn {% if confirm_overwrite %}btn-danger{% else %}btn-primary{% endif %}" type="submit" name="action" value="resume">{{ status.resume }}</button>
+        </form>
+    {% elif status.refresh %}
+        <form method="get" action="{{ status_url }}">
+            <button class="btn btn-outline-primary" type="submit">Check again</button>
+        </form>
+    {% endif %}
+</section>

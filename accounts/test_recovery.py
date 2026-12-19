@@ -278,6 +278,55 @@ class RecoveryCenterTests(TransactionTestCase):
         self.assertIn(response.status_code, [200, 302, 400])
         self.assertTrue(Account.objects.filter(pk=account.pk).exists())
 
+    def test_snapshot_round_trip_at_zero_millisecond_boundary(self):
+        from accounts import recovery
+
+        base = timezone.now().replace(microsecond=0)
+        accounts = []
+        for micros in (0, 500, 1000):
+            account = Account.objects.create(name=f"Customer {micros}")
+            Account.objects.filter(pk=account.pk).update(created_at=base.replace(microsecond=micros))
+            accounts.append(account)
+        snapshot = recovery.create_snapshot(self.user)
+        payload = snapshot.payload
+        stamps = {row["pk"]: row["fields"]["created_at"] for row in payload["data"] if row["model"] == "hub.account"}
+        self.assertTrue(stamps[accounts[1].pk].endswith(".000Z"))
+        preview, _ = recovery.create_preview(self.user, payload, snapshot)
+        safety = recovery.restore_preview(self.user, preview.token)
+        self.assertEqual(safety.payload["data"], payload["data"])
+        self.assertEqual(recovery.checksum(payload), snapshot.checksum)
+        for account, expected in zip(accounts, (0, 0, 1000)):
+            account.refresh_from_db()
+            self.assertEqual(account.created_at, base.replace(microsecond=expected))
+
+    def test_legacy_zero_milliseconds_preserve_checksum_and_exact_record_checks(self):
+        from accounts import recovery
+        from hub.models import Changelog
+
+        Changelog.objects.all().delete()
+        account = Account.objects.create(name="Customer.000Z")
+        Account.objects.filter(pk=account.pk).update(created_at=timezone.now().replace(microsecond=500))
+        payload = {"app": "request-hub", "backup_version": 1, "created_at": timezone.now().isoformat(),
+                   "data": recovery.records_for(recovery.LEGACY_LABELS)}
+        payload["checksum"] = recovery.checksum(payload)
+        fields = payload["data"][0]["fields"]
+        original = fields["created_at"]
+        preview, report = recovery.create_preview(self.user, payload)
+        self.assertTrue(report["checksum_verified"])
+        self.assertEqual(preview.payload["data"][0]["fields"]["created_at"], original)
+        self.assertEqual(recovery.checksum(payload), payload["checksum"])
+        for key, changed in (("created_at", original.replace(".000Z", ".001Z")), ("name", "CustomerZ")):
+            with self.subTest(key=key):
+                actual = recovery.records_for(recovery.LEGACY_LABELS)
+                actual[0]["fields"][key] = changed
+                with patch.object(recovery, "records_for", return_value=actual), self.assertRaisesMessage(
+                    recovery.RecoveryError, "Post-restore record verification failed."
+                ):
+                    recovery.create_preview(self.user, payload)
+        fields["created_at"] = original.replace(".000Z", "Z")
+        with self.assertRaisesMessage(recovery.RecoveryError, "Backup checksum mismatch"):
+            recovery.validate_payload(payload)
+
     def test_round_trip_restore_keeps_safety_snapshot_and_consumes_preview(self):
         from accounts.models import BackupSnapshot
         account = Account.objects.create(name="Before")
@@ -297,6 +346,51 @@ class RecoveryCenterTests(TransactionTestCase):
         self.assertEqual(account.name, "No replay")
         new_account = Account.objects.create(name="Next account")
         self.assertNotEqual(new_account.pk, account.pk)
+
+    def test_restore_waiting_for_audit_does_not_block_its_snapshot_reference(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from time import monotonic, sleep
+
+        from django.db import connection, transaction
+
+        from accounts import recovery
+        from accounts.models import BackupSnapshot, RecoveryEvent
+
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL table locks and deferred foreign keys.")
+        snapshot = recovery.create_snapshot(self.user)
+        preview, _ = recovery.create_preview(self.user, snapshot.payload, snapshot)
+
+        def restore():
+            try:
+                return recovery.restore_preview(self.user, preview.token)
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic(), connection.cursor() as cursor:
+                recovery.audit(self.user, "restore", "failed", snapshot)
+                future = pool.submit(restore)
+                # Hold the audit insert until the other transaction is waiting on its table.
+                deadline = monotonic() + 10
+                while True:
+                    cursor.execute(
+                        "SELECT EXISTS (SELECT FROM pg_locks WHERE relation = %s::regclass "
+                        "AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))",
+                        [RecoveryEvent._meta.db_table],
+                    )
+                    if cursor.fetchone()[0]:
+                        break
+                    if future.done():
+                        future.result()
+                        self.fail("Restore did not wait for the pending audit insert.")
+                    self.assertLess(monotonic(), deadline, "Restore never reached the audit lock.")
+                    sleep(0.01)
+                cursor.execute("SET LOCAL lock_timeout = '500ms'")
+                cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            safety = future.result(timeout=20)
+        self.assertTrue(BackupSnapshot.objects.filter(pk=safety.pk).exists())
+        self.assertTrue(RecoveryEvent.objects.filter(snapshot=snapshot, outcome="failed").exists())
 
     def test_failed_restore_rolls_back_and_retains_safety_snapshot(self) -> None:
         """Roll back a failed restore without losing its pre-restore snapshot."""

@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from accounts.storage import DatabaseMediaStorage
 
+from .quarantine import ContentRef, Purpose, Receipt, State, Verdict
 from .release_changelog import (
     COMPARISON_FIELDS,
     COMPARISON_META_FIELDS,
@@ -1614,6 +1615,72 @@ class OutlookSqrDraft(models.Model):
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [models.UniqueConstraint(fields=["user", "tenant_id", "mailbox_oid", "submission"], name="outlook_user_mailbox_sqr_unique")]
+
+
+class QuarantinedUpload(models.Model):
+    """Private work ledger. Receiving rows reserve space but are never scan jobs."""
+
+    RECEIVING = "receiving"
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    version = models.UUIDField(default=uuid4, editable=False)
+    source = models.OneToOneField(
+        'self', null=True, editable=False, on_delete=models.PROTECT, related_name='derived_output',
+    )
+    verdict = models.CharField(max_length=24, blank=True, editable=False, choices=[
+        (v.value, v.name) for v in (Verdict.COMPLETE_CLEAN, Verdict.DETECTED)
+    ])
+    attempts = models.PositiveSmallIntegerField(default=0, editable=False)
+    next_attempt_at = models.DateTimeField(null=True, editable=False)
+    storage_identity = models.CharField(max_length=160, blank=True, editable=False)
+    removed_at = models.DateTimeField(null=True, editable=False)
+    cleanup_started_at = models.DateTimeField(null=True, editable=False)
+    cleanup_failed = models.BooleanField(default=False, editable=False)
+    # Keep the cleanup record even if the actor or target is deleted.
+    owner_id = models.PositiveBigIntegerField(db_index=True)
+    purpose = models.CharField(max_length=32, choices=[(p.value, p.name) for p in Purpose])
+    target_id = models.CharField(max_length=128)
+    target_revision = models.CharField(max_length=128)
+    state = models.CharField(
+        max_length=32, default=RECEIVING,
+        choices=[(RECEIVING, "Receiving"), *((s.value, s.name) for s in State)],
+    )
+    size_bytes = models.PositiveBigIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        default_permissions = ()
+        indexes = [models.Index(fields=["state", "created_at"], name="quarantine_work_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(size_bytes__gt=0) & Q(expires_at__gt=models.F("created_at"))
+                & (Q(state="receiving", sha256="") | (~Q(state="receiving") & ~Q(sha256=""))),
+                name="quarantine_registration_valid",
+            ),
+        ]
+
+    def receipt(self) -> Receipt:
+        return Receipt(
+            content=ContentRef(self.pk, self.version.hex, self.sha256),
+            owner_id=self.owner_id, purpose=Purpose(self.purpose), target_id=self.target_id,
+            target_revision=self.target_revision, expires_at=self.expires_at,
+        )
+
+
+class QuarantineScanEvent(models.Model):
+    """Minimal scan evidence retained separately from short-lived work and bytes."""
+
+    correlation_id = models.UUIDField(primary_key=True, editable=False)
+    submission_id = models.UUIDField()
+    version = models.UUIDField()
+    provider = models.CharField(max_length=48)
+    policy = models.CharField(max_length=48)
+    outcome = models.CharField(max_length=24, choices=[(v.value, v.name) for v in Verdict])
+    recorded_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        default_permissions = ()
 
 
 class AssistantUsageLimit(models.Model):

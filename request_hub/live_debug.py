@@ -6,11 +6,16 @@ import os
 import re
 import secrets
 import sys
+from functools import lru_cache
+from ipaddress import IPv6Address, ip_address, ip_network
 from pathlib import Path
+from typing import NamedTuple
 
 import certifi
 import django
+from django import template
 from django.apps import apps
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
@@ -26,6 +31,76 @@ SNAPSHOT_ROOT = WORKSPACE / ".venv" / "request-hub-f5"
 
 class LiveDebugError(Exception):
     pass
+
+
+register = template.Library()
+_PRIVATE_NETWORKS = tuple(ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
+
+
+class NetworkLocation(NamedTuple):
+    label: str
+    detail: str
+    matched: bool = False
+    hide_ip: bool = False
+
+
+@lru_cache(maxsize=1)
+def _city_reader():
+    # Keep only the offline reader, never a history of the addresses viewed.
+    import maxminddb
+
+    return maxminddb.open_database(str(SNAPSHOT_ROOT / "dbip-city-lite.mmdb"))
+
+
+@register.simple_tag
+def network_location(value: str) -> NetworkLocation:
+    try:
+        address = ip_address((value or "").strip())
+    except ValueError:
+        return NetworkLocation("IP unavailable", "No usable address was recorded for this sign-in.", hide_ip=True)
+    if isinstance(address, IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    if address.is_loopback:
+        return NetworkLocation("Localhost", "This address points to the local machine, not a public network.")
+    if address.is_link_local:
+        return NetworkLocation(
+            "Link-local address",
+            f"Recorded address: {value}. A link-local address cannot reveal the public client IP or city.",
+            hide_ip=True,
+        )
+    if not address.is_global or address.is_multicast or address.is_reserved:
+        label = "Private network" if any(address in network for network in _PRIVATE_NETWORKS) else "Non-public address"
+        return NetworkLocation(
+            label,
+            "Different users can appear behind a shared gateway. This entry has no public IP to estimate a city.",
+        )
+    try:
+        record = _city_reader().get(str(address)) or {}
+        regions = record.get("subdivisions") or []
+        parts = (record.get("city"), regions[0] if regions else None, record.get("country"))
+        names = [(part.get("names") or {}).get("en") for part in parts if part]
+        label = ", ".join(dict.fromkeys(name for name in names if name))
+    except (ImportError, OSError, RuntimeError, ValueError, TypeError, AttributeError, LookupError):
+        return NetworkLocation("Location database unavailable", "Check the local DB-IP City Lite file and restart F5.")
+    if not label:
+        return NetworkLocation("No location match", "The offline database has no location for this public IP.")
+    return NetworkLocation(label, "Estimated from the recorded IP. This may be a proxy or VPN, not the device’s location.", True)
+
+
+def enable_management_preview(revision: str) -> bool:
+    """Use only the reviewed Management template and stylesheet for this pinned revision."""
+    preview = SNAPSHOT_ROOT / "previews" / revision
+    templates = preview / "templates"
+    static = preview / "static"
+    expected = {templates / "hub" / "management.html", static / "hub" / "management.css"}
+    if not preview.is_dir() or {path for path in preview.rglob("*") if path.is_file()} != expected:
+        return False
+    backend = settings.TEMPLATES[0]
+    backend["DIRS"].insert(0, templates)
+    # The launcher lives outside the pinned request_hub package when run by F5.
+    backend.setdefault("OPTIONS", {}).setdefault("libraries", {})["preview_locations"] = __name__
+    settings.STATICFILES_DIRS.insert(0, static)
+    return True
 
 
 def select_source() -> tuple[bool, frozenset[tuple[str, str]]]:
@@ -141,6 +216,7 @@ def main() -> None:
             DJANGO_PUBLIC_BASE_URL="http://127.0.0.1:8000",
             PYTHON_DOTENV_DISABLED="1",
             AZURE_TELEMETRY_ENABLED="false",
+            TRUSTED_PROXY_CIDRS="",
             ACS_EMAIL_CONNECTION_STRING="",
             PHILDATA_CLIENT_SECRET="",
             SQR_OUTLOOK_CLIENT_SECRET="",
@@ -148,6 +224,7 @@ def main() -> None:
             REDIS_LOOKUP_URL="",
             AI_ASSISTANT_NATIVE_ENABLED="false",
         )
+        preview = pinned_release and enable_management_preview(os.environ["APP_REVISION"])
         django.setup()
         try:
             check_schema(historical_migrations)
@@ -164,6 +241,8 @@ def main() -> None:
         print("Live Azure: schema check passed. Sign-in and other localhost actions write to production.", flush=True)
         if pinned_release:
             print("Live Azure: running a pinned release; saves in the workspace will not appear here.", flush=True)
+            if preview:
+                print("Local Management preview active. Data and application code still use the pinned release.", flush=True)
         elif not browser_reload:
             print("Live Azure: install requirements-live-preview.txt to enable browser refresh.", flush=True)
     call_command("runserver", "127.0.0.1:8000")

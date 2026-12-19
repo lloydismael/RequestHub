@@ -15,6 +15,8 @@ permissions:
 
 env:
   IMAGE_NAME: lloydismael12/request-hub
+  UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+  UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
 
 jobs:
   release-preflight:
@@ -137,6 +139,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       digest: ${{ steps.push.outputs.digest }}
+      binding: ${{ steps.bind.outputs.binding }}
       revision: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Reject superseded release
@@ -146,11 +149,24 @@ jobs:
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$RELEASE_SHA"
 
       - name: Check out release commit
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Require full upstream CI for the release revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_PATH: ${{ github.event.workflow_run.path }}
+        run: |
+          set -euo pipefail
+          test "$CI_PATH" = '.github/workflows/container-security.yml'
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          mkdir "$RUNNER_TEMP/release-bundle"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/$UPSTREAM_RUN_ATTEMPT/jobs?per_page=100" |
+            python3 scripts/dependency_policy.py --upstream > "$RUNNER_TEMP/release-bundle/dependency-policy.json"
 
       - name: Allocate next numbered tag
         id: version
@@ -184,7 +200,7 @@ jobs:
           PY
 
       - name: Set up release Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
@@ -192,7 +208,9 @@ jobs:
 
       - name: Install pinned evidence decoder
         continue-on-error: true
-        run: python -m pip install --require-hashes -r requirements-evidence.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-evidence.txt
+          python -m pip check
 
       - name: Generate release changelog manifest
         id: changelog_manifest
@@ -203,7 +221,7 @@ jobs:
 
       - name: Download exact upstream screenshot evidence
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
@@ -219,12 +237,12 @@ jobs:
           python scripts/release_evidence.py import --bundle "$RUNNER_TEMP/release-evidence" --run-id "$UPSTREAM_RUN_ID" --run-attempt "$UPSTREAM_RUN_ATTEMPT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # Reuses dependency layers cached by the Container Security run for this
       # commit. Read-only: the release build never writes the shared cache.
       - name: Build release image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64
@@ -238,6 +256,14 @@ jobs:
             VCS_REF=${{ github.event.workflow_run.head_sha }}
             APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Record tested image identity
+        id: tested
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          image_id=$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME:$VERSION")
+          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
+
       - name: Smoke-test final release container
         env:
           EXPECTED_REVISION: ${{ github.event.workflow_run.head_sha }}
@@ -245,14 +271,14 @@ jobs:
         run: bash scripts/smoke-container.sh "$IMAGE_NAME:$RELEASE_VERSION" "$EXPECTED_REVISION"
 
       - name: Generate release SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           image: ${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}
           format: spdx-json
           output-file: release-sbom.spdx.json
 
       - name: Scan release image
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}
           format: sarif
@@ -263,14 +289,24 @@ jobs:
           exit-code: '1'
 
       - name: Upload release evidence
-        if: ${{ !cancelled() && hashFiles('release-sbom.spdx.json') != '' }}
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('release-sbom.spdx.json', 'release-trivy.sarif') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: release-security-evidence
+          name: release-security-evidence-${{ github.run_attempt }}
           path: |
             release-sbom.spdx.json
             release-trivy.sarif
           retention-days: 30
+
+      - name: Require complete reports before publishing
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TESTED_IMAGE_ID: ${{ steps.tested.outputs.image_id }}
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME:$VERSION")" = "$TESTED_IMAGE_ID"
+          cp release-sbom.spdx.json release-trivy.sarif "$RUNNER_TEMP/release-bundle/"
+          python scripts/image_evidence.py check "$RUNNER_TEMP/release-bundle"
 
       - name: Reject release superseded during build
         env:
@@ -279,7 +315,7 @@ jobs:
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$RELEASE_SHA"
 
       - name: Sign in to Docker Hub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -302,6 +338,30 @@ jobs:
           test "${digest%%@*}" = "$IMAGE_NAME"
           echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
 
+      - name: Bind registry image to the tested release
+        id: bind
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_DIGEST: ${{ steps.push.outputs.digest }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          TESTED_IMAGE_ID: ${{ steps.tested.outputs.image_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="$IMAGE_NAME@$RELEASE_DIGEST"
+          docker pull --platform linux/amd64 "$image"
+          PULLED_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$image")
+          export PULLED_IMAGE_ID
+          python scripts/image_evidence.py bind "$RUNNER_TEMP/release-bundle" >> "$GITHUB_OUTPUT"
+
+      - name: Retain verified release bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-bundle/
+          if-no-files-found: error
+          retention-days: 30
+
   deploy-production:
     name: Migrate and update production image
     needs: release-image
@@ -323,7 +383,7 @@ jobs:
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
       - name: Check out trusted release
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.release-image.outputs.revision }}
           persist-credentials: false
@@ -338,6 +398,19 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$RELEASE_SHA"
 
+      - name: Download verified release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-bundle/
+
+      - name: Verify release evidence
+        env:
+          EXPECTED_BINDING: ${{ needs.release-image.outputs.binding }}
+        run: |
+          set -euo pipefail
+          python3 scripts/image_evidence.py verify "$RUNNER_TEMP/release-bundle"
+
       - name: Prepare protected migration configuration
         env:
           MIGRATION_ENV_FILE: ${{ secrets.MIGRATION_ENV_FILE }}
@@ -349,14 +422,14 @@ jobs:
           printf '%s\n' "$MIGRATION_ENV_FILE" > "$PRODUCTION_ENV_FILE"
 
       - name: Sign in to Azure using federation
-        uses: azure/login@v3
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign in to Docker Hub
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}

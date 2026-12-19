@@ -93,7 +93,6 @@
             <button type="submit" class="login-card__submit lg-enter" data-lg-delay="0.34">Sign in{% if christmas_login_enabled %}<i class="bi bi-arrow-right login-card__submit-arrow xmas-only" aria-hidden="true"></i>{% endif %}</button>
         </form>
         <p class="login-card__footer lg-enter" data-lg-delay="0.4">Developed by ESG 2026</p>
-        {% if christmas_login_enabled %}<i class="bi bi-snow2 login-card__snowflake xmas-only" aria-hidden="true"></i>{% endif %}
     </div>
 </section>
 {% if christmas_login_enabled and not request.user.is_authenticated %}
@@ -112,5 +111,5 @@
 </script>
 {% endblock %}
 {% block page_scripts %}
-{% if christmas_login_enabled %}<script src="{% static 'js/login-christmas.js' %}?v=18" defer></script>{% endif %}
+{% if christmas_login_enabled %}<script src="{% static 'js/login-christmas.js' %}?v=19" defer></script>{% endif %}
 {% endblock %}

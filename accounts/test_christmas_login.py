@@ -114,6 +114,7 @@ class ChristmasLoginThemeTests(TestCase):
         self.assertContains(response, 'class="xmas-scene xmas-only" aria-hidden="true"')
         self.assertContains(response, '<span class="xmas-card-frost xmas-only" aria-hidden="true"></span>', html=True)
         self.assertNotContains(response, '<details class="xmas-controls')
+        self.assertNotContains(response, 'login-card__snowflake')
         self.assertContains(response, '<i class="bi bi-person-fill login-form__icon xmas-only" aria-hidden="true"></i>', html=True)
         self.assertContains(response, '<i class="bi bi-lock-fill login-form__icon xmas-only" aria-hidden="true"></i>', html=True)
 

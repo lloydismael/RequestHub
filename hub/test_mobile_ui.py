@@ -836,6 +836,48 @@ class MobileBrowserTests(SimpleTestCase):
     def tab_scripts(self, *names):
         return [Path(os.environ['MOBILE_BOOTSTRAP_JS']), *self.chart_scripts(*names)]
 
+    def test_engineer_log_insights_stack_and_open_full_reports(self):
+        fixture = self.graph_fixture(False)
+        log = self.activity_report_fixture()['activity_logs'][0]
+        fixture.update(logs=[log], logs_total_count=1, logs_page_obj=Paginator([log], 50).page(1),
+                       hours_summary={'total': 2.5, 'billable': 2.5, 'non_billable': 0})
+        scripts = self.tab_scripts('chart-values.js', 'chart-theme.js', 'request-graphs.js', 'activity-logs.js')
+        for width in (375, 1280):
+            with self.subTest(width=width):
+                page = self.page(width, template='hub/activity_logs.html', fixture=fixture, scripts=scripts,
+                                 mobile=width == 375, dark=width == 375)
+                entry = page.locator('.worklog-entry').bounding_box()
+                insights = page.locator('.worklog-insights').bounding_box()
+                if width == 375:
+                    self.assertGreaterEqual(insights['y'], entry['y'] + entry['height'])
+                else:
+                    self.assertGreaterEqual(insights['x'], entry['x'] + entry['width'])
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                self.assertIn('100% billable', page.locator('.worklog-summary').inner_text())
+                self.assertIn('2.75', page.locator('#worklog-months').inner_text())
+                self.assertIn('2 entries', page.locator('#worklog-types').inner_text())
+                page.locator('#worklog-reports').click()
+                self.assertTrue(page.locator('#activity-graph-pane').is_visible())
+                self.assertTrue(page.evaluate('Chart.getChart("activity-monthly-chart")?.width > 0'))
+
+    def test_engineer_edit_keeps_billable_selection_and_separate_delete(self):
+        class BillingForm(forms.Form):
+            is_billable = forms.ChoiceField(choices=[('false', 'Not Billable'), ('true', 'Billable')])
+
+        fixture = self.graph_fixture(False)
+        fixture.update(editing_log=SimpleNamespace(pk=7, is_billable=True), form=BillingForm(initial={'is_billable': True}))
+        page = self.page(375, template='hub/activity_logs.html', fixture=fixture,
+                         scripts=self.chart_scripts('chart-theme.js', 'activity-logs.js', chart=False))
+        dialog = page.get_by_role('dialog', name='Edit Activity Report')
+        self.assertTrue(dialog.is_visible())
+        self.assertEqual(dialog.locator('#id_is_billable').input_value(), 'true')
+        delete = dialog.get_by_role('button', name='Delete')
+        page.once('dialog', lambda confirmation: confirmation.dismiss())
+        delete.click()
+        self.assertTrue(dialog.is_visible())
+        self.assertEqual(delete.evaluate('el => el.form.method'), 'post')
+        self.assertNotEqual(delete.evaluate('el => el.form.id'), 'activity-log-form')
+
     def test_graph_tabs_mount_when_shown_and_retheme_without_reset(self):
         for dashboard, path, button, chart_id, value in (
             (False, 'activity_logs', 'activity-graph-tab', 'request-status-chart', 5),
