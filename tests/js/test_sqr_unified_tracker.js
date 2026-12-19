@@ -73,6 +73,7 @@ function tracker(records = [fixture(1)], {storage, search = '', viewer = {pk: 8,
     document.body = document.createElement('body'); document.activeElement = document.body;
     const root = document.createElement('section'); root.setAttribute('id', 'sqr-proto'); root.hidden = true; root.dataset.endpoint = '/data/'; document.body.append(root);
     const ids = ['pipeline', 'body', 'items', 'more', 'editor', 'search', 'filters', 'filter-notice', 'toast', 'toast-text', 'toast-undo', 'toast-close',
+        'filter-toggle', 'filter-popover', 'match-count', 'filter-badge',
         'approve', 'revise', 'revise-notes', 'revise-error', 'table', 'list-view', 'table-view', 'date-columns', 'result-notice', 'sort'];
     ids.forEach(id => { const node = document.createElement(id === 'search' ? 'input' : id.endsWith('view') ? 'button' : 'div'); node.setAttribute('id', 'sqr-proto-' + id); root.append(node); });
     const el = id => document.getElementById('sqr-proto-' + id);

@@ -1,0 +1,68 @@
+{% load static form_customization %}
+<section class="rmf-action" aria-labelledby="request-action-title">
+    {% if lifecycle.current_stage == 'assigned' %}
+        <img class="rmf-action__art" src="{% static 'images/request-acknowledgement.svg' %}" alt="" width="148" height="140">
+    {% else %}
+        <i class="rmf-action__symbol bi {% if lifecycle.current_stage == 'completed' %}bi-check-circle{% elif lifecycle.current_stage == 'created' %}bi-person-plus{% else %}bi-clipboard-check{% endif %}" aria-hidden="true"></i>
+    {% endif %}
+    <div class="rmf-action__main">
+        <div class="rmf-action__kicker">
+            {% if lifecycle.current_stage == 'completed' %}Workflow complete{% elif not request_read_only and object.engineer_id == request.user.pk %}Your next action{% else %}Next action{% endif %}
+        </div>
+        <h3 id="request-action-title">
+            {% if lifecycle.current_stage == 'created' %}Awaiting assignment
+            {% elif lifecycle.current_stage == 'assigned' %}
+                {% if lifecycle.can_acknowledge and not request_read_only %}Acknowledge this request{% else %}Awaiting acknowledgement{% endif %}
+            {% elif lifecycle.current_stage == 'acknowledged' %}Request acknowledged
+            {% elif lifecycle.current_stage == 'ongoing' %}Work in progress
+            {% elif lifecycle.current_stage == 'completed' %}Request completed
+            {% else %}{{ lifecycle.current_stage_label }}{% endif %}
+        </h3>
+        {% if lifecycle.current_stage == 'assigned' %}
+            {% if lifecycle.can_acknowledge and not request_read_only %}
+                <p>Confirm receipt, then send the acknowledgement email from the draft that opens.</p>
+            {% else %}
+                <p><strong>{{ lifecycle.current_owner_label }}</strong> needs to acknowledge this request and email the requestor.</p>
+            {% endif %}
+        {% else %}
+            <p>{{ lifecycle.current_action_label }}</p>
+        {% endif %}
+        {% if not request_read_only and lifecycle.current_stage != 'completed' %}
+        <div class="rmf-action__controls">
+            {% if lifecycle.current_stage == 'assigned' and lifecycle.can_acknowledge %}
+                <form method="post" action="{{ lifecycle.acknowledge_url }}">
+                    {% csrf_token %}
+                    <input type="hidden" name="assignment_revision" value="{{ lifecycle.assignment_revision }}">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-envelope-check me-1" aria-hidden="true"></i>Acknowledge request</button>
+                </form>
+            {% elif object.engineer_id == request.user.pk and log_form %}
+                <a href="#request-update" class="btn btn-primary" data-request-update><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>Add update</a>
+            {% elif request.user.role == 'admin' or request.user.role == 'pm_esg' %}
+                {% if object.engineer_id and log_form %}
+                    <a href="#request-update" class="btn btn-primary" data-request-update="{{ object.engineer_id }}"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i>Follow up</a>
+                {% endif %}
+            {% endif %}
+            {% if request.user.role == 'admin' or request.user.role == 'pm_esg' %}
+                {% if form.engineer and not form.engineer.field.disabled and not form.engineer|form_editor_initially_hidden %}
+                    <a href="#{{ form.engineer.id_for_label }}" class="btn {% if object.engineer_id %}btn-outline-secondary{% else %}btn-primary{% endif %}" data-request-assign><i class="bi bi-person-gear me-1" aria-hidden="true"></i>{% if object.engineer_id %}Reassign{% else %}Assign owner{% endif %}</a>
+                {% endif %}
+            {% endif %}
+            {% if lifecycle.acknowledge_sent %}
+                <button type="button" class="rmf-action__receipt" disabled aria-disabled="true" title="Already acknowledged for this assignment"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Acknowledgement sent</button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="rmf-action__people">
+        <div class="rmf-person">
+            <span aria-hidden="true">{% if lifecycle.current_stage == 'completed' %}<i class="bi bi-check-lg"></i>{% else %}{{ lifecycle.current_owner_label|first|upper }}{{ object.engineer.last_name|first|upper }}{% endif %}</span>
+            <div>{% if lifecycle.current_stage == 'created' %}Assignment team{% elif lifecycle.current_stage == 'completed' %}Responsibility{% else %}Primary owner{% if request.user.pk == object.engineer_id %} · You{% endif %}{% endif %}<strong>{{ lifecycle.current_owner_label }}</strong></div>
+        </div>
+        {% if lifecycle.backup_support_label %}
+        <div class="rmf-person rmf-person--backup">
+            <span aria-hidden="true">{{ lifecycle.backup_support_label|first|upper }}{{ object.backup_engineer.last_name|first|upper }}</span>
+            <div>Backup support<strong>{{ lifecycle.backup_support_label }}</strong></div>
+        </div>
+        {% endif %}
+    </div>
+</section>

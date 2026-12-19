@@ -4,10 +4,10 @@ Open **Management → Forms** using an Admin account. Switching to **Users** or 
 
 ## Managing form people
 
-1. Open **Management → Forms**. The two cards at the top select **New Request** or **New SQR Submission**; each card summarizes what its dropdowns currently show.
-2. For a person dropdown, choose **All eligible accounts** to include everyone who is eligible now and later, or **Only the people I choose**. The second option starts with everyone eligible: remove anyone you do not want to show, or use **Add person** to show someone who is missing. This only selects existing eligible accounts and never creates or changes a login.
-3. For SQR **Account Managers**, use **Add an Account Manager** to enter a name and choose its department. **Edit** renames a name or moves it to another department, and **Remove** deletes it from the dropdown. Names need no login account or source-code change. The same name can appear in different departments, but only once per department.
-4. Select **Save and apply** to publish immediately. Forms opened afterward use the new list; existing records keep their saved names. **Discard changes** restores the last saved list.
+1. Open **Management → Forms** and select **New Request** or **New SQR Submission**.
+2. Choose **All eligible** to include current and future eligible accounts, or **Selected only** to choose from the list. Switching from all to selected starts with everyone checked. Uncheck names to exclude them. Lists with more than ten names include a search box. This does not change logins.
+3. For SQR, expand **Account Managers**, enter a name, choose a department and select **Add**. **Edit** renames or moves a name; **Remove** takes it out of the dropdown. A name can appear in different departments, but only once per department. No login is required for these names.
+4. Select **Save & apply** to publish immediately. Forms opened afterward use the new list; existing records keep their saved names. **Discard** restores the last saved list.
 
 New Request derives its Account Manager from the person submitting the request; it has no separate Account Manager list. Manage its available engineers here instead. User-backed selectors only offer existing eligible accounts; create or update login accounts through User Management.
 
@@ -15,7 +15,7 @@ Unsaved changes require confirmation before switching forms or leaving. Concurre
 
 ## Advanced editing and publication
 
-Expand **Advanced form customization** to access the full registered-form catalog.
+Expand **Advanced form editors** to access the full registered-form catalog.
 
 1. Use the category filters (**Request**, **SQR**, **Management**, **Others**) or the search box in **Advanced form editors** to find a registered form, including New Request or New SQR Submission.
 2. Search the field list and select one field to edit its label and help text. Label changes apply inside the form, not to shortcuts such as the camera icon in the Settings header. Open Advanced settings for placeholders, sections, widths, and conditions. Use Move up/down for keyboard-friendly ordering.

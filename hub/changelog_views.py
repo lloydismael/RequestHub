@@ -25,6 +25,8 @@ def _history_url(request, entry=None):
         query["page" if entry else "changelog_page"] = page
     if entry:
         return reverse("hub:notifications", query=query, fragment=f"changelog-{entry.pk}-title")
+    if search := request.GET.get("changelog_q", "").strip():
+        query["changelog_q"] = search
     return reverse("hub:management", query=query)
 
 

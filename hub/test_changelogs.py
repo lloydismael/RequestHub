@@ -265,6 +265,7 @@ class ChangelogTests(TestCase):
                 self.assertEqual(form["title"].value(), "Unsaved change")
                 self.assertIn("new_version", form.errors)
                 self.assertContains(response, 'id="changelog-errors"')
+                self.assertRegex(response.content.decode(), r'<dialog\b[^>]*\bopen>')
                 self.assertFalse('id="users-pane"' in response.content.decode(), "Unrelated users pane rendered")
                 entry.refresh_from_db()
                 self.assertEqual(entry.title, "Saved draft")
@@ -277,13 +278,40 @@ class ChangelogTests(TestCase):
         self.assertEqual(page.number, 2)
         self.assertEqual(page.paginator.count, 11)
         self.assertEqual(len(page.object_list), 1)
+        self.assertNotRegex(response.content.decode(), r'<dialog\b[^>]*\bopen>')
         for url in (reverse("hub:changelog-create"), reverse("hub:changelog-edit", args=[entries[0].pk])):
             with self.subTest(url=url):
                 response = self.client.get(url, {"tab": "users"})
                 self.assertEqual(response.context["active_tab"], "changelogs")
+                self.assertRegex(response.content.decode(), r'<dialog\b[^>]*\bopen>')
                 self.assertFalse('id="users-pane"' in response.content.decode(), "Unrelated users pane rendered")
         response = self.client.get(reverse("hub:changelog-edit", args=[entries[-1].pk + 1]))
         self.assertEqual(response.status_code, 404)
+
+    def test_management_search_filters_before_pagination_and_preserves_preview_return(self):
+        oldest = self.entry(title="Export & sync")
+        for index in range(10):
+            self.entry(title=f"Export & sync {index}")
+            self.entry(title=f"Other {index}")
+        params = {"tab": "changelogs", "changelog_q": "export & sync"}
+        history = self.client.get(self.management, params)
+        self.assertEqual(history.context["changelog_page"].paginator.count, 11)
+        page_two = reverse("hub:management", query={**params, "changelog_page": 2})
+        self.assertIn(f'href="{page_two}"', unescape(history.content.decode()))
+        history = self.client.get(page_two)
+        self.assertEqual(list(history.context["changelog_page"]), [oldest])
+        preview = self.preview_link(history, reverse("hub:changelog-preview", args=[oldest.pk]))
+        back = self.client.get(preview).context["back_url"]
+        self.assertURLEqual(back, page_two)
+
+    def test_management_search_matches_versions_and_distinguishes_scheduled_releases(self):
+        draft = self.entry(new_version="v3.1")
+        published = self.entry(is_published=True)
+        future = self.entry(is_published=True, release_date=timezone.localdate() + timedelta(days=1))
+        for term, expected in (("V3.1", draft), ("Draft", draft), ("Published", published), ("Scheduled", future)):
+            with self.subTest(term=term):
+                response = self.client.get(self.management, {"tab": "changelogs", "changelog_q": term})
+                self.assertEqual(list(response.context["changelog_page"]), [expected])
 
     def test_admin_can_save_edit_publish_and_unpublish(self):
         url = reverse("hub:changelog-create")

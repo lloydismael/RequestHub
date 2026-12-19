@@ -1,7 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const {createPoller, addLatencySample, transactionRate} = require('../../static/hub/monitoring.js');
+const {createPoller, addLatencySample, transactionRate, seriesSegments} = require('../../static/hub/monitoring.js');
+
+test('charts and tile trends preserve zero and break at missing, lower-bound or delayed samples', () => {
+    const samples = [
+        {time: 0, a: 0}, {time: 5000, a: 2}, {time: 10000, a: null}, {time: 15000, a: 3},
+        {time: 20000, a: 10000, aIsLowerBound: true, b: 11000}, {time: 25000, a: 4}, {time: 45000, a: 5},
+    ];
+    assert.deepEqual(seriesSegments(samples, 'a', 15000), [samples.slice(0, 2), [samples[3]], [samples[5]], [samples[6]]]);
+    assert.deepEqual(seriesSegments(samples, 'b', 15000), [[samples[4]]]);
+});
 
 function harness() {
     const timers = new Map();

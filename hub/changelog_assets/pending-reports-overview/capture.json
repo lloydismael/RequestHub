@@ -1,0 +1,87 @@
+{
+  "base_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+  "after_revision": null,
+  "note": "Working tree, synthetic data, Django report template and local pinned assets in Chromium. Rebind or recapture at release revisions.",
+  "captures": {
+    "operational-desktop": {
+      "viewport": [
+        1440,
+        1080
+      ],
+      "theme": "light",
+      "before": {
+        "file": "operational-desktop-before.png",
+        "sha256": "71cf8819ec7da6c5ef7b7393873d7e3a1bbb7ae1d09e07f3c041a74ec8844bfd"
+      },
+      "after": {
+        "file": "operational-desktop-after.png",
+        "sha256": "54e1b27181fe4f5997f21aeb8539a36dbacb4ebd84b7b19656b8ab0d7cfd3ffb"
+      }
+    },
+    "activity-dark": {
+      "viewport": [
+        1440,
+        1080
+      ],
+      "theme": "dark",
+      "before": {
+        "file": "activity-dark-before.png",
+        "sha256": "1e9a0f70a94851eb6dc8871d5ec216204709d790b08ce6e0314976ffd55e637f"
+      },
+      "after": {
+        "file": "activity-dark-after.png",
+        "sha256": "6d6415abffdc87b274016a80ebfbad73941f99ed3e742f34f0916396008808c9"
+      }
+    },
+    "operational-phone": {
+      "viewport": [
+        375,
+        900
+      ],
+      "theme": "light",
+      "before": {
+        "file": "operational-phone-before.png",
+        "sha256": "5de94b510a85a2b89fb1832ac3f3757788a8882f54f5984532eda55f140cfc68"
+      },
+      "after": {
+        "file": "operational-phone-after.png",
+        "sha256": "4b4a7ed1301b7d127e4be3883b1c31d5c30653497de5d2b8b321840d186ab0c1"
+      }
+    },
+    "rankings": {
+      "viewport": [
+        1440,
+        790
+      ],
+      "theme": "light",
+      "before": {
+        "file": "rankings-before.png",
+        "sha256": "83f4e30c7569390cbeecd5ddca4bd11342167496af69d1f9d87290cc6b397e5c"
+      },
+      "after": {
+        "file": "rankings-after.png",
+        "sha256": "bd43cbe5b3c91cdcbf3fa4fac3921b5b941fb4d5b31f7da45003ff38d60dd519"
+      }
+    }
+  },
+  "before_sources": {
+    "hub/services/reports.py": "15a21a473035b02285a4df9a11c813694054db4140c52415b3681b3e0d9be240",
+    "hub/views/reports.py": "196a1080ecedacb1d10eca798e557ec367854267ed58bf4dffd4eea47154f9a5",
+    "templates/hub/report.html": "364469f62e6a2d58edb159ff66553e8c1fee638e368679c45612aac37d5c73ae",
+    "templates/hub/partials/report_chart.html": "0292283cbc47473adbaa72f12a58bf15d9c2069db4661f52302bd643f8536bc3",
+    "static/css/liquid-glass-dashboard.css": "9d1a640e068ea530c2ecf0dd4bd788f01a2459c3a9bda225ffe4bee584e3580a",
+    "static/js/report-charts.js": "92171b30195c3ce621a88f1951285496a289b15a94eb7eee9343307561c70eeb",
+    "static/js/report-details.js": "353bb534d72c78ae84c3c7adba313d9189aecee18d6a9396b76edec79cc541f0"
+  },
+  "after_sources": {
+    "hub/services/reports.py": "84006da296c23e6e6f4767e9e209fc17b49bcca60c0cf4d2c1020c27ea60b343",
+    "hub/views/reports.py": "c7907820af5c400e97b6bf7c2c4b1d8803a7e4899b41d1f2dcc105b98dbaaa20",
+    "templates/hub/report.html": "46c0fe4cc701983bc02f0eb4576ebb6640b6a142e8f9a54a5ab954be28951e7b",
+    "templates/hub/partials/report_chart.html": "1514cc253bf0bad101850e404b1010f7366db5dbb6c60b3dc2a4d8831cb8db41",
+    "templates/hub/partials/report_ranking.html": "456e7cf4142be02a8c622997a45a521586dfd8e972deaa838bf773996e098214",
+    "static/css/liquid-glass-dashboard.css": "cc552e76d4f57ef184ebb7f5f2ba31104f56d7c38362b6c5abffa2fc5b8423fc",
+    "static/js/report-charts.js": "9443642b0860c4e115ca8bf181d3bf351e72821f5652f2ff3e4e6e708fb09e9d",
+    "static/js/report-details.js": "ca848d8c9145ee21660286bdc14731f321beb8e5b8ac67c64ed2be6775b70d46",
+    "templates/base.html": "822e5e4c21392c11171b07ef37e18d2cd5aa7150238a4b28f83e9d0cdbee7aba"
+  }
+}

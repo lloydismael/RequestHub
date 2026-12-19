@@ -105,12 +105,29 @@ class UserManagementView(AdminRequiredMixin, LoginRequiredMixin, View):
         context = self._tab_context(active_tab)
         if active_tab == "changelogs":
             entry = legacy_views.get_object_or_404(Changelog, pk=self.kwargs["pk"]) if self.kwargs.get("pk") else None
+            history = Changelog.objects.all()
+            today = timezone.localdate()
+            query = request.GET.get("changelog_q", "").strip()
+            if query:
+                matches = Q(title__icontains=query) | Q(new_version__icontains=query) | Q(previous_version__icontains=query)
+                statuses = {
+                    "draft": Q(is_published=False),
+                    "published": Q(is_published=True, release_date__lte=today),
+                    "scheduled": Q(is_published=True, release_date__gt=today),
+                }
+                for label, condition in statuses.items():
+                    if query.casefold() in label:
+                        matches |= condition
+                history = history.filter(matches)
             context.update(
                 changelog_form=getattr(self, "changelog_form", None) or ChangelogForm(
                     instance=entry, comparison_page=request.GET.get("comparison_page"),
                 ),
                 changelog_entry=entry,
-                changelog_page=Paginator(Changelog.objects.all(), 10).get_page(request.GET.get("changelog_page")),
+                changelog_editor_open=self.kwargs.get("changelog_editor", False),
+                changelog_today=today,
+                changelog_q=query,
+                changelog_page=Paginator(history, 10).get_page(request.GET.get("changelog_page")),
             )
         elif active_tab == "activity":
             context.update(self._build_activity_context())

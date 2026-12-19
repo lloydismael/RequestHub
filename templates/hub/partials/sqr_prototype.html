@@ -2,19 +2,8 @@
 <section id="sqr-proto" class="sqr-proto" data-sqr-view-panel="prototype" hidden
          data-endpoint="{% url 'hub:sqr-prototype-data' %}" data-csrf="{{ csrf_token }}"
          aria-label="SQR Tracker">
-    <details class="sqr-proto__filter-disclosure">
-        <summary class="btn btn-outline-primary" aria-controls="sqr-proto-filters">
-            <i class="bi bi-funnel-fill" aria-hidden="true"></i> Filters
-        </summary>
-        <div id="sqr-proto-filters" aria-label="Filter SQRs"></div>
-    </details>
     <p id="sqr-proto-filter-notice" class="small text-secondary mb-2" role="status" hidden></p>
     <p id="sqr-proto-result-notice" class="small mb-2" role="status" hidden></p>
-    <div class="sqr-proto__presentation" role="group" aria-label="Tracker presentation">
-        <button type="button" id="sqr-proto-list-view" class="btn btn-outline-primary" aria-pressed="true">List</button>
-        <button type="button" id="sqr-proto-table-view" class="btn btn-outline-primary" aria-pressed="false">Table</button>
-        <span id="sqr-proto-sort"></span>
-    </div>
     <fieldset id="sqr-proto-date-columns" class="sqr-proto__date-columns" hidden><legend>Optional date columns</legend></fieldset>
     <div class="sqr-proto__body" id="sqr-proto-body" data-mode="list" data-presentation="list">
         <aside class="sqr-proto__list" aria-label="SQR list">

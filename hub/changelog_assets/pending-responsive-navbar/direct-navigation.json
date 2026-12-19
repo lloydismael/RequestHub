@@ -1,0 +1,58 @@
+{
+  "status": "unreleased",
+  "base_revision": "2b4187547d41dab378f1bf85f13ca2af152a43fc",
+  "after_revision": null,
+  "capture_note": "Matched working-tree Chromium captures of synthetic Reports with 128 unread items. Local styles and icons, reduced motion, no network. Not release revisions.",
+  "comparisons": {
+    "direct-compact": {
+      "title": "Compact navigation",
+      "viewport": [
+        1259,
+        360
+      ],
+      "before_text": "Page links and the unread count are hidden behind a menu button.",
+      "after_text": "All six admin destinations appear between the wordmark and account controls.",
+      "before": {
+        "file": "direct-compact-before.png",
+        "sha256": "6713fd584000a5f019d626a5d318f5e29bcf82bf92d3932b7e45aa4180e3f028"
+      },
+      "after": {
+        "file": "direct-compact-after.png",
+        "sha256": "bd6b87611fd74fbe26961ff7940629765258688c5d5d3fc4e9db49b608a58f66"
+      }
+    },
+    "direct-phone": {
+      "title": "Phone navigation",
+      "viewport": [
+        390,
+        760
+      ],
+      "before_text": "Page links and the unread count are hidden behind a menu button.",
+      "after_text": "The same icons stay within reach in a fixed bottom bar.",
+      "before": {
+        "file": "direct-phone-before.png",
+        "sha256": "def03416c67138c15f3269dad99f421b0fcb1d85c0d4e56fe839e418490ed4ee"
+      },
+      "after": {
+        "file": "direct-phone-after.png",
+        "sha256": "cd8f5a0767caf47db9bdaee3fd88202b7c9710e0d4db9b6007dd759e536ff68c"
+      }
+    }
+  },
+  "before_source_sha256": {
+    "templates/base.html": "290053f3671dc422818a8f30517aa5a22300dcce340df3634bc81e9bf4e0357e",
+    "templates/includes/primary_nav_item.html": "795e4888400eb8b31d125fb851e335212aa570c9610deb29c2cf08d6b0514889",
+    "static/css/liquid-glass-dashboard.css": "c96f8175978bfdb43ce8b9d764960d0a6abff9fa469f3e21b42665fe464d0ea4",
+    "static/css/mobile.css": "bcadf03c65fc2d6cf04f046de3df6ebdfe43ff13ca604fbff908cd0cde60ce7c",
+    "static/css/app.css": "f39b5b8b4a405d4322bfbd17fcc039ffeb825b4a9996b0039b0c71ae331db854",
+    "templates/hub/report.html": "364469f62e6a2d58edb159ff66553e8c1fee638e368679c45612aac37d5c73ae"
+  },
+  "after_source_sha256": {
+    "templates/base.html": "f3abe98c17137bb8fe60280a722fc331f69c99e9b0d15bfe6ebb0c0f351f6b72",
+    "templates/includes/primary_nav_item.html": "8f5c2a276b5fb1644fee50ccac3ce0f3214a221a4894f2007ee58c402f46c2aa",
+    "static/css/liquid-glass-dashboard.css": "9d1a640e068ea530c2ecf0dd4bd788f01a2459c3a9bda225ffe4bee584e3580a",
+    "static/css/mobile.css": "bcadf03c65fc2d6cf04f046de3df6ebdfe43ff13ca604fbff908cd0cde60ce7c",
+    "static/css/app.css": "f39b5b8b4a405d4322bfbd17fcc039ffeb825b4a9996b0039b0c71ae331db854",
+    "templates/hub/report.html": "364469f62e6a2d58edb159ff66553e8c1fee638e368679c45612aac37d5c73ae"
+  }
+}

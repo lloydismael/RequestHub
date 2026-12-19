@@ -1,0 +1,24 @@
+{
+  "status": "Unreleased working-tree comparison; not exact-revision release evidence",
+  "base_head": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+  "fixture": "Chromium, full Django SQR Tracker template with Classic hidden, synthetic admin and 12 synthetic records, local assets, JavaScript enabled. Both sides include pre-existing navigation changes.",
+  "before": "Detached Filters and presentation rows",
+  "after": "Integrated header toolbar, popover closed",
+  "open": "Integrated header toolbar, Filters opened with Enter",
+  "measurements": "Top of #sqr-proto-body in CSS pixels, rounded to two decimals. Opening Filters did not move the records or overflow the viewport at any tested size.",
+  "viewports": [
+    {"size": "1340x896", "theme": "light", "before": 341.34, "after": 298.34},
+    {"size": "375x812", "theme": "dark", "before": 608.59, "after": 567.97},
+    {"size": "768x900", "theme": "light", "before": 419.91, "after": 376.91},
+    {"size": "812x375", "theme": "dark", "before": 419.91, "after": 376.91},
+    {"size": "320x660", "theme": "light", "before": 660.59, "after": 619.97}
+  ],
+  "sha256": {
+    "desktop-before.png": "b304892ade614af0605a192f2b8961367a179ece7d49f2b067662e5fe85862f4",
+    "desktop-after.png": "110e1e06f724feb6658b012c435a76f37cf5cc52e16c13f72607efe9ef15903e",
+    "desktop-open.png": "72ea148a1d429523cf8a8eb8ea597db1160f8a46d19fbf5619d598bdd4ddb1ee",
+    "phone-before.png": "c62a4ab3f3ef6e8ea9d5254c37e71e686b820245adc19084af45fdb035e0e30b",
+    "phone-after.png": "cd08b3c7ebcae61d5acbd7cd493bff3b69460a4dd2805305954dcd73cb5d708d",
+    "phone-open.png": "020b4892fb7e9c860e6c92bc34ffd71c217ead8c8ff8179dfcb9407a523ffce9"
+  }
+}

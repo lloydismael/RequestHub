@@ -11,21 +11,22 @@
     <div>
         <p class="rpt-eyebrow">Request Hub analytics</p>
         <h1 class="rpt-page-title">Reports</h1>
-        <p class="rpt-page-subtitle">{% if report_view == 'activity' %}Engineer hours, billable utilisation and account effort.{% else %}Request delivery health, workload and turnaround.{% endif %}</p>
     </div>
     <a class="btn rpt-primary" href="{% url 'hub:report-export' %}?report_view={{ report_view }}{{ period_query }}">
         <i class="bi bi-download" aria-hidden="true"></i> Export CSV
     </a>
 </header>
-<nav class="rpt-view-nav" aria-label="Report views">
-    <a href="?report_view=operational{{ period_query }}"{% if report_view == 'operational' %} aria-current="page"{% endif %}>
-        <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Operational
-    </a>
-    <a href="?report_view=activity{{ period_query }}"{% if report_view == 'activity' %} aria-current="page"{% endif %}>
-        <i class="bi bi-clipboard-data" aria-hidden="true"></i> Activity Logs
-    </a>
-</nav>
-{% include "hub/partials/report_filter.html" %}
+<div class="rpt-toolbar">
+    <nav class="rpt-view-nav" aria-label="Report views">
+        <a href="?report_view=operational{{ period_query }}"{% if report_view == 'operational' %} aria-current="page"{% endif %}>
+            <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Operational
+        </a>
+        <a href="?report_view=activity{{ period_query }}"{% if report_view == 'activity' %} aria-current="page"{% endif %}>
+            <i class="bi bi-clipboard-data" aria-hidden="true"></i> Activity Logs
+        </a>
+    </nav>
+    {% include "hub/partials/report_filter.html" %}
+</div>
 
 {% if report_view == 'activity' %}
 
@@ -41,16 +42,11 @@
                 <span class="rpt2-kpi-sub">across {{ activity_totals.entries }} entr{{ activity_totals.entries|pluralize:"y,ies" }}</span>
             </div>
             <div class="rpt2-kpi rpt2-kpi--green">
-                <span class="rpt2-kpi-label">Billable Hrs</span>
+                <span class="rpt2-kpi-label">Billable Hours</span>
                 <span class="rpt2-kpi-value">{{ activity_totals.billable_hours|default:0|floatformat:1 }}</span>
                 <span class="rpt2-kpi-sub">{% if activity_totals.billable_rate is not None %}{{ activity_totals.billable_rate }}% utilisation{% else %}No hours logged{% endif %}</span>
             </div>
             <div class="rpt2-kpi rpt2-kpi--neutral">
-                <span class="rpt2-kpi-label">Non-Billable</span>
-                <span class="rpt2-kpi-value">{{ activity_totals.non_billable_hours|default:0|floatformat:1 }}</span>
-                <span class="rpt2-kpi-sub">internal &amp; support effort</span>
-            </div>
-            <div class="rpt2-kpi rpt2-kpi--blue">
                 <span class="rpt2-kpi-label">Log Entries</span>
                 <span class="rpt2-kpi-value">{{ activity_totals.entries }}</span>
                 <span class="rpt2-kpi-sub">{{ activity_engineer_table|length }} engineer{{ activity_engineer_table|length|pluralize }}</span>
@@ -61,99 +57,23 @@
                 <span class="rpt2-kpi-sub">with logged effort</span>
             </div>
         </div>
-    </section>
-
-    <section class="rpt-section" aria-labelledby="rpt-activity-trend">
-        <h2 id="rpt-activity-trend">Hours and utilisation</h2>
-        {% include "hub/partials/report_chart.html" with chart_id="activityMonthlyChart" title="Monthly Hours Trend" subtitle="Billable and non-billable hours per month" has_data=activity_monthly_chart.labels description="Billable and non-billable logged hours per month. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
+        <h3 class="rpt-strip-title">Hours and utilisation</h3>
+        <dl class="rpt-strip">
+            <div><dt>Billable hours</dt><dd>{{ activity_totals.billable_hours|default:0|floatformat:1 }}</dd></div>
+            <div><dt>Utilisation</dt><dd>{% if activity_totals.billable_rate is not None %}{{ activity_totals.billable_rate }}%{% else %}<span aria-hidden="true">&ndash;</span><span class="visually-hidden">No hours logged</span>{% endif %}</dd></div>
+            <div><dt>Non-billable hours</dt><dd>{{ activity_totals.non_billable_hours|default:0|floatformat:1 }}</dd></div>
+        </dl>
     </section>
 
     <section class="rpt-section" aria-labelledby="rpt-activity-charts">
-        <h2 id="rpt-activity-charts">Activity breakdowns</h2>
+        <h2 id="rpt-activity-charts" class="visually-hidden">Activity breakdowns</h2>
         <div class="rpt-chart-grid">
-            {% include "hub/partials/report_chart.html" with chart_id="activityBillableChart" title="Billable Hour Share" subtitle="Share of total logged hours" has_data=activity_totals.entries donut=True description="Billable versus non-billable share of logged hours. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
-            {% include "hub/partials/report_chart.html" with chart_id="activityLocationChart" title="Work Location Mix" subtitle="Share of logged hours by location" has_data=activity_location_chart.labels donut=True description="Logged hours by work location. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
-            {% include "hub/partials/report_chart.html" with chart_id="activityEngineerChart" title="Hours by Engineer" subtitle="Billable and non-billable logged hours" has_data=activity_engineer_chart.labels description="Hours by engineer. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
-            {% include "hub/partials/report_chart.html" with chart_id="activityAccountChart" title="Top Accounts by Hours" subtitle="Ten accounts with the most logged effort" has_data=activity_account_chart.labels description="Top ten accounts by logged hours. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
-            {% include "hub/partials/report_chart.html" with chart_id="activityTypeChart" title="Hours by Activity Type" subtitle="Billable and non-billable logged hours" has_data=activity_type_chart.labels description="Hours by activity type. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
-        </div>
-    </section>
-
-    <section class="rpt-section" aria-labelledby="rpt-hours-tables">
-        <h2 id="rpt-hours-tables">Hours by engineer, account, and activity</h2>
-        <div class="rpt-table-grid rpt-table-grid--three">
-            <div class="glass-card rpt-chart-card">
-                <h3 class="rpt-chart-title" id="rpt-engineer-hours">Engineer Hour Breakdown</h3>
-                {% if activity_engineer_table %}
-                    <div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="rpt-engineer-hours" tabindex="0" data-no-smooth>
-                        <table class="table table-sm align-middle mb-0">
-                            <thead class="rpt-table-head">
-                                <tr><th>Engineer</th><th class="text-end">Total</th><th class="text-end">Billable</th><th class="text-end">Not Billable</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for row in activity_engineer_table %}
-                                    <tr>
-                                        <td>{{ row.name }}</td>
-                                        <td class="text-end fw-bold">{{ row.total_hours|floatformat:1 }}</td>
-                                        <td class="text-end"><span class="badge rpt-badge--green">{{ row.billable_hours|floatformat:1 }}</span></td>
-                                        <td class="text-end"><span class="badge rpt-badge--gray">{{ row.non_billable_hours|floatformat:1 }}</span></td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="rpt-empty"><i class="bi bi-table"></i><p>No engineer hours to summarise yet.</p></div>
-                {% endif %}
-            </div>
-            <div class="glass-card rpt-chart-card">
-                <h3 class="rpt-chart-title" id="rpt-account-hours">Account Hour Breakdown</h3>
-                {% if activity_account_table %}
-                    <div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="rpt-account-hours" tabindex="0" data-no-smooth>
-                        <table class="table table-sm align-middle mb-0">
-                            <thead class="rpt-table-head">
-                                <tr><th>Account</th><th class="text-end">Entries</th><th class="text-end">Total</th><th class="text-end">Billable</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for row in activity_account_table %}
-                                    <tr>
-                                        <td>{{ row.name }}</td>
-                                        <td class="text-end">{{ row.entries }}</td>
-                                        <td class="text-end fw-bold">{{ row.total_hours|floatformat:1 }}</td>
-                                        <td class="text-end"><span class="badge rpt-badge--green">{{ row.billable_hours|floatformat:1 }}</span></td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="rpt-empty"><i class="bi bi-table"></i><p>No account hours to summarise yet.</p></div>
-                {% endif %}
-            </div>
-            <div class="glass-card rpt-chart-card">
-                <h3 class="rpt-chart-title" id="rpt-activity-type-hours">Activity Type Breakdown</h3>
-                {% if activity_type_table %}
-                    <div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="rpt-activity-type-hours" tabindex="0" data-no-smooth>
-                        <table class="table table-sm align-middle mb-0">
-                            <thead class="rpt-table-head">
-                                <tr><th>Activity</th><th class="text-end">Total</th><th class="text-end">Billable</th><th class="text-end">Not Billable</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for row in activity_type_table %}
-                                    <tr>
-                                        <td>{{ row.label }}</td>
-                                        <td class="text-end fw-bold">{{ row.total_hours|floatformat:1 }}</td>
-                                        <td class="text-end"><span class="badge rpt-badge--green">{{ row.billable_hours|floatformat:1 }}</span></td>
-                                        <td class="text-end"><span class="badge rpt-badge--gray">{{ row.non_billable_hours|floatformat:1 }}</span></td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="rpt-empty"><i class="bi bi-table"></i><p>No activity type aggregates available.</p></div>
-                {% endif %}
-            </div>
+            {% include "hub/partials/report_chart.html" with chart_id="activityMonthlyChart" title="Monthly Hours Trend" subtitle="Billable and non-billable hours per month" has_data=activity_monthly_chart.labels description="Billable and non-billable logged hours per month. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
+            {% include "hub/partials/report_chart.html" with chart_id="activityEngineerChart" title="Hours by Engineer" subtitle="Billable and non-billable logged hours" has_data=activity_engineer_chart.labels rows=activity_engineer_table dimension="Engineer" table_title="Engineer Hour Breakdown" hours=True %}
+            {% include "hub/partials/report_chart.html" with chart_id="activityAccountChart" title="Hours by Account" subtitle="Logged effort by account" has_data=activity_account_chart.labels rows=activity_account_table dimension="Account" table_title="Account Hour Breakdown" hours=True entries=True %}
+            {% include "hub/partials/report_chart.html" with chart_id="activityTypeChart" title="Hours by Activity Type" subtitle="Billable and non-billable logged hours" has_data=activity_type_chart.labels rows=activity_type_table dimension="Activity" table_title="Activity Type Breakdown" hours=True %}
+            {% include "hub/partials/report_chart.html" with chart_id="activityLocationChart" title="Hours by Location" subtitle="Logged hours by work location" has_data=activity_location_chart.labels rows=activity_location_table dimension="Location" hours=True location=True %}
+            {% include "hub/partials/report_chart.html" with chart_id="activityBillableChart" title="Billable Hour Share" subtitle="Share of total logged hours" has_data=activity_totals.entries description="Billable versus non-billable share of logged hours. Exact values available in View chart values." empty_message="No hours logged in the selected period." %}
         </div>
     </section>
 
@@ -184,11 +104,6 @@
                 <span class="rpt2-kpi-value">{{ totals.completed }}</span>
                 <span class="rpt2-kpi-sub">{% if health.avg_turnaround_days is not None %}avg {{ health.avg_turnaround_days }} days to close{% else %}No closures yet{% endif %}</span>
             </div>
-            <div class="rpt2-kpi rpt2-kpi--rose">
-                <span class="rpt2-kpi-label">Overdue</span>
-                <span class="rpt2-kpi-value">{{ health.overdue }}</span>
-                <span class="rpt2-kpi-sub">{{ health.due_soon }} due within 7 days</span>
-            </div>
             <div class="rpt2-kpi rpt2-kpi--amber">
                 <span class="rpt2-kpi-label">Unassigned</span>
                 <span class="rpt2-kpi-value">{{ health.unassigned }}</span>
@@ -200,29 +115,28 @@
                 <span class="rpt2-kpi-sub">completed by due date</span>
             </div>
         </div>
+        <h3 class="rpt-strip-title">Active requests by deadline</h3>
+        <dl class="rpt-strip">
+            <div><dt>Other active</dt><dd>{{ health.other_active }}</dd></div>
+            <div><dt>Due in 7 days</dt><dd>{{ health.due_soon }}</dd></div>
+            <div><dt>Overdue</dt><dd>{{ health.overdue }}</dd></div>
+        </dl>
     </section>
 
     <section class="rpt-section" aria-labelledby="rpt-delivery-health">
-        <h2 id="rpt-delivery-health">Delivery health</h2>
+        <h2 id="rpt-delivery-health" class="visually-hidden">Delivery health</h2>
         <div class="rpt-delivery-grid">
             {% include "hub/partials/report_chart.html" with chart_id="requestTrendChart" title="Requests Created vs Completed" subtitle="Monthly intake against closures" has_data=request_trend_has_data description="Requests created and completed per month. Exact values available in View chart values." empty_message="No requests in the selected period." %}
             <article class="glass-card rpt-chart-card rpt-attention-card" aria-labelledby="rpt-attention-title">
                 <h3 class="rpt-chart-title" id="rpt-attention-title">Needs Attention</h3>
-                <p class="rpt-chart-sub">The ten most urgent active requests that are overdue or due within 7 days.</p>
-                {% if health.overdue or health.due_soon %}
-                    <div class="rpt-attention-summary">
-                        <span class="badge rpt-badge--rose">{{ health.overdue }} overdue</span>
-                        <span class="badge rpt-badge--amber">{{ health.due_soon }} due soon</span>
-                    </div>
-                {% endif %}
+                <p class="rpt-chart-sub">{{ health.overdue }} overdue &middot; {{ health.due_soon }} due within 7 days &middot; Up to 10 most urgent</p>
                 {% if attention_requests %}
                     <ul class="rpt-attention-list" data-report-preview aria-labelledby="rpt-attention-title">
                         {% for item in attention_requests %}
-                            <li>
+                            <li{% if item.is_overdue %} class="rpt-attention-overdue"{% endif %}>
                                 <div>
-                                    <a class="rpt-ref-link" href="{{ item.url }}">{{ item.reference }}</a>
-                                    <span>{{ item.account }} &middot; {{ item.engineer }}</span>
-                                    <span>{{ item.priority }} priority</span>
+                                    <a class="rpt-ref-link" href="{{ item.url }}">{{ item.reference }}</a> &middot; <strong>{{ item.account }}</strong>
+                                    <span>{{ item.engineer }} &middot; {{ item.priority }} priority</span>
                                 </div>
                                 <div class="rpt-attention-deadline">
                                     {% if item.is_overdue %}
@@ -247,74 +161,10 @@
     <section class="rpt-section" aria-labelledby="rpt-request-charts">
         <h2 id="rpt-request-charts">Request breakdowns</h2>
         <div class="rpt-chart-grid">
-            {% include "hub/partials/report_chart.html" with chart_id="engagementChart" title="Requests by Engagement Type" subtitle="Completed and ongoing requests" has_data=engagement_chart_has_data description="Requests by engagement type. Exact values available in View chart values." %}
-            {% include "hub/partials/report_chart.html" with chart_id="productChart" title="Requests by Product Category" subtitle="Completed and ongoing requests" has_data=product_chart_has_data description="Requests by product category. Exact values available in View chart values." %}
-            {% include "hub/partials/report_chart.html" with chart_id="engineerChart" title="Requests by Engineer" subtitle="Completed and ongoing requests by engineer" has_data=engineer_stats description="Engineer rankings. Exact values available in View chart values." %}
-            {% include "hub/partials/report_chart.html" with chart_id="accountManagerChart" title="Requests by Account Manager" subtitle="Completed and ongoing requests by account manager" has_data=account_manager_stats description="Account manager rankings. Exact values available in View chart values." %}
-        </div>
-    </section>
-
-    <section class="rpt-section" aria-labelledby="rpt-assignments">
-        <h2 id="rpt-assignments">Assignments</h2>
-        <div class="rpt-table-grid">
-            <div class="glass-card rpt-chart-card">
-                <div class="rpt-chart-head">
-                    <div>
-                        <h3 class="rpt-chart-title" id="rpt-manager-breakdown">Account Manager Breakdown</h3>
-                        <p class="rpt-chart-sub">{{ totals.account_managers }} account manager{{ totals.account_managers|pluralize }}</p>
-                    </div>
-                </div>
-                {% if account_manager_stats %}
-                    <div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="rpt-manager-breakdown" tabindex="0" data-no-smooth>
-                        <table class="table table-sm align-middle mb-0">
-                            <thead class="rpt-table-head">
-                                <tr><th>Account Manager</th><th class="text-end">Total</th><th class="text-end">Completed</th><th class="text-end">Ongoing</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for row in account_manager_stats %}
-                                    <tr>
-                                        <td>{{ row.name }}</td>
-                                        <td class="text-end fw-bold">{{ row.total }}</td>
-                                        <td class="text-end"><span class="badge rpt-badge--green">{{ row.completed }}</span></td>
-                                        <td class="text-end"><span class="badge rpt-badge--amber">{{ row.ongoing }}</span></td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="rpt-empty"><i class="bi bi-table"></i><p>No account manager workload is available yet.</p></div>
-                {% endif %}
-            </div>
-            <div class="glass-card rpt-chart-card">
-                <div class="rpt-chart-head">
-                    <div>
-                        <h3 class="rpt-chart-title" id="rpt-engineer-allocation">Engineer Allocation</h3>
-                        <p class="rpt-chart-sub">{{ totals.engineers }} engineer{{ totals.engineers|pluralize }} assigned</p>
-                    </div>
-                </div>
-                {% if engineer_stats %}
-                    <div class="rpt-table-scroll" data-report-preview role="region" aria-labelledby="rpt-engineer-allocation" tabindex="0" data-no-smooth>
-                        <table class="table table-sm align-middle mb-0">
-                            <thead class="rpt-table-head">
-                                <tr><th>Engineer</th><th class="text-end">Total</th><th class="text-end">Completed</th><th class="text-end">Ongoing</th></tr>
-                            </thead>
-                            <tbody>
-                                {% for row in engineer_stats %}
-                                    <tr>
-                                        <td>{{ row.name }}</td>
-                                        <td class="text-end fw-bold">{{ row.total }}</td>
-                                        <td class="text-end"><span class="badge rpt-badge--green">{{ row.completed }}</span></td>
-                                        <td class="text-end"><span class="badge rpt-badge--amber">{{ row.ongoing }}</span></td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="rpt-empty"><i class="bi bi-table"></i><p>No engineer workload captured yet.</p></div>
-                {% endif %}
-            </div>
+            {% include "hub/partials/report_chart.html" with chart_id="engineerChart" title="Requests by Engineer" count=totals.engineers count_label="engineer" has_data=engineer_stats rows=engineer_stats dimension="Engineer" %}
+            {% include "hub/partials/report_chart.html" with chart_id="accountManagerChart" title="Requests by Account Manager" count=totals.account_managers count_label="account manager" has_data=account_manager_stats rows=account_manager_stats dimension="Account Manager" %}
+            {% include "hub/partials/report_chart.html" with chart_id="engagementChart" title="Requests by Engagement Type" subtitle="Completed and ongoing requests" has_data=engagement_chart_has_data rows=engagement_stats dimension="Engagement Type" %}
+            {% include "hub/partials/report_chart.html" with chart_id="productChart" title="Requests by Product Category" subtitle="Completed and ongoing requests" has_data=product_chart_has_data rows=product_stats dimension="Product Category" %}
         </div>
     </section>
 
@@ -345,7 +195,10 @@
 </template>
 </div>
 
-{# ── Chart expand modal ── #}
+{% endblock %}
+
+{% block page_scripts %}
+{# Keep the fixed overlay outside the page transition's stacking context. #}
 <div class="rpt-chart-modal" id="rptChartModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="rptChartModalTitle" inert>
     <div class="rpt-chart-modal__inner rh-chart-card">
         <div class="rpt-chart-modal__header">
@@ -357,7 +210,7 @@
     </div>
 </div>
 
-<script src="{% static 'js/report-details.js' %}" defer></script>
+<script src="{% static 'js/report-details.js' %}?v=2" defer></script>
 <script>
 (function () {
     var modal = document.getElementById('activity-edit-modal');
@@ -401,11 +254,8 @@
     });
 })();
 </script>
-{% endblock %}
-
-{% block page_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
 <script src="{% static 'js/chart-values.js' %}" defer></script>
 <script src="{% static 'js/chart-theme.js' %}?v=2" defer></script>
-<script src="{% static 'js/report-charts.js' %}?v=3" defer></script>
+<script src="{% static 'js/report-charts.js' %}?v=4" defer></script>
 {% endblock %}

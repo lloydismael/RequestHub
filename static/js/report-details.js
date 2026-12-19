@@ -1,6 +1,22 @@
 (function () {
     'use strict';
 
+    document.querySelectorAll('.rpt-switch').forEach(group => {
+        const buttons = group.querySelectorAll('button');
+        const card = group.closest('.rpt-chart-card');
+        const bars = card.querySelector('.rpt-bars');
+        const table = card.querySelector('.rpt-ranking');
+        table.hidden = true;
+        group.hidden = false;
+        buttons.forEach(button => button.addEventListener('click', () => {
+            if (button.getAttribute('aria-pressed') === 'true') return;
+            buttons.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+            bars.hidden = button.getAttribute('aria-controls') !== bars.id;
+            table.hidden = !bars.hidden;
+            if (!bars.hidden) window.Chart?.getChart(bars.querySelector('canvas'))?.resize();
+        }));
+    });
+
     const dialog = document.getElementById('rptDetailDialog');
     if (typeof dialog?.showModal !== 'function') return;
     const heading = document.getElementById('rptDetailTitle');

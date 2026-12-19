@@ -461,18 +461,15 @@ def build_operational_context(
         elif item["status"] == Request.Status.COMPLETED:
             bucket["completed"] += item["total"]
 
-    engagement_chart_payload = {
-        "labels": [engagement_labels_map.get(value, value.title()) for value in engagement_order],
-        "totals": [engagement_counts.get(value, {"total": 0})["total"] for value in engagement_order],
-        "ongoing": [engagement_counts.get(value, {"ongoing": 0})["ongoing"] for value in engagement_order],
-        "completed": [engagement_counts.get(value, {"completed": 0})["completed"] for value in engagement_order],
-    }
-    product_chart_payload = {
-        "labels": [dict(product_choices).get(key, key) for key in product_buckets],
-        "totals": [bucket["total"] for bucket in product_buckets.values()],
-        "ongoing": [bucket["ongoing"] for bucket in product_buckets.values()],
-        "completed": [bucket["completed"] for bucket in product_buckets.values()],
-    }
+    engagement_rows = [
+        {"name": engagement_labels_map[value], **engagement_counts[value]} for value in engagement_order
+    ]
+    product_labels = dict(product_choices)
+    product_rows = [
+        {"name": product_labels.get(key, key), **bucket} for key, bucket in product_buckets.items()
+    ]
+    engagement_chart_payload = full_ranked_chart(engagement_rows)
+    product_chart_payload = full_ranked_chart(product_rows)
     engagement_chart_has_data = any(value > 0 for value in engagement_chart_payload["totals"])
     product_chart_has_data = any(value > 0 for value in product_chart_payload["totals"])
 
@@ -493,6 +490,8 @@ def build_operational_context(
         "account_manager_chart_full": full_ranked_chart(account_manager_data),
         "engineer_chart": compact_ranked_chart(engineer_data, ranking_limit=ranking_limit),
         "engineer_chart_full": full_ranked_chart(engineer_data),
+        "engagement_stats": sorted(engagement_rows, key=lambda row: -row["total"]),
+        "product_stats": sorted(product_rows, key=lambda row: -row["total"]),
         "engagement_chart": engagement_chart_payload,
         "engagement_chart_has_data": engagement_chart_has_data,
         "product_chart": product_chart_payload,
@@ -502,6 +501,8 @@ def build_operational_context(
         "status_breakdown": status_breakdown,
     }
     context.update(build_request_health_context(all_requests))
+    health = context["health"]
+    health["other_active"] = context["totals"]["ongoing"] - health["overdue"] - health["due_soon"]
     return context
 
 
@@ -613,7 +614,6 @@ def build_engineer_activity_log_context(
 def build_activity_log_context(
     month_filters: dict[str, Any],
     *,
-    ranking_limit: int,
     page_num: int = 1,
 ) -> dict[str, Any]:
     """Build activity rollups and the existing recent-log page."""
@@ -645,7 +645,7 @@ def build_activity_log_context(
             total_hours=Sum("actual_hours"),
             billable_hours=Sum("actual_hours", filter=Q(is_billable=True)),
         )
-        .order_by("engineer__first_name", "engineer__last_name", "engineer__username")
+        .order_by("-total_hours", "engineer__first_name", "engineer__last_name", "engineer__username")
     )
 
     engineer_chart = {
@@ -684,7 +684,7 @@ def build_activity_log_context(
             total_hours=Sum("actual_hours"),
             billable_hours=Sum("actual_hours", filter=Q(is_billable=True)),
         )
-        .order_by("activity_type")
+        .order_by("-total_hours", "activity_type")
     )
 
     activity_chart = {
@@ -715,8 +715,9 @@ def build_activity_log_context(
     location_hours = (
         logs_qs.values("location")
         .annotate(total_hours=Sum("actual_hours"))
-        .order_by("location")
+        .order_by("-total_hours", "location")
     )
+    location_table = []
     location_chart = {
         "labels": [],
         "totals": [],
@@ -725,6 +726,7 @@ def build_activity_log_context(
         location_key = row.get("location")
         label = location_label_map.get(location_key, "Unspecified")
         total_val = row.get("total_hours") or Decimal(0)
+        location_table.append({"name": label, "total_hours": total_val})
         location_chart["labels"].append(label)
         location_chart["totals"].append(float(total_val))
 
@@ -778,9 +780,9 @@ def build_activity_log_context(
             }
         )
     account_chart = {
-        "labels": [row["name"] for row in account_table[: ranking_limit]],
-        "billable": [float(row["billable_hours"]) for row in account_table[: ranking_limit]],
-        "non_billable": [float(row["non_billable_hours"]) for row in account_table[: ranking_limit]],
+        "labels": [row["name"] for row in account_table],
+        "billable": [float(row["billable_hours"]) for row in account_table],
+        "non_billable": [float(row["non_billable_hours"]) for row in account_table],
     }
 
     billable_rate = (
@@ -816,6 +818,7 @@ def build_activity_log_context(
         "activity_type_chart": activity_chart,
         "activity_type_table": activity_table,
         "activity_location_chart": location_chart,
+        "activity_location_table": location_table,
         "activity_billable_chart": billable_chart,
         "activity_logs": recent_logs,
         "activity_logs_page_obj": page_obj,

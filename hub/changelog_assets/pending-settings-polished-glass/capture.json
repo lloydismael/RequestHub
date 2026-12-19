@@ -1,0 +1,50 @@
+{
+  "checkout_head_at_capture": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+  "fixture": "Offline Chromium with local assets, reduced motion and the same synthetic administrator. Default theme, light mode. Before: pre-redesign working tree. After: Polished Glass working tree. Not exact release revisions.",
+  "viewport": {
+    "width": 1366,
+    "height": 960
+  },
+  "pairs": {
+    "info": {
+      "before": {
+        "file": "info-before.webp",
+        "sha256": "beb23ebc0ea966c34605710378f480e97bc1b0922c14f11cf0507014e771fcee"
+      },
+      "after": {
+        "file": "info-after.webp",
+        "sha256": "bc88d5dd2d28e5b3e02d8041f9720378d0c94cc6a4329bb977bbb2b9765c8ae0"
+      }
+    },
+    "password": {
+      "before": {
+        "file": "password-before.webp",
+        "sha256": "b9e550746afd052e258a1a47a2cb17971e9eb7685f76ec0fa58ec5c7a2c87965"
+      },
+      "after": {
+        "file": "password-after.webp",
+        "sha256": "ab6ee31c617defec2f641c1c837abf69c4bb06533be4b12a1f22a574883e3176"
+      }
+    },
+    "themes": {
+      "before": {
+        "file": "themes-before.webp",
+        "sha256": "a89c38f98cbb2934d56409bac9f418ca33c1eff5ffb4b7398f7821a412c480f6"
+      },
+      "after": {
+        "file": "themes-after.webp",
+        "sha256": "a9ba13595a2cb922cac6600f5b8e4c49dfaca5d46917b68cd6d7cc686511db22"
+      }
+    },
+    "settings": {
+      "before": {
+        "file": "settings-before.webp",
+        "sha256": "d0c3de50590cad2b983a842ff7e87253a744ddd874e740559235b5cfd9380a4e"
+      },
+      "after": {
+        "file": "settings-after.webp",
+        "sha256": "49b998378ab37affdb45ef55ce48bee38831d4107657712098b5d338241ce8c2"
+      }
+    }
+  }
+}

@@ -17,7 +17,7 @@ from accounts.forms import UserManagementForm
 from accounts.models import User
 
 from .form_editor import baseline_schema, get_custom_answers, publish, save_draft
-from .models import Account, FormAnswerSet, FormDefinition
+from .models import Account, Changelog, FormAnswerSet, FormDefinition
 from .views import UserManagementView
 
 
@@ -359,6 +359,69 @@ class ManagementEditorBrowserTests(StaticLiveServerTestCase):
                 yield page
             finally:
                 browser.close()
+
+    def test_mobile_directory_keeps_fields_visible_and_new_account_link_focuses_input(self):
+        from playwright.sync_api import expect
+
+        admin = User.objects.create_user(
+            username='directory-admin', role=User.Roles.ADMIN, must_change_password=False,
+            email='a-long-directory-address-that-needs-to-wrap@example.com',
+        )
+        Account.objects.create(name='Directory example')
+        with self.browser_page(admin) as page:
+            for tab, columns in [('users', 7), ('activity', 7), ('accounts', 3)]:
+                with self.subTest(tab=tab):
+                    response = page.goto(self.live_server_url + reverse('hub:management') + '?tab=' + tab)
+                    self.assertEqual(response.status, 200)
+                    table = page.locator(f'#{tab}-pane .mgmt-table-wrapper')
+                    cells = table.locator('tbody tr.mgmt-row').first.locator('td:visible')
+                    expect(cells).to_have_count(columns)
+                    self.assertTrue(table.evaluate('el => el.scrollWidth <= el.clientWidth'))
+                    self.assertTrue(page.locator('.mgmt-tabs').evaluate('el => el.scrollWidth <= el.clientWidth'))
+                    if tab == 'accounts':
+                        page.get_by_role('link', name='New account').click()
+                        expect(page.get_by_label('New account name')).to_be_focused()
+
+    def test_people_picker_distinguishes_optional_engineers_from_required_approvers(self):
+        from playwright.sync_api import expect
+
+        admin = User.objects.create_user(username='forms-admin', role=User.Roles.ADMIN, must_change_password=False)
+        User.objects.create_user(username='forms-engineer', role='engineer')
+        User.objects.create_user(username='forms-approver', role='pm_esg')
+        with self.browser_page(admin) as page:
+            page.goto(self.live_server_url + reverse('hub:management') + '?tab=forms')
+            selected = page.get_by_role('radio', name='Selected only')
+            save = page.get_by_role('button', name='Save & apply')
+            selected.check()
+            page.get_by_role('button', name='Clear selection').click()
+            expect(save).to_be_enabled()
+            page.get_by_role('button', name='Discard').click()
+            expect(page.get_by_role('radio', name='All eligible')).to_be_checked()
+            page.get_by_role('tab', name='New SQR Submission').click()
+            selected.check()
+            page.get_by_role('button', name='Clear selection').click()
+            expect(save).to_be_disabled()
+            expect(page.get_by_text('Select at least one person.')).to_be_visible()
+            page.get_by_role('button', name='Select all', exact=True).click()
+            expect(save).to_be_enabled()
+
+    def test_release_timeline_loads_comparison_on_demand_and_restores_focus(self):
+        from playwright.sync_api import expect
+
+        admin = User.objects.create_user(username='release-admin', role=User.Roles.ADMIN, must_change_password=False)
+        Changelog.objects.create(title='Directory', previous_version='1', new_version='2', summary='Directory changes')
+        with self.browser_page(admin) as page:
+            page.goto(self.live_server_url + reverse('hub:management') + '?tab=changelogs')
+            preview = page.locator('[data-changelog-preview-content]')
+            expect(preview).to_have_count(0)
+            page.get_by_text('Compare', exact=True).click()
+            expect(preview).to_be_visible()
+            new_entry = page.get_by_role('link', name='New changelog')
+            new_entry.click()
+            expect(page.get_by_role('dialog', name='New changelog')).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(new_entry).to_be_focused()
+            expect(preview).to_be_visible()
 
     def test_cross_page_drafts_and_custom_answers_survive_invalid_batch(self):
         from playwright.sync_api import expect

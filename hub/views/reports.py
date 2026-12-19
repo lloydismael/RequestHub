@@ -366,4 +366,4 @@ class RequestReportView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, TemplateV
         month_filters = self._resolve_activity_month_filters(
             start_month_value=start_month_value, end_month_value=end_month_value,
         )
-        return build_activity_log_context(month_filters, page_num=page_num, ranking_limit=self.CHART_RANKING_LIMIT)
+        return build_activity_log_context(month_filters, page_num=page_num)

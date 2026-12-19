@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load form_customization static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile-settings.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/recovery.css' %}?v=2">{% if request.user.role == 'admin' %}<noscript><style>#profile-panel-settings { display: block; }</style></noscript>{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile-settings.css' %}?v=67a2f52b39"><link rel="stylesheet" href="{% static 'css/recovery.css' %}?v=2">{% if request.user.role == 'admin' %}<noscript><style>#profile-panel-settings { display: block; }</style></noscript>{% endif %}{% endblock %}
 {% block title %}Settings · Request Hub{% endblock %}
 {% block body_class %}profile-page-shell{% endblock %}
 {% block content %}
@@ -8,10 +8,8 @@
 
     {# ── Hero / Avatar banner ──────────────────────────────── #}
     <div class="profile-hero">
-        <div class="profile-hero__banner" id="profile-hero-banner">
-            <button type="button" class="profile-hero__banner-edit" id="banner-edit-btn" title="Choose your theme" aria-label="Choose your theme">
-                <i class="bi bi-palette-fill" aria-hidden="true"></i><span>Themes</span>
-            </button>
+        <div class="profile-hero__banner" id="profile-hero-banner" aria-hidden="true">
+            {% include "accounts/_profile_landscape.html" %}
         </div>
         <div class="profile-hero__body">
             <div class="profile-hero__avatar-wrap" id="profile-avatar-anchor">
@@ -22,40 +20,43 @@
                         {{ form.instance.get_full_name|default:form.instance.username|slice:":1"|upper }}
                     </span>
                 {% endif %}
-                <label for="id_profile_photo" class="profile-hero__avatar-edit" title="Change photo" aria-label="Change profile photo">
-                    <i class="bi bi-camera-fill"></i>
-                </label>
+                <button type="button" class="profile-hero__avatar-edit" title="Change photo" aria-label="Change profile photo">
+                    <i class="bi bi-camera" aria-hidden="true"></i>
+                </button>
             </div>
             <div class="profile-hero__info">
                 <h1 class="profile-hero__name">{{ form.instance.get_full_name|default:form.instance.username }}</h1>
-                <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="profile-hero__contacts">
                     <span class="profile-hero__role-badge">
-                        <i class="bi bi-shield-check-fill me-1"></i>{{ form.instance.get_role_display|default:form.instance.role|capfirst }}
+                        <i class="bi bi-shield-check me-1"></i>{{ form.instance.get_role_display|default:form.instance.role|capfirst }}
                     </span>
                     {% if form.instance.email %}
-                        <span class="profile-hero__meta"><i class="bi bi-envelope-fill me-1"></i>{{ form.instance.email }}</span>
+                        <span class="profile-hero__meta"><i class="bi bi-envelope me-1"></i>{{ form.instance.email }}</span>
                     {% endif %}
                     {% if form.instance.phone_number %}
-                        <span class="profile-hero__meta"><i class="bi bi-telephone-fill me-1"></i>{{ form.instance.phone_number }}</span>
+                        <span class="profile-hero__meta"><i class="bi bi-telephone me-1"></i>{{ form.instance.phone_number }}</span>
                     {% endif %}
                 </div>
             </div>
         </div>
+        <button type="button" class="profile-hero__banner-edit" id="banner-edit-btn" title="Choose your theme" aria-label="Choose your theme">
+            <i class="bi bi-palette" aria-hidden="true"></i><span>Themes</span>
+        </button>
     </div>
 
     {# ── Tab navigation ────────────────────────────────────── #}
-    <div class="profile-tabs">
-        <button class="profile-tab profile-tab--active" data-profile-tab="info">
-            <i class="bi bi-person-fill me-1"></i>Personal Info
+    <div class="profile-tabs" role="group" aria-label="Settings sections">
+        <button class="profile-tab profile-tab--active" data-profile-tab="info" aria-controls="profile-panel-info" aria-pressed="true">
+            <i class="bi bi-person me-1" aria-hidden="true"></i>Personal Info
         </button>
-        <button class="profile-tab" data-profile-tab="password">
-            <i class="bi bi-lock-fill me-1"></i>Change Password
+        <button class="profile-tab" data-profile-tab="password" aria-controls="profile-panel-password" aria-pressed="false">
+            <i class="bi bi-lock me-1" aria-hidden="true"></i>Change Password
         </button>
-        <button class="profile-tab" data-profile-tab="themes" id="banner-tab-btn">
-            <i class="bi bi-palette-fill me-1" aria-hidden="true"></i>Themes
+        <button class="profile-tab" data-profile-tab="themes" aria-controls="profile-panel-themes" aria-pressed="false" id="banner-tab-btn">
+            <i class="bi bi-palette me-1" aria-hidden="true"></i>Themes
         </button>
-        <button class="profile-tab" data-profile-tab="settings">
-            <i class="bi bi-sliders me-1"></i>Personalization
+        <button class="profile-tab" data-profile-tab="settings" aria-controls="profile-panel-settings" aria-pressed="false">
+            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Personalization
         </button>
     </div>
 
@@ -66,116 +67,130 @@
         {% for hidden in form.editor_hidden_fields %}{{ hidden }}{% endfor %}
         {# Personal Info tab #}
         <div class="profile-panel profile-panel--active" id="profile-panel-info">
-            <div class="glass-card profile-card">
-                <h2 class="profile-card__title"><i class="bi bi-person-lines-fill me-2"></i>Personal Information</h2>
-                <div class="row g-3">
-                    {% for field in form.visible_fields %}
-                        {% if field.name in "first_name,last_name,email,phone_number,department" %}
-                            <div class="col-sm-6">
-                                <label class="form-label profile-label" for="{{ field.id_for_label }}">
-                                    {{ field.label }}
-                                    {% if field.name == "department" and not request.user.role == "admin" %}
-                                        <i class="bi bi-lock-fill ms-1 text-secondary" style="font-size:0.75em;" title="Only administrators can edit this field"></i>
-                                    {% endif %}
-                                </label>
-                                {{ field }}
-                                {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
-                                {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
-                            </div>
-                        {% endif %}
-                    {% endfor %}
+            <div class="settings-header">
+                <div>
+                    <h2>Personal Information</h2>
+                    <p class="settings-subtitle">Update your contact details and profile photo.</p>
                 </div>
-                {% include "hub/form_custom_fields.html" with editor_custom_fields=form.editor_custom_fields %}
-
-                                <div class="profile-avatar-block">
-                                                    <h3 class="profile-card__subtitle"><i class="bi bi-image-fill me-2"></i>Profile Avatar</h3>
-                                                    <div class="profile-avatar-section">
-                                                        <div class="profile-avatar-preview-wrap">
-                                                            {% if form.instance.profile_photo %}
-                                                                <img src="{{ form.instance.profile_photo.url }}" alt="Current photo" class="profile-avatar-preview" id="profile-avatar-preview">
-                                                            {% else %}
-                                                                <span class="profile-avatar-preview profile-avatar-preview--placeholder" id="profile-avatar-preview">
-                                                                    {{ form.instance.get_full_name|default:form.instance.username|slice:":1"|upper }}
-                                                                </span>
-                                                            {% endif %}
-                                                        </div>
-                                                        <div class="profile-avatar-controls">
-                                                            <p class="text-muted small mb-3">Upload a clear photo of yourself. JPG, PNG or GIF, max 5 MB. You can crop and zoom the photo before saving it.</p>
-                                                            {% for field in form.visible_fields %}
-                                                                {% if field.name == "profile_photo" %}
-                                                                    <div class="mb-3">
-                                                                        <label class="form-label profile-label" for="id_profile_photo">Choose new photo</label>
-                                                                        {{ field }}
-                                                                        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
-                                                                    </div>
-                                                                {% endif %}
-                                                            {% endfor %}
-                                                            <div class="avatar-crop" id="avatar-crop" hidden>
-                                                                <div class="avatar-crop__stage" id="avatar-crop-stage">
-                                                                    <img class="avatar-crop__image" id="avatar-crop-image" alt="" draggable="false">
-                                                                    <canvas class="avatar-crop__overlay" id="avatar-crop-overlay" aria-hidden="true"></canvas>
-                                                                </div>
-                                                                <div class="avatar-crop__controls">
-                                                                    <label class="avatar-crop__zoom-label" for="avatar-crop-zoom">Zoom</label>
-                                                                    <input class="avatar-crop__zoom" id="avatar-crop-zoom" type="range" min="1" max="4" step="0.01" value="1">
-                                                                </div>
-                                                                <div class="d-flex gap-2 flex-wrap">
-                                                                    <button class="btn btn-primary btn-sm" type="button" id="avatar-crop-apply">
-                                                                        <i class="bi bi-check2 me-1"></i>Apply Crop
-                                                                    </button>
-                                                                    <button class="btn btn-outline-secondary btn-sm" type="button" id="avatar-crop-cancel">Cancel</button>
-                                                                    <button class="btn btn-link btn-sm ms-auto p-0" type="button" id="avatar-crop-reset">Reset</button>
-                                                                </div>
-                                                            </div>
-                                                            <div class="d-flex gap-2 flex-wrap">
-                                                                <button class="btn btn-primary" type="submit" name="save_avatar" value="1">
-                                                                    <i class="bi bi-upload me-1"></i>Upload Photo
-                                                                </button>
-                                                                {% if form.instance.profile_photo %}
-                                                                    <button class="btn btn-outline-danger" type="submit" name="delete_photo" value="1" formnovalidate>
-                                                                        <i class="bi bi-trash-fill me-1"></i>Remove Photo
-                                                                    </button>
-                                                                {% endif %}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div class="d-flex gap-2 mt-4">
-                                                    <button class="btn btn-primary" type="submit" name="save_info" value="1">
-                                                        <i class="bi bi-check2 me-1"></i>Save Changes
-                                                    </button>
-                                                </div>
+                <button class="btn btn-primary" type="submit" name="save_info" value="1">
+                    <i class="bi bi-floppy me-1" aria-hidden="true"></i> Save Changes
+                </button>
+            </div>
+            <div class="profile-columns">
+                <div class="glass-card profile-card profile-fields">
+                    <div class="profile-details">
+                        {% for field in form.visible_fields %}
+                            {% if field.name in "first_name,last_name,email,phone_number,department" %}
+                                <div{% if field.name == "department" %} class="profile-department"{% endif %}>
+                                    <label class="form-label profile-label" for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                        {% if field.name == "department" and not request.user.role == "admin" %}
+                                            <i class="bi bi-lock-fill ms-1 text-secondary" style="font-size:0.75em;" title="Only administrators can edit this field"></i>
+                                        {% endif %}
+                                    </label>
+                                    {{ field }}
+                                    {% if field.help_text %}<div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+                                    {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% include "hub/form_custom_fields.html" with editor_custom_fields=form.editor_custom_fields %}
+                </div>
+                <section class="glass-card profile-card profile-avatar-block">
+                    <h3 class="profile-card__subtitle">Profile Avatar</h3>
+                    <div class="profile-avatar-section">
+                        <div class="profile-avatar-preview-wrap">
+                            {% if form.instance.profile_photo %}
+                                <img src="{{ form.instance.profile_photo.url }}" alt="Current photo" class="profile-avatar-preview" id="profile-avatar-preview">
+                            {% else %}
+                                <span class="profile-avatar-preview profile-avatar-preview--placeholder" id="profile-avatar-preview">
+                                    {{ form.instance.get_full_name|default:form.instance.username|slice:":1"|upper }}
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="profile-avatar-controls">
+                            <p class="text-muted small mb-3">JPG, PNG or GIF up to 5 MB. Crop and zoom before saving.</p>
+                            {% for field in form.visible_fields %}
+                                {% if field.name == "profile_photo" %}
+                                    <div class="mb-3">
+                                        <label class="visually-hidden profile-label" for="id_profile_photo">Choose new photo</label>
+                                        {{ field }}
+                                        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                            <div class="avatar-crop" id="avatar-crop" hidden>
+                                <div class="avatar-crop__stage" id="avatar-crop-stage">
+                                    <img class="avatar-crop__image" id="avatar-crop-image" alt="" draggable="false">
+                                    <canvas class="avatar-crop__overlay" id="avatar-crop-overlay" aria-hidden="true"></canvas>
+                                </div>
+                                <div class="avatar-crop__controls">
+                                    <label class="avatar-crop__zoom-label" for="avatar-crop-zoom">Zoom</label>
+                                    <input class="avatar-crop__zoom" id="avatar-crop-zoom" type="range" min="1" max="4" step="0.01" value="1">
+                                </div>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <button class="btn btn-primary btn-sm" type="button" id="avatar-crop-apply">
+                                        <i class="bi bi-check2 me-1"></i>Apply Crop
+                                    </button>
+                                    <button class="btn btn-outline-secondary btn-sm" type="button" id="avatar-crop-cancel">Cancel</button>
+                                    <button class="btn btn-link btn-sm ms-auto p-0" type="button" id="avatar-crop-reset">Reset</button>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button class="btn btn-primary" type="submit" name="save_avatar" value="1">
+                                    <i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Photo
+                                </button>
+                                {% if form.instance.profile_photo %}
+                                    <button class="btn btn-outline-danger" type="submit" name="delete_photo" value="1" formnovalidate>
+                                        <i class="bi bi-trash-fill me-1"></i>Remove Photo
+                                    </button>
+                                {% endif %}
                             </div>
                         </div>
+                    </div>
+                </section>
+            </div>
+        </div>
 
         {# Password tab #}
         <div class="profile-panel" id="profile-panel-password">
-            <div class="glass-card profile-card">
-                <h2 class="profile-card__title"><i class="bi bi-shield-lock-fill me-2"></i>Change Password</h2>
-                {% if form.instance.must_change_password %}
-                    <div class="alert alert-warning mb-3">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                        You must set a new password before continuing.
-                    </div>
-                {% endif %}
-                <div class="row g-3">
+            <div class="settings-header">
+                <div>
+                    <h2>Change Password</h2>
+                    <p class="settings-subtitle">Choose a strong password you don't use elsewhere.</p>
+                </div>
+                <button class="btn btn-primary" type="submit" name="save_password" value="1">
+                    <i class="bi bi-lock me-1" aria-hidden="true"></i> Update Password
+                </button>
+            </div>
+            {% if form.instance.must_change_password %}
+                <div class="alert alert-warning mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    You must set a new password before continuing.
+                </div>
+            {% endif %}
+            <div class="profile-columns">
+                <div class="glass-card profile-card profile-fields">
                     {% for field in form.visible_fields %}
                         {% if field.name in "current_password,new_password1,new_password2" %}
-                            <div class="col-sm-6">
+                            <div>
                                 <label class="form-label profile-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
                                 {{ field }}
-                                {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+                                {% if field.help_text and field.name != 'new_password1' %}
+                                    <div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>
+                                {% endif %}
                                 {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>{% endif %}
                             </div>
                         {% endif %}
                     {% endfor %}
                 </div>
-                <div class="d-flex gap-2 mt-4">
-                    <button class="btn btn-primary" type="submit" name="save_password" value="1">
-                        <i class="bi bi-lock-fill me-1"></i>Update Password
-                    </button>
-                </div>
+                {% if form.new_password1.help_text %}
+                    <section class="glass-card profile-card profile-rules">
+                        <h3 class="profile-card__subtitle"><i class="bi bi-shield-check" aria-hidden="true"></i> Password requirements</h3>
+                        <div id="{{ form.new_password1.auto_id }}_helptext">{{ form.new_password1.help_text|safe }}</div>
+                    </section>
+                {% endif %}
             </div>
         </div>
 
@@ -183,10 +198,20 @@
     </form>
 
     <div class="profile-panel" id="profile-panel-themes">
-        <form method="post" class="glass-card profile-card" id="profile-theme-form">
+        <form method="post" id="profile-theme-form">
             {% csrf_token %}
-            <h2 class="profile-card__title"><i class="bi bi-palette-fill me-2" aria-hidden="true"></i>Themes</h2>
-            <p class="text-muted small" id="theme-description">Make Request Hub feel like yours. A theme recolors the whole app: background glow, navbar, surfaces, buttons, links, and the profile banner. Pick <strong>Default</strong> for the original mixed palette, or build your own. Your light/dark setting stays unchanged.</p>
+            <div class="settings-header">
+                <div>
+                    <h2>Themes</h2>
+                    <p class="settings-subtitle" id="theme-description">Preview colors across Request Hub. Your light or dark mode stays the same.</p>
+                </div>
+                <div class="settings-actions">
+                    <span id="theme-status" role="status"></span>
+                    <button class="btn btn-outline-secondary" type="button" id="theme-cancel-btn" hidden>Cancel preview</button>
+                    <button class="btn btn-primary" type="submit" name="save_theme" value="1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Apply Theme</button>
+                </div>
+            </div>
+            <div class="glass-card profile-card">
             {% if theme_form.errors %}
                 <div class="alert alert-danger" role="alert" id="theme-errors">
                     <ul class="mb-0 ps-3">{% for field, errors in theme_form.errors.items %}{% for error in errors %}<li>{{ error }}</li>{% endfor %}{% endfor %}</ul>
@@ -197,18 +222,17 @@
             {% endif %}
             {% with selected_theme=theme_form.banner_gradient.value|default:request.user.account_theme %}
             <fieldset aria-describedby="theme-description{% if request.user.uses_christmas_default %} christmas-default-notice{% endif %}">
-                <legend class="h6">Choose your theme</legend>
+                <legend class="visually-hidden">Choose your theme</legend>
                 <div class="account-theme-grid">
                     {% for value, label in theme_form.fields.banner_gradient.choices %}
                     {% if value %}
                     <label class="account-theme-card" data-account-theme="{{ value }}"{% if value == 'custom' %} id="theme-card-custom" style="{{ theme_form.custom_style }}"{% endif %}>
                         <input type="radio" name="banner_gradient" value="{{ value }}" {% if selected_theme == value %}checked{% endif %}>
-                        <span class="account-theme-card__preview" aria-hidden="true">
-                            <span class="account-theme-card__nav"></span>
-                            <span class="account-theme-card__lines"></span>
-                            <span class="account-theme-card__button"></span>
+                        <span class="account-theme-card__preview" aria-hidden="true"></span>
+                        <span class="account-theme-card__footer">
+                            {{ label }}
+                            <i class="account-theme-card__selected bi bi-check-circle-fill" aria-hidden="true"></i>
                         </span>
-                        <span class="account-theme-card__footer"><span class="account-theme-card__name"><span>{{ label }}</span><span class="account-theme-card__swatches" aria-hidden="true"><i></i><i></i><i></i></span></span><span class="account-theme-card__selected"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Selected</span></span>
                     </label>
                     {% endif %}
                     {% endfor %}
@@ -295,58 +319,61 @@
                 <p class="small text-muted mb-0" id="christmas-effects-status" role="status">Reduced-motion and reduced-effects preferences take priority.</p>
                 <p class="small mb-0">Changes preview immediately. Select <strong>Apply Theme</strong> to save your choices to your account on every device.</p>
             </div>
-            <div class="d-flex align-items-center gap-3 flex-wrap mt-4">
-                <button class="btn btn-primary" type="submit" name="save_theme" value="1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Apply Theme</button>
-                <button class="btn btn-outline-secondary" type="button" id="theme-cancel-btn" hidden>Cancel preview</button>
-                <span class="text-muted small" id="theme-status" role="status">Saved to your account. Available on every device.</span>
             </div>
         </form>
     </div>
 
     {# ── Settings tab (outside main form — its own POST) ─── #}
     <div class="profile-panel" id="profile-panel-settings">
-        <div class="settings-header">
-            <div><h2 class="profile-card__title"><i class="bi bi-sliders" aria-hidden="true"></i>Personalization</h2><p class="settings-subtitle">Personalize your workspace, comfort, and everyday experience.</p></div>
-            <span class="settings-scope"><i class="bi bi-person-check" aria-hidden="true"></i>Your account</span>
-        </div>
         <form method="post" id="profile-settings-form">
             {% csrf_token %}
             <input type="hidden" name="save_settings" value="1">
+            <div class="settings-header">
+                <div>
+                    <h2>Personalization</h2>
+                    <p class="settings-subtitle">Choose how your workspace looks and feels.</p>
+                </div>
+                <div class="settings-actions">
+                    <span id="settings-save-status" role="status" aria-live="polite">Changes apply after saving.</span>
+                    <button class="btn btn-outline-secondary" type="reset" id="settings-discard-btn" hidden>Discard Changes</button>
+                    <button class="btn btn-primary" type="submit" id="settings-save-btn"><i class="bi bi-floppy me-1" aria-hidden="true"></i> Save Changes</button>
+                </div>
+            </div>
             <div class="settings-grid">
                 <section class="glass-card settings-card" aria-labelledby="settings-appearance-title">
                     <h3 id="settings-appearance-title"><i class="bi bi-palette" aria-hidden="true"></i>Appearance</h3>
-                    <p class="settings-card__intro">A workspace that feels like yours.</p>
                     <div class="settings-row settings-theme-row">
                         <span class="settings-theme-preview" aria-hidden="true"></span>
                         <div class="settings-row__copy"><span class="settings-row__label">                        {{ request.user.account_theme_label }} theme</span><p class="settings-row__description">Account-wide accents and profile banner.</p></div>                        <button type="button" class="btn btn-sm btn-outline-primary" id="settings-themes-btn">Themes</button>
                     </div>
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_compact_tables" name="pref_compact_tables" label="Compact Tables" description="Fit more rows on screen with tighter table spacing." checked=form.instance.pref_compact_tables %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_compact_tables" name="pref_compact_tables" label="Compact Tables" description="Fit more rows in each table." checked=form.instance.pref_compact_tables %}
                 </section>
                 <section class="glass-card settings-card" aria-labelledby="settings-accessibility-title">
                     <h3 id="settings-accessibility-title"><i class="bi bi-universal-access" aria-hidden="true"></i>Accessibility</h3>
-                    <p class="settings-card__intro">Read comfortably and reduce distractions.</p>
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_large_text" name="pref_large_text" label="Large Text" description="Increase text size throughout your workspace." checked=form.instance.pref_large_text %}
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_reduce_motion" name="pref_reduce_motion" label="Reduce Motion" description="Turn off entrance animations and smooth scrolling." checked=form.instance.pref_reduce_motion %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_large_text" name="pref_large_text" label="Large Text" description="Increase text size across the workspace." checked=form.instance.pref_large_text %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_reduce_motion" name="pref_reduce_motion" label="Reduce Motion" description="Skip animations and smooth scrolling." checked=form.instance.pref_reduce_motion %}
                 </section>
                 <section class="glass-card settings-card" aria-labelledby="settings-experience-title">
-                    <h3 id="settings-experience-title"><i class="bi bi-toggles" aria-hidden="true"></i>Experience</h3>
-                    <p class="settings-card__intro">Choose the extras you want to see.</p>
+                    <h3 id="settings-experience-title"><i class="bi bi-stars" aria-hidden="true"></i>Experience</h3>
                     {% include "accounts/_settings_switch.html" with control_id="toggle_show_chatbot" name="show_chatbot" label="AI Chatbot" description="Show the assistant in your workspace." checked=form.instance.show_chatbot %}
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_show_login_banner" name="show_login_banner" label="Welcome Banner" description="Show the welcome banner after you sign in." checked=form.instance.show_login_banner %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_show_login_banner" name="show_login_banner" label="Welcome Banner" description="Show a greeting after sign-in." checked=form.instance.show_login_banner %}
                 </section>
                 <section class="glass-card settings-card" aria-labelledby="settings-performance-title">
                     <h3 id="settings-performance-title"><i class="bi bi-lightning-charge" aria-hidden="true"></i>Performance</h3>
-                    <p class="settings-card__intro">Keep your workspace lightweight.</p>
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_reduce_effects" name="pref_reduce_effects" label="Reduce Visual Effects" description="Disable glass blur and animated backgrounds for better performance." checked=form.instance.pref_reduce_effects %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_pref_reduce_effects" name="pref_reduce_effects" label="Reduce Visual Effects" description="Turn off blur and animated backgrounds." checked=form.instance.pref_reduce_effects %}
                 </section>
                 <section class="glass-card settings-card" aria-labelledby="settings-session-title">
                     <h3 id="settings-session-title"><i class="bi bi-shield-check" aria-hidden="true"></i>Session</h3>
-                    <p class="settings-card__intro">Protect your account when you step away.</p>
-                    {% include "accounts/_settings_switch.html" with control_id="toggle_idle_timeout" name="idle_timeout_enabled" label="5-Minute Idle Timeout" description="Automatically end your session after five minutes of inactivity." checked=form.instance.idle_timeout_enabled %}
+                    {% include "accounts/_settings_switch.html" with control_id="toggle_idle_timeout" name="idle_timeout_enabled" label="5-Minute Idle Timeout" description="Sign out after five minutes of inactivity." checked=form.instance.idle_timeout_enabled %}
                 </section>
                 <section class="glass-card settings-card" aria-labelledby="settings-display-title">
                     <h3 id="settings-display-title"><i class="bi bi-display" aria-hidden="true"></i>Display layout</h3>
-                    <p class="settings-card__intro">Choose your preferred layout. This device only; changes apply immediately.</p>
+                    <div class="settings-row">
+                        <div class="settings-row__copy">
+                            <span class="settings-row__label">View mode</span>
+                            <p class="settings-row__description">This device only. Applies immediately.</p>
+                        </div>
+                    </div>
                     <div class="profile-tabs__vmt" id="profile-vmt-clone" role="group" aria-label="View mode">
                         <button class="profile-vmt__btn profile-vmt__btn--active" data-vmt="desktop" type="button" aria-pressed="true"><i class="bi bi-pc-display" aria-hidden="true"></i><span>Desktop</span></button>
                         <span class="profile-vmt__divider" aria-hidden="true"></span>
@@ -354,15 +381,9 @@
                     </div>
                 </section>
             </div>
-            <div class="settings-actions">
-                <span id="settings-save-status" role="status" aria-live="polite">Changes apply after saving.</span>
-                <div class="settings-actions__buttons">
-                    <button class="btn btn-outline-secondary" type="reset" id="settings-discard-btn" hidden>Discard Changes</button>
-                    <button class="btn btn-primary" type="submit" id="settings-save-btn"><i class="bi bi-check2" aria-hidden="true"></i> Save Changes</button>
-                </div>
-            </div>
         </form>
         {% if request.user.role == 'admin' %}
+        <h2 class="settings-admin-title">Administration</h2>
         <div class="settings-admin-wrap">
             <section class="glass-card settings-card" id="sqr-classic-setting" data-settings-url="{% url 'hub:sqr-tracker-settings' %}" aria-labelledby="sqr-classic-setting-title">
                 {% csrf_token %}
@@ -389,7 +410,7 @@
         </div>
         {% endif %}
 
-        App Version {{ app_version }}
+        <p class="settings-version">App Version {{ app_version }}</p>
     </div>
 
 </div>
@@ -401,19 +422,22 @@
     const panels = document.querySelectorAll('.profile-panel');
 
     const activate = (tabName) => {
-        tabs.forEach((t) => t.classList.toggle('profile-tab--active', t.dataset.profileTab === tabName));
+        tabs.forEach((tab) => {
+            const active = tab.dataset.profileTab === tabName;
+            tab.classList.toggle('profile-tab--active', active);
+            tab.setAttribute('aria-pressed', String(active));
+        });
         panels.forEach((p) => p.classList.toggle('profile-panel--active', p.id === `profile-panel-${tabName}`));
-            // Panels are display:none while inactive, so anything measuring layout
-            // (such as the avatar crop stage) needs to know a panel just became visible.
-            document.dispatchEvent(new CustomEvent('requesthub:profile-tab-changed', { detail: { tab: tabName } }));
-        };
+        // The crop stage can only measure itself after its panel becomes visible.
+        document.dispatchEvent(new CustomEvent('requesthub:profile-tab-changed', { detail: { tab: tabName } }));
+    };
 
     tabs.forEach((tab) => {
         tab.addEventListener('click', () => activate(tab.dataset.profileTab));
     });
 
     // Hash-based tab activation
-        if (window.location.hash === '#avatar') activate('info');
+    if (window.location.hash === '#avatar') activate('info');
     if (['#banner', '#themes', '#christmas'].includes(window.location.hash)) activate('themes');
     if (document.getElementById('theme-errors')) activate('themes');
     if (window.location.hash === '#settings') activate('settings');
@@ -469,10 +493,11 @@
         });
     }
 
-    const bannerEditBtn = document.getElementById('banner-edit-btn');
-    if (bannerEditBtn) {
-        bannerEditBtn.addEventListener('click', () => activate('themes'));
-    }
+    document.getElementById('banner-edit-btn').addEventListener('click', () => activate('themes'));
+    document.querySelector('.profile-hero__avatar-edit').addEventListener('click', () => {
+        activate('info');
+        document.getElementById('id_profile_photo')?.click();
+    });
 
     // Errors on password fields → open password tab
     const passwordPanel = document.getElementById('profile-panel-password');

@@ -1408,6 +1408,24 @@ class Notification(models.Model):
             self.is_read = True
             self.save(update_fields=["is_read"])
 
+    @staticmethod
+    def new_request_message(request_obj: Request, actor: str) -> str:
+        due = request_obj.due_date.strftime("%b %d, %Y") if request_obj.due_date else "No due date"
+        return (
+            f"New {request_obj.get_priority_display()} ticket {request_obj.reference_code} for "
+            f"{request_obj.account.name} ({request_obj.get_product_category_display()}) "
+            f"submitted by {actor}. Due {due}."
+        )
+
+    @property
+    def matches_new_request(self) -> bool:
+        """Only show current request details when they still describe the original event."""
+        return (
+            self.event_type == self.EventType.NEW_REQUEST
+            and self.related_request is not None
+            and self.message == self.new_request_message(self.related_request, self.actor)
+        )
+
     @property
     def category_key(self) -> str:
         if self.event_type != self.EventType.SYSTEM:

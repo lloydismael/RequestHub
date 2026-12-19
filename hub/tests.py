@@ -545,6 +545,7 @@ class RequestReportViewTests(TestCase):
         Request.objects.filter(pk=overdue.pk).update(due_date=today - timedelta(days=3))
         Request.objects.filter(pk=due_soon.pk).update(due_date=today + timedelta(days=2))
         Request.objects.filter(pk=unassigned.pk).update(due_date=today + timedelta(days=30))
+        Request.objects.filter(pk=self._create_request().pk).update(due_date=None)
         Request.objects.filter(pk=completed.pk).update(due_date=today + timedelta(days=1), end_date=today)
 
         self.client.force_login(self.admin)
@@ -553,6 +554,7 @@ class RequestReportViewTests(TestCase):
         health = response.context["health"]
         self.assertEqual(health["overdue"], 1)
         self.assertEqual(health["due_soon"], 1)
+        self.assertEqual(health["other_active"], 2)
         self.assertEqual(health["unassigned"], 1)
         self.assertEqual(health["on_time_rate"], 100)
         attention = response.context["attention_requests"]
@@ -603,6 +605,27 @@ class RequestReportViewTests(TestCase):
             self.assertContains(response, f'id="{chart_id}-data"')
         self.assertContains(response, "View chart values")
         self.assertContains(response, "report-charts")
+        self.assertContains(response, 'class="rpt-ranking"', count=4)
+        self.assertEqual(response.context['product_stats'][0]['name'], 'Azure')
+        self.assertEqual(response.context['engagement_stats'][0]['total'], 1)
+
+    def test_activity_rankings_include_accounts_beyond_the_old_chart_limit(self):
+        for n in range(1, 12):
+            self._create_activity_log(account=Account.objects.create(name=f"Account {n}"), actual_hours=Decimal(n))
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("hub:report"), {"report_view": "activity"})
+        expected = [f"Account {n}" for n in range(11, 0, -1)]
+        self.assertEqual(response.context["activity_account_chart"]["labels"], expected)
+        self.assertEqual([row["name"] for row in response.context["activity_account_table"]], expected)
+        self.assertContains(response, 'class="rpt-ranking"', count=4)
+        self.assertEqual(response.context["activity_location_table"][0]["total_hours"], 66)
+
+    def test_empty_activity_has_no_utilisation_percentage(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("hub:report"), {"report_view": "activity"})
+        self.assertContains(response, 'class="visually-hidden">No hours logged</span>')
+        self.assertNotContains(response, '0% utilisation')
+        self.assertNotContains(response, 'class="rpt-switch"')
 
     def test_activity_report_includes_monthly_trend_account_breakdown_and_utilisation(self):
         other_account = Account.objects.create(name="Second Reports Account")
@@ -1279,6 +1302,33 @@ class NotificationToastTests(TestCase):
             assignment_revision=1,
         )
 
+    def test_activity_compacts_only_unchanged_new_requests(self):
+        Request.objects.filter(pk=self.request_obj.pk).update(due_date=date(2026, 12, 4))
+        with self.captureOnCommitCallbacks(execute=True):
+            queue_new_request_notifications(self.request_obj, actor_user=self.requestor)
+        event = Notification.objects.get(recipient=self.admin, event_type=Notification.EventType.NEW_REQUEST)
+        self.assertEqual(
+            event.message,
+            f"New High ticket {self.request_obj.reference_code} for Toast Account (Azure) "
+            f"submitted by {event.actor}. Due Dec 04, 2026.",
+        )
+        self.client.force_login(self.admin)
+        url = reverse("hub:notifications")
+        empty = self.client.get(url, {"filter": "unread", "category": "mention"})
+        self.assertContains(empty, "No notifications match these filters")
+        self.assertNotContains(empty, "You are all caught up")
+        activity = self.client.get(url)
+        self.assertContains(activity, self.request_obj.reference_code, count=1)
+        self.assertContains(activity, self.account.name, count=1)
+        self.assertContains(activity, f"Submitted by {event.actor}")
+        self.assertNotContains(activity, event.message)
+
+        Request.objects.filter(pk=self.request_obj.pk).update(priority=Request.Priority.MEDIUM)
+        self.assertContains(self.client.get(url), event.message)
+        event.message = "Custom request details for the reviewer"
+        event.save(update_fields=["message"])
+        self.assertContains(self.client.get(url), event.message)
+
     def test_new_request_events_are_typed_and_idempotent(self):
         with self.captureOnCommitCallbacks(execute=True):
             queue_new_request_notifications(self.request_obj, actor_user=self.requestor)
@@ -1808,7 +1858,11 @@ class RequestActivityLogEditModalTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 if role in {"engineer", "admin"}:
-                    self.assertContains(response, "Add Activity Logs")
+                    self.assertContains(response, "Add Activity Logs", count=1)
+                    summary = response.content.decode().partition("Related Activity Logs")[2].partition("</summary>")[0]
+                    target = reverse("hub:activity-logs") + f"?request={self.request_obj.pk}"
+                    self.assertIn(f'href="{target}"', summary)
+                    self.assertIn("Add Activity Logs", summary)
                 else:
                     self.assertNotContains(response, "Add Activity Logs")
 

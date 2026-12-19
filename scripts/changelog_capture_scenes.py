@@ -223,13 +223,14 @@ def _ui(snapshot, fixture):
         request.user = User(username="demo-admin", role=User.Roles.ADMIN, banner_gradient="christmas",
                             christmas_default_overridden=True)
         progress = {
+            "current_stage": "assigned",
             "current_stage_label": "Assigned",
             "current_action_label": "The primary owner must acknowledge the request.",
             "current_owner_label": "Demo engineer",
             "stages": [
-                {"label": label, "state": state, "state_label": state.title(),
+                {"value": value, "label": label, "state": state, "state_label": state.title(),
                  "is_complete": state == "complete", "is_current": state == "current"}
-                for (_, label), state in zip(Request.LifecycleStage.choices,
+                for (value, label), state in zip(Request.LifecycleStage.choices,
                                              ("complete", "current", "upcoming", "upcoming", "upcoming"))
             ],
         }

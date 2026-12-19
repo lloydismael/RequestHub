@@ -1,0 +1,60 @@
+{
+  "checkout_head_at_capture": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+  "fixture": "Local Chromium with synthetic notifications and a sample release. Same default palette and data before and after the working-tree redesign. Not exact release revisions.",
+  "pairs": {
+    "activity": {
+      "before": {
+        "file": "activity-before.webp",
+        "sha256": "263cc40244753f313a79ea40dd7a3dc1347a7ade7cc71a1f4c19f1568a6373d6",
+        "size": [
+          1366,
+          960
+        ]
+      },
+      "after": {
+        "file": "activity-after.webp",
+        "sha256": "da11dd2d5f399edb3097318cc8e2489b8cfcaa0366623288c126566241dd6a0a",
+        "size": [
+          1366,
+          960
+        ]
+      }
+    },
+    "phone": {
+      "before": {
+        "file": "phone-before.webp",
+        "sha256": "6f6e7743c08318fa5679e36cc634b688007e14ffa7519addeb0423de6530954d",
+        "size": [
+          375,
+          812
+        ]
+      },
+      "after": {
+        "file": "phone-after.webp",
+        "sha256": "69885ad3f1d146ffa8bd1576e86097e307ad3e49d9711286ac30b8eeab8eb5fd",
+        "size": [
+          375,
+          812
+        ]
+      }
+    },
+    "changelogs": {
+      "before": {
+        "file": "changelogs-before.webp",
+        "sha256": "ee688512e7501e2a3034a642102a03eddce8298d457e39bfbbb8b20297d1c1e8",
+        "size": [
+          1366,
+          960
+        ]
+      },
+      "after": {
+        "file": "changelogs-after.webp",
+        "sha256": "5e06af17ff7909046ac800be46b6fa1e22f4b2780383e9b8ce440d9483175e82",
+        "size": [
+          1366,
+          960
+        ]
+      }
+    }
+  }
+}
