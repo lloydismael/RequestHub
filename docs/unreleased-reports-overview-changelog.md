@@ -10,6 +10,7 @@
 
 ## Fixes and maintenance
 
+- Fixed the Operational report test that omitted **Other active**. It now expects zero when every active request is overdue or due soon. The report still renders in 12 queries.
 - Expanded charts now open outside the page transition wrapper so mobile navigation no longer blocks **View chart values**. Returning to **Bars** resizes the chart without affecting the table preview.
 - Updated the dashboard stylesheet and Reports script cache versions. Shared SQR styling and PPT remain unchanged. Updated the [README screenshot](../README.md) and [Reports guide](using-request-hub.md#dashboards-and-reports).
 - Existing permissions, metric definitions, period filters, CSV format, PNG downloads, activity editing and pagination are unchanged. No migration or new dependency is required.

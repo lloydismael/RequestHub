@@ -173,7 +173,7 @@ class QueryPerformanceTests(TestCase):
         """Turnaround ignores invalid dates; on-time rate excludes missing due dates."""
         page = self.get_page(12, self.admin, "hub:report")
         self.assertEqual(page.context["health"], {
-            "overdue": 1, "due_soon": 1, "unassigned": 0,
+            "overdue": 1, "due_soon": 1, "other_active": 0, "unassigned": 0,
             "on_time_rate": 0, "avg_turnaround_days": 2.5,
         })
         self.assertEqual(page.context["totals"]["requests"], 5)
