@@ -120,6 +120,26 @@ class AnalyzeRunsTests(unittest.TestCase):
         self.assertEqual(result['runs'][1]['evidence'], 'complete')
         self.assertEqual(len(result['groups']), 2)
 
+    def test_execution_is_independent_of_ci_outcome(self):
+        failed = self.full_jobs()
+        failed[0]['conclusion'] = 'failure'
+        routed = [dict(job, conclusion='skipped') for job in self.full_jobs()]
+        runs = [self.run_fixture(), self.run_fixture(2, event='pull_request', conclusion='failure'),
+                self.run_fixture(3, conclusion='cancelled'), self.run_fixture(4), self.run_fixture(5)]
+        records = self.summarize(runs, {'1': routed, '2': failed, '3': self.full_jobs(),
+                                        '4': self.full_jobs()})['runs']
+        self.assertEqual([row['ci_status'] for row in records],
+                         ['incomplete', 'failed', 'incomplete', 'complete', 'unknown'])
+        self.assertEqual(records[0]['executed_jobs'], [])
+        self.assertEqual(records[1]['executed_jobs'], records[1]['expected_jobs'])
+        self.assertEqual(records[1]['validation'], 'full')
+
+    def test_duplicate_jobs_cannot_stand_in_for_a_missing_check(self):
+        jobs = self.full_jobs()[:2] + [self.job_fixture()]
+        record = self.summarize([self.run_fixture()], {'1': jobs})['runs'][0]
+        self.assertEqual(record['validation'], 'partial')
+        self.assertEqual(record['ci_status'], 'incomplete')
+
     def test_heavy_job_count_excludes_skipped_checks(self):
         record = self.summarize([self.run_fixture(conclusion='failure')], {'1': [
             self.job_fixture(), self.job_fixture('Python dependency audit', conclusion='failure'),

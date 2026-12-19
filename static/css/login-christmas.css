@@ -21,7 +21,6 @@ html.login-christmas body.page-login {
     --xc-input-border: rgba(255, 255, 255, 0.92);
     --xc-focus: #1e7bff;
     --xc-divider: rgba(68, 81, 106, 0.32);
-    --xc-snowflake: #4f7fd9;
     background: #b8c4de !important;
     color: var(--xc-ink);
 }
@@ -37,7 +36,6 @@ html.login-christmas body.page-login.dark-mode {
     --xc-input-border: rgba(196, 214, 255, 0.22);
     --xc-focus: #5ea2ff;
     --xc-divider: rgba(199, 209, 230, 0.3);
-    --xc-snowflake: #9cc2ff;
     background: #0b1430 !important;
 }
 
@@ -389,15 +387,6 @@ html.login-christmas body.page-login .login-card .login-card__footer::after {
     flex: 1;
     height: 1px;
     background: var(--xc-divider);
-}
-
-html.login-christmas body.page-login .login-card .login-card__snowflake {
-    display: block;
-    margin-top: 0.5rem;
-    text-align: center;
-    font-size: 0.95rem;
-    line-height: 1;
-    color: var(--xc-snowflake);
 }
 
 /* --------------------------------------------------------------------------

@@ -238,6 +238,18 @@ except OSError:
     # Some deployment targets provide a read-only mount during build; skip creation errors.
     pass
 
+# Opt-in intake only. Never fall back to MEDIA_ROOT or global upload handlers.
+QUARANTINE_ROOT = os.getenv("DJANGO_QUARANTINE_ROOT", "").strip()
+QUARANTINE_RECOVERY_ROOT = os.getenv("DJANGO_QUARANTINE_RECOVERY_ROOT", "").strip()
+QUARANTINE_MAX_PER_OWNER = 5
+QUARANTINE_MAX_FILES = 100
+QUARANTINE_MAX_BYTES = 250 * 1024 * 1024
+QUARANTINE_EXPIRY_HOURS = 24
+QUARANTINE_ALERT_MINUTES = 15
+QUARANTINE_RETRY_MINUTES = (1, 2, 4, 8, 16, 32, 60)
+QUARANTINE_MAX_ATTEMPTS = 28
+QUARANTINE_EVENT_RETENTION_DAYS = 30
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
@@ -249,6 +261,7 @@ TRUSTED_PROXY_CIDRS = [
     for value in os.getenv("TRUSTED_PROXY_CIDRS", "").split(",")
     if value.strip()
 ]
+SIGN_IN_CITY_DB = os.getenv("SIGN_IN_CITY_DB", "").strip()
 
 # Session security: expire the session cookie when the browser is closed so
 # users must log in again after closing the tab/window. SERVER-SIDE age is

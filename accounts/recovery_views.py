@@ -74,6 +74,10 @@ class SnapshotDownloadView(RecoveryAdminView):
 
 def preview_response(request, payload, snapshot=None):
     preview, report = recovery.create_preview(request.user, payload, snapshot=snapshot)
+    return render_preview(request, preview, report, snapshot)
+
+
+def render_preview(request, preview, report, snapshot=None):
     return render(request, "accounts/restore_preview.html", {
         "report": report, "preview_token": str(preview.token), "token": str(preview.token),
         "restore_token": str(preview.token), "source_snapshot": snapshot,

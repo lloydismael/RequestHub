@@ -86,6 +86,32 @@ az webapp config appsettings set ^
 - `ACS_EMAIL_CONNECTION_STRING` should point at the Request Hub Azure Communication Services endpoint `https://esgrequesthub.asiapacific.communication.azure.com`.
 - `ACS_EMAIL_SENDER` should be the verified sender address `DoNotReply@dreadops.site`.
 
+### Sign-In Logs: client address and approximate location
+
+1. **Confirm the route in isolated staging first.** With the platform owner, trace each allowed path to the app, including any Front Door or Application Gateway and the App Service front end. Compare the app’s immediate peer (`REMOTE_ADDR`) and the controlled end of `X-Forwarded-For` against the ingress configuration and known test egress addresses. Use approved staging diagnostics only; do not retain raw request headers. [App Service inbound and outbound IPs](https://learn.microsoft.com/en-us/azure/app-service/overview-inbound-outbound-ips) are not a list of trusted peers. [Application Gateway](https://learn.microsoft.com/en-us/azure/application-gateway/how-application-gateway-works#modifications-to-the-request) can include ports, but its presence is deployment-specific. Neither a repeated private IP nor the F5 preview establishes the Azure route.
+2. Build with the updated runtime lock (`maxminddb`). Review `python manage.py migrate --plan` against the staging database, including `0035_profile_photo_revision` and unrelated pending changes. Apply `accounts.0036_sign_in_network` after its prerequisite through the controlled release migration step **before** routing traffic to the new code. Keep `RUN_MIGRATIONS=false` in production. No historical addresses are recovered or rewritten.
+3. Set `TRUSTED_PROXY_CIDRS` only to verified controlled peers that append or replace forwarding data with the address they observed, using comma-separated IPs or narrow CIDRs. Verify that traffic cannot bypass these controls. If this cannot be established, leave it empty. Never substitute all addresses, broad private ranges, or an IP copied from a sign-in row. Resolution walks from the right through trusted hops, accepts IPv4 and bracketed IPv6 with optional ports and bare IPv6, and stops at the first untrusted hop, even if non-public. Sign-in quotas use the same address.
+4. Obtain a licensed **GeoLite2 City** or **GeoIP2 City** database from MaxMind. Mount the extracted file read-only outside the application and public directories on every instance. Set `SIGN_IN_CITY_DB` to its absolute path (for example `/mnt/geoip/GeoLite2-City.mmdb`). Keep it out of source control and container images. Follow the license terms for attribution and updates. The F5 database and attribution are not shipped. Replace the file atomically and restart workers after updating it; each worker reuses an open reader.
+5. Test two accounts first on networks with distinct known public egress IPs, then on one shared network. Expand **Management → Sign-In Logs → IP & location**. For a verified proxy route expect **Trusted proxy** and the two different addresses, then the same public address on both accounts if egress is shared. Check successful and failed sign-ins, quota behavior, city search and each instance. Geographic estimates describe the network, not the person. They are saved at sign-in using the offline database only. An unavailable database must not block sign-in; check application warnings.
+6. Resolve unexpected results before promotion. **Forwarding ignored** means a forwarding header arrived from a peer outside the trust list; only the connection IP was used. **Connection address** means the peer was used without forwarding data. **Proxy only** means the trusted chain yielded no usable client address. **Non-public address** is not proof of a proxy. Review the route rather than widening trust. After separate production approval, repeat the controlled migration, configuration and checks for the production route; do not copy staging CIDRs blindly.
+
+#### When everyone appears as `169.254.129.1`
+
+This is a link-local address, not evidence of any particular user's public IP. The new view keeps it in expanded details and shows **Client IP unavailable**. No lookup or configuration change can recover the original IP from that value. Do not trust a peer just because it appears here.
+
+1. Complete the route verification and migration above. If the last hop is not under your control, or if it does not append or replace `X-Forwarded-For` with the address it observed, leave trust disabled. Correct the ingress path first.
+2. In the Azure portal open **App Services → your app → Deployment slots → staging → Settings → Environment variables → App settings**. Add or edit `TRUSTED_PROXY_CIDRS`, mark it as a **Deployment slot setting**, and enter the complete comma-separated list of verified peers. **Only if independently verified as the sole controlled hop**, the example value is `169.254.129.1/32`. A single IPv6 peer uses `/128`. Do not use a whole link-local range. A malformed entry, a network with host bits set or a `/0` disables all forwarding for sign-ins and throttling.
+3. For city estimates, set `SIGN_IN_CITY_DB` to the mounted City file path for that slot. Apply the settings, allow the app to restart and run the following inside the deployed container, using its normal environment:
+
+   ```bash
+   python manage.py check --deploy --tag sign_in_network
+   ```
+
+   `accounts.W001` means App Service has no trusted peers. `accounts.E001` means the trust list is invalid. `accounts.W002` means the configured City file cannot be opened. A blank City path is valid for IP-only logging. A clean check verifies settings, **not** the live route.
+4. Perform the new sign-in tests in step 5 above. **Link-local address** means the recorded hop is not a public address. If it persists, compare the verified peer and chain on each instance; never skip an unknown hop to find a public-looking value. Repeat independently for production after approval. Existing rows and pinned F5 connections are not a rollout test.
+
+To disable enrichment, clear `SIGN_IN_CITY_DB` and restart workers. Clearing `TRUSTED_PROXY_CIDRS` disables forwarded address resolution; review the effect on shared sign-in quotas. Neither setting rewrites history.
+
 ## 4. Optional: Configure Startup Commands
 
 The image collects and compresses static files during the Docker build, using a build-only development configuration that does not persist into the running container. The image defaults `RUN_COLLECTSTATIC=false`; leave it disabled unless an operator deliberately needs to regenerate assets. Production should retain `RUN_MIGRATIONS=false` and use the controlled release migration step. The entrypoint then starts Gunicorn; no additional App Service startup command is required.
@@ -99,6 +125,37 @@ The image collects and compresses static files during the Docker build, using a 
 - Enabled diagnostics emit a `Server-Timing` header and sanitized `hub.performance` log records containing route name, response status, elapsed time, SQL execution time and query count. They do not log SQL, parameters, identities, or cookies. Database duration is included in request duration; do not add them together. Timings cover the synchronous response, not subsequent streaming iteration.
 - Runtime changelog synchronization is still bounded by its existing timeout. Moving it to a release step requires a separately verified database-access and failure-recovery path; do not simply disable it.
 - PostgreSQL connections retain `DB_CONN_MAX_AGE` (60 seconds by default). Django checks a reused connection on the first DB access in a request so it can reconnect after a restart; requests that never use the connection do not run a health query.
+
+### Upload scanning is not enabled
+
+The [private ClamAV adapter](./local-development.md#private-clamav-contract-simulation-only) has no deployed connector, trusted scan coverage source or scheduler. Do not point App Service at a TCP daemon or treat a plain `OK` response as proof that every part was scanned. No application setting enables this adapter.
+
+Before any staging trial, approve the processing location, private worker hosting, operator, update policy, data handling and budget. Verify local peer identity and independent evidence of current definitions and complete coverage for each immutable input. If this cannot be established, leave uploads private and reconsider the integration. Measure engine and queue latency, memory, supported sizes, outage recovery, deletion and costs with synthetic fixtures only. Production requires separate approval.
+
+#### Upload rollout and rollback runbook
+
+**Not ready to activate.** The [local rehearsal](./local-development.md#mixed-queue-rollback-rehearsal) substitutes test routes and synthetic workers. Live uploads still process directly. There is no deployed pause switch, dispatch service or alert delivery. The following are requirements for a separately approved staging exercise, not deployment steps for this release.
+
+1. **Release owner:** Record the candidate revision, tested digest, compatible rollback digest, named operators and stop authority. Require full CI, release evidence and Notifications visibility for this revision. In isolated staging run `python manage.py check` and, with production-like settings and `DJANGO_DEBUG=False`, `python manage.py check --deploy --fail-level WARNING`. Verify full migrations and concurrent claims, writes, retries and cleanup on disposable PostgreSQL. Obtain separate approval before production.
+2. **Storage and database operators:** Verify durable, encrypted, access-restricted roots for ordinary and recovery files, outside the project, static and media trees. Verify stable identities across replicas and restarts, exclusion from downloads and exports, and deletion on every copy. Prove the ledger and private files survive a digest rollback together. Never reverse the quarantine or photo revision migrations while work remains.
+3. **Scanner operator and on-call:** Qualify the provider above. Prove monitoring, scheduled maintenance and alert delivery. Bound intake to 5 files per owner, 100 files and 250 MiB total, including output reservations. Each image is at most 5 MiB, each workbook 10 MiB and each backup subject to `BACKUP_MAX_BYTES` (25 MiB fallback). Allow 64 KiB multipart overhead per request. If storage or quota is unavailable, refuse intake without issuing a receipt.
+4. **Application owner:** Prove a closure mechanism independent of the deployed image for all intake, resume and processing paths, including older versions and in-flight operations. Replace all direct alternatives for each enabled workflow together. Use synthetic fixtures; stop at the first failed check. Require a successful outage, recovery and rollback drill for each stage before advancing.
+
+| Stage | Required result |
+| --- | --- |
+| 1. Self-service and administrator photos | Preserve the old photo until the current revision and any changed output pass. Recheck the issuing administrator's authority. |
+| 2. Release and per-change comparisons | Replace both members together. Verify draft privacy, publication intent and Notifications visibility. |
+| 3. SQR imports | Measure maximum-size parsing and fingerprint cost. Confirm only the original authorized actor can overwrite once, including concurrent and empty-table cases. |
+| 4. Current and legacy backup uploads | Repeat the [timestamp and concurrent recovery checks](./unreleased-code-scanning-hardening-changelog.md#recovery-timestamp-verification--20-december-2026) in staging, review preview retention and test maximum-size recovery locks. Require explicit preview, separate restore confirmation and a committed safety snapshot. |
+
+**Scanner outage:** Continue eligible private intake within capacity. Do not parse or release pending files. Retry after 1, 2, 4, 8, 16, 32 and then 60 minutes, at most 28 attempts. Escalate at 15 minutes pending or on exhaustion, review, storage or cleanup failure. Keep exhausted work private until expiry; support must not reset attempts or mark files clean. Share aggregate counts, not file contents, names or diagnostics.
+
+**Rollback or uncertain integrity:**
+
+1. The release owner closes intake and continuations across replicas, including legacy forms. Stop dispatch, validation, publication and import jobs. Confirm in-flight work has stopped or committed and account for its outcome. The shared lifecycle claims across purposes **before** dispatch: omitting a handler is not a pause. Stop the entire shared queue unless isolation has been independently verified.
+2. Keep the closure in force during any image rollback. Never restore direct processing, copy files to media, replay a form or discard pending work. If the previous image cannot preserve the controls and ledger, keep intake closed and escalate rather than route traffic to it. A digest rollback does not undo committed business data.
+3. With processing stopped, operators review `python manage.py process_quarantine` (read-only) and reconcile reservations, file ownership, pairs, derivatives, deadlines and committed results. Zero pending does not mean zero cleared or ready work. Investigate discrepancies before resumption. Only under approved maintenance, `--apply` performs cleanup without scanning: remove verified terminal files, expire unused work at 24 hours and prune events at 30 days. Retain failed reservations; never sweep directories manually.
+4. Recheck provider coverage, storage, capacity and alerts. With intake still closed, test the compatible revision with synthetic data, then resume eligible dispatch under operator supervision. Honor existing retry deadlines and recheck bytes, owner, target and expiry. Reopen each stage only after reconciliation and release-owner approval. Record revision, elapsed time, aggregate results and unresolved exceptions.
 
 ### Optional shared lookup cache
 
@@ -223,7 +280,8 @@ az webapp restart --name $APP --resource-group $RESOURCE_GROUP
 ```
 
 4. Continue incrementing patch versions only up to `.9` for each major/minor cycle; for example, `v48.9` rolls over to `v49.0`. Do not use `v48.10` or higher.
-5. The `Container Security` GitHub Actions workflow audits locked Python dependencies, scans the built image, and uploads an SBOM artifact for each relevant PR/push.
+5. The `Container Security` GitHub Actions workflow audits the runtime lock, checks the built image, and uploads an SBOM artifact for each relevant PR/push. Additional lock coverage is [reported separately](ci-workflow-testing.md#dependency-coverage-at-release). Production requires successful classification, workflow checks, Django tests, runtime audit and image checks for the same trusted master commit and CI attempt.
+6. Before deployment the release job verifies the registry image identity and records `verified-release-<run-id>-<attempt>` under existing Actions artifact access for the 30-day support period. Deployment checks the bundle against the build job output and checked-out locks before migration configuration or Azure login. If a bundle is missing or mismatched, do not deploy or reuse a prior attempt. Investigate and rerun the full workflow, not just the deploy job. A pushed numbered tag may remain unused. Existing rollback still restores the previous digest.
 
 ## Notes on Database Connectivity
 

@@ -1,0 +1,137 @@
+{
+  "fixture": "Synthetic Management → Sign-In Logs rows in offline Chromium. Fixed timestamps, 10 distinct pks, matching data before and after. No live sign-ins, requests or GeoIP lookups.",
+  "before_source": "Saved pre-change template and CSS snapshot (templates/hub/management.html, templates/base.html, static/hub/management.css) plus the unchanged sign_in_log.py, captured 2026-12-20T01:31:12+08:00. In-flight model fields added afterwards are not rendered by the before template.",
+  "after_source": "Current working tree; product change uncommitted.",
+  "checkout_head": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+  "viewports": {
+    "desktop": [
+      1440,
+      1000
+    ],
+    "phone": [
+      375,
+      844
+    ]
+  },
+  "before_source_sha256": {
+    "accounts/sign_in_log.py": "842b522afafa59039529a061e46be03cfc25f353bad179c0d31a30a89af675f9",
+    "static/hub/management.css": "7c910fbbb2c914ceced803e533b29a4245a6a204ff65ae44ea4cb560b673b400",
+    "templates/base.html": "ad98363fcbe19e1df9ece673088bcff33ab29b0595e6b2fcf0109dbf4c29ff3e",
+    "templates/hub/management.html": "24caa248ff02b10dc64c479019e84ee749d042916ee1bee3cdb1314177d41c94"
+  },
+  "after_source_sha256": {
+    "templates/hub/management.html": "793ea6d7b821e9d5bd34a5c2ade6e091ff58c24534080f6ffb0052780d356405",
+    "static/hub/management.css": "b6f7cdcb83736775eeff5ea616c5c20775aa930865733cc893ffd517f3ac551d",
+    "accounts/sign_in_log.py": "2a55d96dc9549622d2c2ac7c5c02534888fa9671ecb99fe4dbe17ba52103551e",
+    "accounts/sign_in_network.py": "62adbbc467bfdf412e7fdc94ec5c19a1aaa35cbacbe72b03273f08cfb98ec9dc",
+    "accounts/models.py": "f1008c71814a930a677019bdd224e1fdd7795012053c9c5d8d1ad01051f74514",
+    "accounts/migrations/0036_sign_in_network.py": "3fb774397afa2f710f352f2beb8d1192c774b14180d127bbab9f1ea467cb6f0f",
+    "request_hub/settings.py": "4312f13d018c95f9d0409444ebd1026e3897ce319b72296d4a9659879a1821eb",
+    "requirements.txt": "52d755f8bde49b45ffc302e791c1d1b8f27ce2067cbcf30a75f2690daa6c38f5",
+    "requirements.lock": "92120ce9b4fc0a8dc8ee3f0bb3789b2ea0c56c8a84f1f025b400f4373342ff83",
+    ".env.example": "7f0aafa1600800aa9fcc979efa0545e9fd84ff5bfa564c501d2f5197808951f9",
+    ".gitignore": "3315ff170095811a08e2838c5bbac3a4baf4b9c2d4d9727fac1ff3db62f8e75c",
+    "docs/azure-app-service-deployment.md": "86c139a38404ad2b846119961bf126fb8bf658a707048dabaef6de2050dc2401",
+    "accounts/test_sign_in_logs.py": "ec7afa16ccff99dbbfb1095e99cef91f527a6382e225cbb04bedc1accfc9980c"
+  },
+  "images": [
+    {
+      "file": "desktop-before.webp",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "sha256": "cc62b9b38707474aaebe48184e2339a4573fd71f610661634b6fb3c8e73209c2",
+      "bytes": 99388
+    },
+    {
+      "file": "desktop-after.webp",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "sha256": "f2c0ae18d2ce09322862f82183121f519df2c8b4d311e44f2248088b2799acb2",
+      "bytes": 117062
+    },
+    {
+      "file": "phone-before.webp",
+      "viewport": [
+        375,
+        844
+      ],
+      "sha256": "eaecb1f672a1e87938b59c237cf4c668ca05f889eb673aff8c8f1fdcbc1c5de4",
+      "bytes": 35202
+    },
+    {
+      "file": "phone-after.webp",
+      "viewport": [
+        375,
+        844
+      ],
+      "sha256": "3cbbbac0a0c6f1a892b0934fcab86ce0ec997927faa870b70d4af5e6f0f0d2d1",
+      "bytes": 41040
+    }
+  ],
+  "keyboard": {
+    "desktop": {
+      "enter_expands": true,
+      "space_collapses": true,
+      "opening_second_row_closes_first": true
+    },
+    "phone": {
+      "enter_expands": true,
+      "space_collapses": true,
+      "opening_second_row_closes_first": true
+    }
+  },
+  "checks": {
+    "distinct_toggle_ids": 10,
+    "toggle_count": 10,
+    "open_details_after_keyboard": [
+      "network-1"
+    ],
+    "console_errors": 0,
+    "page_errors": 0,
+    "network_requests": 0,
+    "horizontal_overflow": false
+  },
+  "local_city_preview": {
+    "source": "F5 overlay for 73965ca033, five synthetic rows rendered offline. No live data. The public IPv4 and IPv6 estimates use DB-IP City Lite December 2026 (https://db-ip.com/, CC BY 4.0).",
+    "viewport": [1340, 1000],
+    "crop": "Sign-In Logs table card with first row expanded",
+    "before_template_sha256": "97d8c9fa23b2ac42f8890a7fbce71608c2808e592ff73c6d2b0ca225b554f4f5",
+    "after_template_sha256": "0470010df880c54d14c8adf02e9aaa3da11d7b152a2c6e1dc0e2bbc5036b0b46",
+    "images": [
+      {"file": "local-city-before.webp", "bytes": 56710, "sha256": "ccbe2142c5d6d60b5418238298111ef42945fb1ab43c6a86ce81d9d4f3dba5d0"},
+      {"file": "local-city-after.webp", "bytes": 61682, "sha256": "1ac371aa51222f1f3e65995d1faf1d775460cc6d48168464e45299f3620317f7"}
+    ]
+  },
+  "shared_ip_followup": {
+    "source": "Isolated Django and Chromium with five synthetic sign-ins: two matching non-public addresses, one proxy and two matching public addresses. Location text is fixture data. The first legacy row is expanded with Enter. No live records or Azure access.",
+    "viewport": [1440, 1000],
+    "crop": "Sign-In Logs card, filtered to Chrome; before and after use the same fixture and CSS.",
+    "after_template_sha256": "9145c33a75babeed61b373c6493606b3e5b3b4bee6b32d6308c3aa0ecc099c66",
+    "after_sign_in_network_sha256": "81f706c0ac285c526686ca432a91fec8748255924cc6a31891724446007a23af",
+    "images": [
+      {"file": "shared-ip-before.webp", "bytes": 58628, "sha256": "5723714aa2386ad9831e9cd49f543f61567225d1771422ea5850bab6523b96ea"},
+      {"file": "shared-ip-after.webp", "bytes": 60198, "sha256": "31eb618d414385c4b1932a4f6d41bba6aed66bf9234b0f6269963cf5ca3e6f40"}
+    ]
+  },
+  "azure_client_ip": {
+    "source": "Offline Chromium, isolated Django/SQLite. Synthetic legacy, successful, failed and localhost rows. Before: forwarding off. After: the simulated route trusts only the fixture peer /32 for two new attempts. No city database for this pair. No live Azure verification or backfill.",
+    "viewport": [1340, 1000],
+    "crop": "Sign-In Logs card, legacy row expanded with Enter. Keyboard and overflow checks also ran at 375 and 844 pixels.",
+    "after_template_sha256": "5314bfd5813051834ca71867b5983742ccf748e50c199ab1c9158e70f2d8c6ac",
+    "after_sign_in_network_sha256": "435553abc116cf4f5791c99292a02d3a980bf45323c734fc59b9c7b70f0515bb",
+    "after_sign_in_log_sha256": "511aaf0bd163c94ad5d6e054a7fea7853b8660a8fd33e94f7d5b575fff113f75",
+    "images": [
+      {"file": "azure-ip-before.webp", "bytes": 56900, "sha256": "09d33228b6f612047406dce310c2c75e2c546ede3da01331d9274ac6d546a6c9"},
+      {"file": "azure-ip-after.webp", "bytes": 54952, "sha256": "787e474553df06f56a1d42e9127b3d85720e228557f258a2916bc22841a5adac"}
+    ]
+  },
+  "limits": [
+    "The original desktop and phone pairs use fixture text. The separate local_city_preview pair uses an offline database, not shipped here.",
+    "Before images are reconstructed from the saved pre-change template/CSS snapshot, not a Git release revision.",
+    "After images are the uncommitted working tree with page scripts limited to local inline behavior."
+  ]
+}

@@ -1866,6 +1866,27 @@ class RequestActivityLogEditModalTests(TestCase):
                 else:
                     self.assertNotContains(response, "Add Activity Logs")
 
+    def test_activity_split_uses_filtered_totals_across_pages_and_preserves_edit_context(self):
+        self.client.force_login(self.engineer)
+        self.activity_log.request_date = date(2026, 1, 1)
+        self.activity_log.save()
+        EngineerActivityLog.objects.bulk_create([
+            EngineerActivityLog(engineer=self.engineer, account=self.account, request_date=day,
+                                actual_hours=Decimal("0.25"), is_billable=True, location="office")
+            for day in [date(2026, 1, 2)] * 50 + [date(2026, 2, 1)]
+        ])
+        url = reverse("hub:activity-logs")
+        page = self.client.get(url, {"month": "2026-01", "page": 2})
+        self.assertContains(page, "83% billable")
+        self.assertContains(page, "17% non-billable")
+        self.assertContains(page, f'?edit={self.activity_log.pk}&amp;month=2026-01&amp;page=2')
+        self.assertContains(page, reverse("hub:request-manage-collab", args=[self.request_obj.pk]))
+        self.assertNotContains(page, reverse("hub:activity-log-delete", args=[self.activity_log.pk]))
+        empty = self.client.get(url, {"month": "2026-03"})
+        self.assertContains(empty, "No hours logged")
+        self.assertContains(empty, "No entries this month")
+        self.assertNotContains(empty, "% billable")
+
     def test_activity_page_and_creation_only_allow_engineer_and_admin(self):
         payload = {
             "request_date": date.today().isoformat(),

@@ -6,9 +6,7 @@ import logging
 import re
 from datetime import timedelta
 from functools import wraps
-from ipaddress import ip_address, ip_network
 
-from django.conf import settings
 from django.contrib.auth.signals import (
     user_logged_in,
     user_logged_out,
@@ -22,6 +20,7 @@ from django.utils import timezone
 
 from accounts.idle_timeout import start_idle_timeout
 from accounts.models import SignInLog, User
+from accounts.sign_in_network import approximate_location, network_summary, resolve_ip
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +39,10 @@ SIGN_IN_STATUS_CHOICES = (
     (STATUS_INACTIVE, "Inactive"),
     (STATUS_FAILED, "Failed"),
 )
-SEARCH_FIELDS = ("username", "user__first_name", "user__last_name", "user__email", "ip_address", "browser", "operating_system")
+SEARCH_FIELDS = (
+    "username", "user__first_name", "user__last_name", "user__email",
+    "ip_address", "ip_location", "browser", "operating_system",
+)
 _STATUS_PRESENTATION = {
     STATUS_ACTIVE: ("Active", "text-bg-success"),
     STATUS_ENDED: ("Signed out", "text-bg-secondary"),
@@ -66,33 +68,7 @@ _OS_RULES = (
 
 
 def client_ip(request) -> str:
-    try:
-        peer = ip_address((request.META.get("REMOTE_ADDR") or "").strip())
-    except ValueError:
-        return "unknown"
-    try:
-        trusted_proxies = tuple(
-            ip_network(cidr, strict=False)
-            for cidr in getattr(settings, "TRUSTED_PROXY_CIDRS", ())
-        )
-    except (ValueError, TypeError):
-        return str(peer)
-    if not any(peer in network for network in trusted_proxies):
-        return str(peer)
-
-    forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").strip()
-    if not forwarded:
-        return str(peer)
-    address = peer
-    # Walk trusted hops from the right; a client can forge the leftmost values.
-    for hop in reversed(forwarded.split(",")):
-        if not any(address in network for network in trusted_proxies):
-            break
-        try:
-            address = ip_address(hop.strip())
-        except ValueError:
-            return str(peer)
-    return str(address)
+    return resolve_ip(request)[0]
 
 
 def parse_user_agent(user_agent: str) -> tuple[str, str, str]:
@@ -178,6 +154,7 @@ def annotate_sign_in_logs(logs, now) -> list[SignInLog]:
         log.status_label, log.status_badge = _status_presentation(log, status)
         log.is_live = status == STATUS_ACTIVE
         log.display_name = _display_name(log)
+        log.display_ip, log.location_label, log.network_detail = network_summary(log)
         log.role_label = role_labels.get(log.role, "")
         log.department = log.user.department if log.user else ""
         if status == STATUS_FAILED:
@@ -217,8 +194,11 @@ def _display_name(log: SignInLog) -> str:
 def _request_details(request) -> dict[str, str]:
     user_agent = (request.META.get("HTTP_USER_AGENT") or "")[:500] if request else ""
     browser, operating_system, device_type = parse_user_agent(user_agent)
+    address, source = resolve_ip(request)
     return {
-        "ip_address": client_ip(request)[:45] if request else "",
+        "ip_address": address if request else "",
+        "ip_source": source,
+        "ip_location": approximate_location(address, source),
         "user_agent": user_agent,
         "browser": browser,
         "operating_system": operating_system,

@@ -26,6 +26,35 @@ def _seconds(start, end):
     return (end - start).total_seconds() if start and end and end >= start else None
 
 
+def check_status(check):
+    if check.get('conclusion') in ('failure', 'timed_out', 'startup_failure', 'action_required'):
+        return 'failed'
+    if check.get('status', 'completed') != 'completed' or check.get('conclusion') != 'success':
+        return 'incomplete'
+    if _seconds(check.get('started_at'), check.get('completed_at')) is None:
+        return 'incomplete'
+    return 'complete'
+
+
+def combined_status(statuses):
+    for status in ('failed', 'unknown', 'incomplete'):
+        if status in statuses:
+            return status
+    return 'complete' if statuses else 'unknown'
+
+
+def ci_status(run, jobs, expected):
+    if run.get('conclusion') in ('failure', 'timed_out', 'startup_failure', 'action_required'):
+        return 'failed'
+    if not jobs:
+        return 'unknown'
+    checks = [job for job in jobs if job['name'] in expected]
+    if (run.get('status') != 'completed' or run.get('conclusion') != 'success'
+            or sorted(job['name'] for job in checks) != sorted(expected)):
+        return 'incomplete'
+    return combined_status([check_status(job) for job in checks])
+
+
 def summarize_runs(runs: list[dict], jobs_by_run: dict[str, list[dict]]) -> dict:
     records = []
     grouped = defaultdict(list)
@@ -38,13 +67,15 @@ def summarize_runs(runs: list[dict], jobs_by_run: dict[str, list[dict]]) -> dict
             'seconds': 0 if job.get('conclusion') == 'skipped' else _seconds(job.get('started_at'), job.get('completed_at')),
         } for job in jobs]
         heavy = [job for job in jobs if job['name'] in HEAVY_CHECKS]
-        heavy_count = sum(job.get('conclusion') != 'skipped' and _timestamp(job.get('started_at')) is not None for job in heavy)
+        executed = {job['name'] for job in heavy if job.get('conclusion') != 'skipped'
+                    and _timestamp(job.get('started_at')) is not None}
+        heavy_count = len(executed)
         skipped_names = {job['name'] for job in heavy if job.get('conclusion') == 'skipped'}
         if run.get('name') != 'Container Security':
             validation = 'not-applicable'
         elif skipped_names == HEAVY_CHECKS:
             validation = 'routing-only'
-        elif heavy_count == 3:
+        elif executed == HEAVY_CHECKS and len(heavy) == len(HEAVY_CHECKS):
             validation = 'full'
         else:
             validation = 'partial' if heavy else 'unknown'
@@ -89,6 +120,9 @@ def summarize_runs(runs: list[dict], jobs_by_run: dict[str, list[dict]]) -> dict
             'time_to_first_job_seconds': _seconds(run.get('created_at'), min(starts).isoformat()) if starts else None,
             'job_execution_seconds': total, 'jobs': durations, 'evidence': evidence,
         }
+        if run.get('name') == 'Container Security':
+            record.update(expected_jobs=sorted(expected), executed_jobs=sorted(executed),
+                          ci_status=ci_status(run, jobs, expected))
         records.append(record)
         grouped[(record['workflow'], record['branch'], record['event'], record['migration_window'], validation, release_stage)].append(record)
         by_sha[(record['workflow'], record['sha'])].append(record)

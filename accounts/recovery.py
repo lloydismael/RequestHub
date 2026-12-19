@@ -30,7 +30,7 @@ MODEL_LABELS = (
 )
 EXCLUDED_MODEL_LABELS = (
     "hub.outlookconnection", "hub.outlookoauthattempt", "hub.outlooksqrdraft",
-    "hub.assistantusagelimit", "hub.sqrtrackersettings",
+    "hub.assistantusagelimit", "hub.sqrtrackersettings", "hub.quarantinedupload", "hub.quarantinescanevent",
 )
 EXCLUSIONS = [
     "Users, credentials, permissions and sessions",
@@ -103,9 +103,13 @@ def locked_hub():
                 tables.add(model._meta.db_table)
                 for field in model._meta.local_many_to_many:
                     tables.add(field.remote_field.through._meta.db_table)
+            # Pending audit and preview inserts need the snapshot table for deferred FK checks.
+            # Wait for those writers before locking their parent, never the reverse.
+            children = {RecoveryEvent._meta.db_table, RecoveryPreview._meta.db_table}
+            ordered = sorted(tables, key=lambda table: (table not in children, table))
             with connection.cursor() as cursor:
                 cursor.execute("SET LOCAL lock_timeout = '15s'")
-                cursor.execute("LOCK TABLE " + ", ".join(connection.ops.quote_name(t) for t in sorted(tables)) + " IN EXCLUSIVE MODE")
+                cursor.execute("LOCK TABLE " + ", ".join(connection.ops.quote_name(t) for t in ordered) + " IN EXCLUSIVE MODE")
         elif connection.vendor == "sqlite":
             # Upgrade the deferred transaction to a database-wide writer lock before reads.
             with connection.cursor() as cursor:
@@ -340,6 +344,23 @@ def _restoration_records(payload):
     return records
 
 
+def _verification_records(records):
+    # Django truncates sub-millisecond fractions to .000Z, then emits Z after reload.
+    # Keep the original spelling in the checksummed payload and safety snapshot.
+    datetime_fields = {
+        model._meta.label_lower: [f.name for f in model._meta.local_fields if isinstance(f, models.DateTimeField)]
+        for model in hub_models()
+    }
+    for row in records:
+        values = row["fields"]
+        replacements = {}
+        for name in datetime_fields[row["model"]]:
+            value = values.get(name)
+            if isinstance(value, str) and value.endswith(".000Z"):
+                replacements[name] = value.removesuffix(".000Z") + "Z"
+        yield {**row, "fields": {**values, **replacements}} if replacements else row
+
+
 def _replace(payload):
     """Raw SQL avoids domain save hooks, notifications and immutable-record managers."""
     _check_external_dependents()
@@ -358,7 +379,7 @@ def _replace(payload):
         connection.check_constraints(table_names=[m._meta.db_table for m in hub_models()])
         if connection.vendor == "postgresql":
             cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-    expected = sorted(records, key=lambda row: (row["model"], row["pk"]))
+    expected = sorted(_verification_records(records), key=lambda row: (row["model"], row["pk"]))
     actual = sorted(records_for(LEGACY_LABELS if str(payload["backup_version"]) == "1" else MODEL_LABELS), key=lambda row: (row["model"], row["pk"]))
     if str(payload["backup_version"]) == "1":
         actual = [{**r, "fields": {k: v for k, v in r["fields"].items() if k in e["fields"]}} for r, e in zip(actual, expected)]

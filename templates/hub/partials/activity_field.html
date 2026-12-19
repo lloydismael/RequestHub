@@ -1,0 +1,6 @@
+<div data-editor-field="{{ field.html_name }}" class="worklog-field">
+    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.name == 'request' and not field.field.required %} <span>(optional)</span>{% endif %}</label>
+    {{ field }}
+    {% if field.name == 'account' and not field.field.required %}<small>Required unless a request supplies the account.</small>{% endif %}
+    {{ field.errors }}
+</div>

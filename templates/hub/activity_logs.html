@@ -3,554 +3,225 @@
 {% load static %}
 {% block body_class %}engineer-dashboard engineer-activity-logs{% endblock %}
 {% block title %}Activity Logs · Request Hub{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/charts.css' %}">{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/charts.css' %}">
+<link rel="stylesheet" href="{% static 'css/activity-logs.css' %}">
+{% endblock %}
 {% block content %}
-<div class="activity-summary-card mb-4">
-    <div class="activity-summary-card__body">
-        {# ── Left: title + sub ── #}
-        <div class="activity-summary-card__info">
-            <h1 class="h4 mb-1 d-flex align-items-center gap-2">
-                <span style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.35);display:inline-flex;align-items:center;justify-content:center;font-size:0.95rem;flex-shrink:0;">
-                    <i class="bi bi-journal-text"></i>
-                </span>
-                Engineer Activity Logs
-            </h1>
+<div class="worklog">
+    <header class="worklog-heading">
+        <div>
+            <h1>Engineer Activity Logs</h1>
+            <p>{{ logs_total_count|default:0 }} entr{{ logs_total_count|pluralize:"y,ies" }} · {% firstof selected_month_label selected_month "All months" %}</p>
         </div>
+        <button type="button" class="worklog-primary" id="new-activity-btn" aria-haspopup="dialog">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> New Activity Report
+        </button>
+    </header>
 
-        {# ── Centre: metric pills ── #}
-        <div class="activity-summary-card__metrics">
-            <span class="activity-summary-pill">
-                <span class="pill-icon"><i class="bi bi-journals"></i></span>
-                <span class="pill-label">Entries</span>
-                <span class="pill-value">{{ logs_total_count }}</span>
-            </span>
-            <span class="activity-summary-pill">
-                <span class="pill-icon"><i class="bi bi-currency-dollar"></i></span>
-                <span class="pill-label">Billable</span>
-                <span class="pill-value">{{ hours_summary.billable|default:0|floatformat:1 }} h</span>
-            </span>
-            <span class="activity-summary-pill">
-                <span class="pill-icon"><i class="bi bi-dash-circle"></i></span>
-                <span class="pill-label">Non-bill</span>
-                <span class="pill-value">{{ hours_summary.non_billable|default:0|floatformat:1 }} h</span>
-            </span>
-            <span class="activity-summary-pill">
-                <span class="pill-icon"><i class="bi bi-clock-history"></i></span>
-                <span class="pill-label">Total</span>
-                <span class="pill-value">{{ hours_summary.total|default:0|floatformat:1 }} h</span>
-            </span>
-        </div>
-
-        {# ── Right: CTA ── #}
-        <div class="activity-summary-card__cta">
-            <button type="button" class="btn-create-activity" id="new-activity-btn">
-                <i class="bi bi-plus-circle-fill"></i>New Activity Report
-            </button>
-        </div>
-    </div>
-</div>
-
-<ul class="nav nav-pills mb-4" id="activity-logs-tabs" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="activity-list-tab" data-bs-toggle="pill" data-bs-target="#activity-list-pane" type="button" role="tab" aria-controls="activity-list-pane" aria-selected="true">Activity Logs</button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="activity-graph-tab" data-bs-toggle="pill" data-bs-target="#activity-graph-pane" type="button" role="tab" aria-controls="activity-graph-pane" aria-selected="false">Report Graph</button>
-    </li>
-</ul>
-
-<div class="tab-content" id="activity-logs-tab-content">
-    <div class="tab-pane show active" id="activity-list-pane" role="tabpanel" aria-labelledby="activity-list-tab" tabindex="0">
-        <div class="glass-card p-4 activity-log-grid">
-
-            {# ── Card header ── #}
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 mb-3">
-                <div>
-                    <h2 class="h5 mb-1 fw-bold">Recent Activity</h2>
-                </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <form method="get" class="d-flex align-items-center gap-2">
-                        <label for="activity-month-filter" class="small fw-semibold mb-0 text-nowrap">Month</label>
-                        <select id="activity-month-filter" name="month" class="form-select form-select-sm" style="min-width:160px;" onchange="this.form.submit()">
-                            <option value="">All months</option>
-                            {% for month in month_options %}
-                                <option value="{{ month.value }}" {% if selected_month == month.value %}selected{% endif %}>{{ month.label }} ({{ month.count }})</option>
-                            {% endfor %}
-                        </select>
-                        {% if selected_month %}
-                            <a href="{% url 'hub:activity-logs' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
-                        {% endif %}
-                    </form>
-                    {% if selected_month_label %}
-                        <span class="rpt-period-badge"><i class="bi bi-calendar3 me-1"></i>{{ selected_month_label }}</span>
-                    {% endif %}
-                    {% if editing_log %}
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                            <i class="bi bi-pencil-fill me-1"></i>Editing: {{ editing_log.request_date|date:"M d, Y" }}
-                        </span>
-                    {% endif %}
-                    {% if logs_total_count %}
-                        <span class="rpt-log-count-badge"><i class="bi bi-journals me-1"></i>{{ logs_total_count }} entr{{ logs_total_count|pluralize:"y,ies" }}</span>
-                    {% endif %}
-                </div>
-            </div>
-
-            {# ── Showing X–Y meta ── #}
-            {% if logs %}
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                    <span class="text-muted small">
-                        Showing
-                        <strong>{{ logs_page_obj.start_index }}</strong>–<strong>{{ logs_page_obj.end_index }}</strong>
-                        of <strong>{{ logs_total_count }}</strong>
-                        entr{{ logs_total_count|pluralize:"y,ies" }}
-                    </span>
-                    {% if logs_page_obj.paginator.num_pages > 1 %}
-                        <span class="text-muted small">
-                            Page <strong>{{ logs_page_obj.number }}</strong> of <strong>{{ logs_page_obj.paginator.num_pages }}</strong>
-                        </span>
-                    {% endif %}
-                </div>
+    <section class="worklog-panel worklog-summary" aria-label="Hours summary">
+        <div>Total hours<strong>{{ hours_summary.total|default:0|floatformat:2 }} <small>h</small></strong></div>
+        <div><span class="worklog-key"></span>Billable<strong>{{ hours_summary.billable|default:0|floatformat:2 }} <small>h</small></strong></div>
+        <div><span class="worklog-key worklog-key--other"></span>Non-billable<strong>{{ hours_summary.non_billable|default:0|floatformat:2 }} <small>h</small></strong></div>
+        <div class="worklog-mix">
+            Billing mix
+            {% if hours_summary.total %}
+                {% widthratio hours_summary.billable hours_summary.total 100 as share %}
+                <div class="worklog-track" aria-hidden="true"><span style="width: {{ share }}%"></span></div>
+                <div class="worklog-pair"><span>{{ share }}% billable</span><span>{{ share|add:"-100"|cut:"-" }}% non-billable</span></div>
+            {% else %}
+                <div class="worklog-track" aria-hidden="true"></div>
+                <span>No hours logged</span>
             {% endif %}
+        </div>
+    </section>
 
-            {# ── Table ── #}
-            <div class="table-responsive" data-table-scroll-track>
-                <table class="table align-middle rpt-activity-table mb-0">
-                    <colgroup>
-                        <col style="width: 3.5rem;">
-                        <col style="width: 8.5rem;">
-                        <col style="width: 8rem;">
-                        <col style="width: 8.5rem;">
-                        <col style="width: 19rem;">
-                        <col style="width: 4.25rem;">
-                        <col style="width: 7rem;">
-                        <col style="width: 7rem;">
-                        <col style="width: 8rem;">
-                        <col style="width: 7rem;">
-                    </colgroup>
-                    <thead class="rpt-table-head">
-                        <tr>
-                            <th class="rpt-col-num">#</th>
-                            <th>Date</th>
-                            <th>Account</th>
-                            <th>Request</th>
-                            <th>Activity</th>
-                            <th class="text-center">Hrs</th>
-                            <th>Location</th>
-                            <th>Billable</th>
-                            <th>Status</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+    <div class="worklog-toolbar">
+        <div class="nav worklog-tabs" id="activity-logs-tabs" role="tablist" aria-label="Activity views">
+            <button class="active" id="activity-list-tab" data-bs-toggle="tab" data-bs-target="#activity-list-pane" type="button" role="tab" aria-controls="activity-list-pane" aria-selected="true"><i class="bi bi-list-ul" aria-hidden="true"></i> Activity Logs</button>
+            <button id="activity-graph-tab" data-bs-toggle="tab" data-bs-target="#activity-graph-pane" type="button" role="tab" aria-controls="activity-graph-pane" aria-selected="false"><i class="bi bi-bar-chart" aria-hidden="true"></i> Report Graph</button>
+        </div>
+        <form method="get" id="worklog-period">
+            <label for="activity-month-filter" class="visually-hidden">Filter entries and hours by month</label>
+            <select id="activity-month-filter" name="month" class="form-select">
+                <option value="">All months</option>
+                {% if selected_month and not selected_month_label %}<option selected value="{{ selected_month }}">{{ selected_month }} (0)</option>{% endif %}
+                {% for month in month_options %}
+                    <option value="{{ month.value }}" data-chart-index="{{ forloop.revcounter0 }}" {% if selected_month == month.value %}selected{% endif %}>{{ month.label }} ({{ month.count }})</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit">Apply</button></noscript>
+        </form>
+    </div>
+
+    <div class="tab-content" id="activity-logs-tab-content">
+        <div class="tab-pane show active" id="activity-list-pane" role="tabpanel" aria-labelledby="activity-list-tab" tabindex="0">
+            <div class="worklog-split">
+                <section class="worklog-panel">
+                    <h2 class="worklog-pair">Recent activity
+                        {% if logs %}<small>{{ logs_page_obj.start_index }}–{{ logs_page_obj.end_index }} of {{ logs_total_count }}</small>{% endif %}
+                    </h2>
+                    <ul class="worklog-list">
                         {% for log in logs %}
-                            <tr class="rpt-activity-row{% if editing_log and editing_log.pk == log.pk %} rpt-activity-row--editing activity-edit-row-focus{% endif %}">
-                                <td class="rpt-row-num">{{ logs_page_obj.start_index|add:forloop.counter0 }}</td>
-                                <td>
-                                    <span class="rpt-date-chip text-nowrap">
-                                        <i class="bi bi-calendar3 me-1 opacity-50"></i>{{ log.request_date|date:"M d, Y" }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <span class="rpt-account-name fw-medium">{{ log.account.name }}</span>
-                                </td>
-                                <td class="text-nowrap">
-                                    {% if log.request %}
-                                        <a href="{% url 'hub:request-manage-collab' log.request.pk %}" class="al-req-link">
-                                            <i class="bi bi-link-45deg me-1 opacity-60"></i>{{ log.request.reference_code }}
-                                        </a>
-                                    {% else %}
-                                        <span class="text-muted opacity-50">—</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div class="rpt-activity-cell">
-                                        <span class="rpt-activity-type">{{ log.get_activity_type_display }}</span>
-                                        {% if log.details %}
-                                            <span class="rpt-activity-detail text-muted">{{ log.details|truncatechars:72 }}</span>
-                                        {% endif %}
+                            <li class="worklog-entry{% if editing_log.pk == log.pk %} is-editing{% endif %}">
+                                <div>
+                                    <strong>{{ log.get_activity_type_display }}</strong>
+                                    <div class="worklog-meta">
+                                        <time datetime="{{ log.request_date|date:'Y-m-d' }}">{{ log.request_date|date:"M j, Y" }}</time> · {{ log.account.name }} · {{ log.get_location_display }}
+                                        {% if log.request %} · <a href="{% url 'hub:request-manage-collab' log.request.pk %}">{{ log.request.reference_code }}</a>{% endif %}
                                     </div>
-                                </td>
-                                <td class="text-center">
-                                    <span class="rpt-hours-badge">{{ log.actual_hours|floatformat:1 }}</span>
-                                </td>
-                                <td>
-                                    <span class="badge rpt-badge--gray">{{ log.get_location_display }}</span>
-                                </td>
-                                <td>
-                                    {% if log.is_billable %}
-                                        <span class="badge rpt-badge--green"><i class="bi bi-check-circle-fill me-1"></i>Billable</span>
-                                    {% else %}
-                                        <span class="badge rpt-badge--muted">Non-billable</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if log.status == 'completed' %}
-                                        <span class="badge al-status-badge al-status--done"><i class="bi bi-check2-circle me-1"></i>{{ log.get_status_display }}</span>
-                                    {% elif log.status == 'in_progress' %}
-                                        <span class="badge al-status-badge al-status--wip"><i class="bi bi-arrow-repeat me-1"></i>{{ log.get_status_display }}</span>
-                                    {% else %}
-                                        <span class="badge al-status-badge al-status--pending"><i class="bi bi-hourglass-split me-1"></i>{{ log.get_status_display }}</span>
-                                    {% endif %}
-                                </td>
-                                <td class="text-end">
-                                    <div class="d-flex justify-content-end gap-1">
-                                        <a href="?edit={{ log.pk }}{% if selected_month %}&month={{ selected_month }}{% endif %}"
-                                           class="rpt-edit-btn" title="Edit this entry">
-                                            <i class="bi bi-pencil-fill"></i>
-                                        </a>
-                                        <form method="post" action="{% url 'hub:activity-log-delete' log.pk %}" class="d-inline">
-                                            {% csrf_token %}
-                                            <button type="submit" class="rpt-delete-btn" title="Delete this entry"
-                                                    onclick="return confirm('Delete this activity log entry?');">
-                                                <i class="bi bi-trash3-fill"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
+                                    <span class="worklog-status worklog-status--{{ log.status }}">{{ log.get_status_display }}</span>
+                                </div>
+                                <div class="worklog-hours">
+                                    <strong>{{ log.actual_hours|floatformat:2 }} h</strong>
+                                    {% if log.is_billable %}<span>Billable</span>{% else %}Non-billable{% endif %}
+                                </div>
+                                <a href="?edit={{ log.pk }}{% if selected_month %}&amp;month={{ selected_month }}{% endif %}{% if logs_page_obj.number > 1 %}&amp;page={{ logs_page_obj.number }}{% endif %}"
+                                   class="worklog-icon" title="Edit this entry" aria-label="Edit {{ log.get_activity_type_display }}, {{ log.account.name }}, {{ log.request_date|date:'M j, Y' }}">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </a>
+                            </li>
                         {% empty %}
-                            <tr>
-                                <td colspan="10" class="text-center py-5">
-                                    <div class="d-flex flex-column align-items-center gap-2 opacity-50">
-                                        <i class="bi bi-journal-x" style="font-size:2rem;"></i>
-                                        <span>No activity logs yet. Create your first entry above.</span>
-                                    </div>
-                                </td>
-                            </tr>
+                            <li class="worklog-empty">{% if selected_month %}No entries this month. <a href="{% url 'hub:activity-logs' %}">Show all months</a>{% else %}No activity logs yet. Create your first entry above.{% endif %}</li>
                         {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+                    </ul>
+                    {% if logs %}
+                        <div class="worklog-pair worklog-foot"><span>{{ logs_total_count }} entr{{ logs_total_count|pluralize:"y,ies" }}</span><span>{{ hours_summary.total|floatformat:2 }} hours</span></div>
+                    {% endif %}
+                    {% if logs_page_obj.paginator.num_pages > 1 %}
+                        <nav class="rpt-log-pagination d-flex align-items-center justify-content-between flex-wrap gap-2 p-3"
+                             aria-label="Activity log pages">
+                            <span class="text-muted small">Page {{ logs_page_obj.number }} of {{ logs_page_obj.paginator.num_pages }}</span>
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                {% if logs_page_obj.has_previous %}
+                                    <a class="rpt-page-btn" title="First page"
+                                       href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page=1">
+                                        <i class="bi bi-chevron-double-left"></i>
+                                    </a>
+                                    <a class="rpt-page-btn" title="Previous page"
+                                       href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.previous_page_number }}">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </a>
+                                {% else %}
+                                    <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-double-left"></i></span>
+                                    <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-left"></i></span>
+                                {% endif %}
 
-            {# ── Pagination ── #}
-            {% if logs_page_obj.paginator.num_pages > 1 %}
-                <nav class="rpt-log-pagination d-flex align-items-center justify-content-between flex-wrap gap-2 mt-3"
-                     aria-label="Activity log pages">
-                    <span class="text-muted small">50 rows per page</span>
-                    <div class="d-flex align-items-center gap-1">
-                        {% if logs_page_obj.has_previous %}
-                            <a class="rpt-page-btn" title="First page"
-                               href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page=1">
-                                <i class="bi bi-chevron-double-left"></i>
-                            </a>
-                            <a class="rpt-page-btn" title="Previous page"
-                               href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.previous_page_number }}">
-                                <i class="bi bi-chevron-left"></i>
-                            </a>
-                        {% else %}
-                            <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-double-left"></i></span>
-                            <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-left"></i></span>
-                        {% endif %}
+                                {% for p in logs_page_obj.paginator.page_range %}
+                                    {% if p == logs_page_obj.number %}
+                                        <span class="rpt-page-btn rpt-page-btn--active" aria-current="page">{{ p }}</span>
+                                    {% elif p >= logs_page_obj.number|add:"-2" and p <= logs_page_obj.number|add:"2" %}
+                                        <a class="rpt-page-btn"
+                                           href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ p }}">{{ p }}</a>
+                                    {% endif %}
+                                {% endfor %}
 
-                        {% for p in logs_page_obj.paginator.page_range %}
-                            {% if p == logs_page_obj.number %}
-                                <span class="rpt-page-btn rpt-page-btn--active">{{ p }}</span>
-                            {% elif p >= logs_page_obj.number|add:"-2" and p <= logs_page_obj.number|add:"2" %}
-                                <a class="rpt-page-btn"
-                                   href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ p }}">{{ p }}</a>
-                            {% endif %}
-                        {% endfor %}
-
-                        {% if logs_page_obj.has_next %}
-                            <a class="rpt-page-btn" title="Next page"
-                               href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.next_page_number }}">
-                                <i class="bi bi-chevron-right"></i>
-                            </a>
-                            <a class="rpt-page-btn" title="Last page"
-                               href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.paginator.num_pages }}">
-                                <i class="bi bi-chevron-double-right"></i>
-                            </a>
-                        {% else %}
-                            <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-right"></i></span>
-                            <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-double-right"></i></span>
-                        {% endif %}
-                    </div>
-                </nav>
-            {% endif %}
-
-        </div>
-    </div>
-
-    <div class="tab-pane" id="activity-graph-pane" role="tabpanel" aria-labelledby="activity-graph-tab" tabindex="0">
-
-        {# ── KPI row ── #}
-        <div class="row g-3 mb-4">
-            <div class="col-12 col-md-4">
-                <div class="rpt-kpi-card rpt-kpi--blue h-100">
-                    <div class="rpt-kpi-icon"><i class="bi bi-folder2-open"></i></div>
-                    <div class="rpt-kpi-label">Total Related Requests</div>
-                    <div class="rpt-kpi-value">{{ requests_summary.total }}</div>
-                    <div class="rpt-kpi-sub">All requests linked to your activity logs</div>
-                </div>
-            </div>
-            <div class="col-12 col-md-4">
-                <div class="rpt-kpi-card rpt-kpi--amber h-100">
-                    <div class="rpt-kpi-icon"><i class="bi bi-arrow-repeat"></i></div>
-                    <div class="rpt-kpi-label">Ongoing Requests</div>
-                    <div class="rpt-kpi-value">{{ requests_summary.ongoing }}</div>
-                    <div class="rpt-kpi-sub">Requests still in progress</div>
-                </div>
-            </div>
-            <div class="col-12 col-md-4">
-                <div class="rpt-kpi-card rpt-kpi--green h-100">
-                    <div class="rpt-kpi-icon"><i class="bi bi-check2-all"></i></div>
-                    <div class="rpt-kpi-label">Completed Requests</div>
-                    <div class="rpt-kpi-value">{{ requests_summary.completed }}</div>
-                    <div class="rpt-kpi-sub">Successfully closed requests</div>
-                </div>
+                                {% if logs_page_obj.has_next %}
+                                    <a class="rpt-page-btn" title="Next page"
+                                       href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.next_page_number }}">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                    <a class="rpt-page-btn" title="Last page"
+                                       href="?{% if selected_month %}month={{ selected_month }}&{% endif %}page={{ logs_page_obj.paginator.num_pages }}">
+                                        <i class="bi bi-chevron-double-right"></i>
+                                    </a>
+                                {% else %}
+                                    <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-right"></i></span>
+                                    <span class="rpt-page-btn rpt-page-btn--disabled"><i class="bi bi-chevron-double-right"></i></span>
+                                {% endif %}
+                            </div>
+                        </nav>
+                    {% endif %}
+                </section>
+                <aside class="worklog-insights" aria-label="Activity across all months">
+                    <section class="worklog-panel">
+                        <h2>Monthly activity hours</h2>
+                        <p>All logged months · hours</p>
+                        <ul id="worklog-months" class="worklog-months" aria-label="Monthly hours"></ul>
+                        <button type="button" class="worklog-secondary" id="worklog-reports">View all reports</button>
+                    </section>
+                    <section class="worklog-panel">
+                        <h2>Activity type breakdown</h2>
+                        <p>All logged months · entries</p>
+                        <ul id="worklog-types" class="worklog-types"></ul>
+                    </section>
+                </aside>
             </div>
         </div>
 
-        {# ── Chart grid ── #}
-        <div class="row g-4">
-            <div class="col-12 col-lg-6">
-                <div class="glass-card rpt-chart-card rh-chart-card">
-                    <div class="rpt-chart-head">
-                        <span class="rpt-chart-icon rpt-icon--blue"><i class="bi bi-pie-chart-fill"></i></span>
-                        <div>
-                            <p class="rpt-chart-title">Request Status Distribution</p>
-                            <p class="rpt-chart-sub">Breakdown of request statuses</p>
-                        </div>
-                    </div>
+        <div class="tab-pane" id="activity-graph-pane" role="tabpanel" aria-labelledby="activity-graph-tab" tabindex="0">
+            <section class="worklog-panel worklog-pair worklog-requests">
+                <h2>Assigned requests · All months</h2>
+                <span><strong>{{ requests_summary.total }}</strong> total</span>
+                <span><strong>{{ requests_summary.ongoing }}</strong> ongoing</span>
+                <span><strong>{{ requests_summary.completed }}</strong> completed</span>
+            </section>
+            <div class="worklog-reports">
+                <section class="worklog-panel rh-chart-card">
+                    <h2>Request Status Distribution</h2>
                     {% include "hub/partials/chart_plot.html" with chart_id="request-status-chart" title="Request Status Distribution" unit="Requests" only %}
-                </div>
-            </div>
-            <div class="col-12 col-lg-6">
-                <div class="glass-card rpt-chart-card rh-chart-card">
-                    <div class="rpt-chart-head">
-                        <span class="rpt-chart-icon rpt-icon--violet"><i class="bi bi-bar-chart-fill"></i></span>
-                        <div>
-                            <p class="rpt-chart-title">Request Priority Distribution</p>
-                            <p class="rpt-chart-sub">How priorities are spread across requests</p>
-                        </div>
-                    </div>
+                </section>
+                <section class="worklog-panel rh-chart-card">
+                    <h2>Request Priority Distribution</h2>
                     {% include "hub/partials/chart_plot.html" with chart_id="request-priority-chart" title="Request Priority Distribution" unit="Requests" only %}
-                </div>
-            </div>
-            <div class="col-12 col-lg-6">
-                <div class="glass-card rpt-chart-card rh-chart-card">
-                    <div class="rpt-chart-head">
-                        <span class="rpt-chart-icon rpt-icon--indigo"><i class="bi bi-grid-fill"></i></span>
-                        <div>
-                            <p class="rpt-chart-title">Activity Type Breakdown</p>
-                            <p class="rpt-chart-sub">What types of work you logged</p>
-                        </div>
-                    </div>
+                </section>
+                <section class="worklog-panel rh-chart-card">
+                    <h2>Activity Type Breakdown</h2>
                     {% include "hub/partials/chart_plot.html" with chart_id="activity-type-chart" title="Activity Type Breakdown" unit="Activities" only %}
-                </div>
-            </div>
-            <div class="col-12 col-lg-6">
-                <div class="glass-card rpt-chart-card rh-chart-card">
-                    <div class="rpt-chart-head">
-                        <span class="rpt-chart-icon rpt-icon--cyan"><i class="bi bi-graph-up-arrow"></i></span>
-                        <div>
-                            <p class="rpt-chart-title">Monthly Activity Hours</p>
-                            <p class="rpt-chart-sub">Total hours logged per month</p>
-                        </div>
-                    </div>
+                </section>
+                <section class="worklog-panel rh-chart-card">
+                    <h2>Monthly Activity Hours</h2>
                     {% include "hub/partials/chart_plot.html" with chart_id="activity-monthly-chart" title="Monthly Activity Hours" unit="Hours" only %}
-                </div>
+                </section>
             </div>
         </div>
     </div>
 </div>
-</div>
 
-<div class="requestor-modal" id="create-activity-modal" aria-hidden="true" data-open-on-load="{% if editing_log or form.errors %}true{% else %}false{% endif %}">
-    <div class="requestor-modal__backdrop" id="create-activity-backdrop"></div>
-    <div class="requestor-modal__dialog requestor-modal__dialog--act" role="dialog" aria-modal="true" aria-labelledby="create-activity-title">
-
-        
-        <div class="act-modal-header">
-            <div class="act-modal-header__icon">
-                <i class="bi bi-journal-plus"></i>
+<dialog id="create-activity-modal" class="worklog-dialog" aria-labelledby="create-activity-title"
+        {% if editing_log or form.errors or request.GET.request %}data-open-on-load="true"{% endif %}>
+    <header class="worklog-pair">
+        <h2 id="create-activity-title">{% if editing_log %}Edit{% else %}New{% endif %} Activity Report</h2>
+        <button type="button" class="worklog-icon" id="close-activity-btn" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </header>
+    <form method="post" novalidate id="activity-log-form"
+          {% if editing_log and not form.is_bound %}data-initial-billing="{{ editing_log.is_billable|yesno:'true,false' }}"{% endif %}>
+        {% csrf_token %}
+        {% if editing_log %}<input type="hidden" name="log_id" value="{{ editing_log.pk }}">{% endif %}
+        {% if form.errors %}
+            <div class="alert alert-danger" tabindex="-1" role="alert">
+                {{ form.non_field_errors }}
+                {% for field in form.visible_fields %}
+                    {% if field.errors %}<a class="alert-link d-block" href="#{{ field.id_for_label }}">{{ field.label }}: {{ field.errors|join:" " }}</a>{% endif %}
+                {% endfor %}
             </div>
-            <div class="act-modal-header__text">
-                <h2 class="act-modal-header__title" id="create-activity-title">
-                    {% if editing_log %}Edit Activity Report{% else %}New Activity Report{% endif %}
-                </h2>
-            </div>
-            <button type="button" class="act-modal-close" id="close-activity-btn" aria-label="Close">
-                <i class="bi bi-x-lg"></i>
-            </button>
+        {% endif %}
+        {% form_editor_extras form %}
+        <div class="worklog-fields">
+            {% include "hub/partials/activity_field.html" with field=form.request_date only %}
+            {% include "hub/partials/activity_field.html" with field=form.activity_type only %}
+            {% include "hub/partials/activity_field.html" with field=form.request only %}
+            {% include "hub/partials/activity_field.html" with field=form.account only %}
+            {% include "hub/partials/activity_field.html" with field=form.actual_hours only %}
+            {% include "hub/partials/activity_field.html" with field=form.location only %}
+            {% include "hub/partials/activity_field.html" with field=form.is_billable only %}
+            {% include "hub/partials/activity_field.html" with field=form.status only %}
         </div>
-
-        
-        <div class="requestor-modal__body act-modal-body">
-            <form method="post" novalidate id="activity-log-form">
+        <div class="mt-3">
+            {% include "hub/partials/activity_field.html" with field=form.details only %}
+        </div>
+    </form>
+    <footer>
+        {% if editing_log %}
+            <form method="post" action="{% url 'hub:activity-log-delete' editing_log.pk %}" id="worklog-delete">
                 {% csrf_token %}
-                {% form_editor_extras form %}
-                {% if form.non_field_errors %}
-                    <div class="alert alert-danger rounded-3 py-2 mb-3 d-flex align-items-center gap-2" role="alert" style="font-size:0.85rem;">
-                        <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
-                        <span>{{ form.non_field_errors|join:" " }}</span>
-                    </div>
-                {% endif %}
-                {% if editing_log %}
-                    <input type="hidden" name="log_id" value="{{ editing_log.pk }}">
-                {% endif %}
-
-                <div class="act-form-grid">
-
-                    
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.request_date.id_for_label }}">
-                            <i class="bi bi-calendar3"></i> Date of Activity
-                        </label>
-                        {{ form.request_date }}
-                        {% if form.request_date.errors %}<div class="act-form-error">{{ form.request_date.errors|join:" " }}</div>{% endif %}
-                    </div>
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.activity_type.id_for_label }}">
-                            <i class="bi bi-tag"></i> Type of Activity
-                        </label>
-                        {{ form.activity_type }}
-                        {% if form.activity_type.errors %}<div class="act-form-error">{{ form.activity_type.errors|join:" " }}</div>{% endif %}
-                    </div>
-
-                    
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.request.id_for_label }}">
-                            <i class="bi bi-link-45deg"></i> Related Request <span class="act-form-optional">optional</span>
-                        </label>
-                        {{ form.request }}
-                        {% if form.request.errors %}<div class="act-form-error">{{ form.request.errors|join:" " }}</div>{% endif %}
-                    </div>
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.account.id_for_label }}">
-                            <i class="bi bi-building"></i> Account <span class="act-form-optional">optional</span>
-                        </label>
-                        {{ form.account }}
-                        {% if form.account.errors %}<div class="act-form-error">{{ form.account.errors|join:" " }}</div>{% endif %}
-                    </div>
-
-                    
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.actual_hours.id_for_label }}">
-                            <i class="bi bi-clock"></i> Actual Hours
-                        </label>
-                        {{ form.actual_hours }}
-                        {% if form.actual_hours.errors %}<div class="act-form-error">{{ form.actual_hours.errors|join:" " }}</div>{% endif %}
-                    </div>
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.location.id_for_label }}">
-                            <i class="bi bi-geo-alt"></i> Work Location
-                        </label>
-                        {{ form.location }}
-                        {% if form.location.errors %}<div class="act-form-error">{{ form.location.errors|join:" " }}</div>{% endif %}
-                    </div>
-
-                    
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.is_billable.id_for_label }}">
-                            <i class="bi bi-currency-dollar"></i> Billing Type
-                        </label>
-                        {{ form.is_billable }}
-                        {% if form.is_billable.errors %}<div class="act-form-error">{{ form.is_billable.errors|join:" " }}</div>{% endif %}
-                    </div>
-                    <div class="act-form-field">
-                        <label class="act-form-label" for="{{ form.status.id_for_label }}">
-                            <i class="bi bi-check2-circle"></i> Status
-                        </label>
-                        {{ form.status }}
-                        {% if form.status.errors %}<div class="act-form-error">{{ form.status.errors|join:" " }}</div>{% endif %}
-                    </div>
-
-                    
-                    <div class="act-form-field act-form-field--full">
-                        <label class="act-form-label" for="{{ form.details.id_for_label }}">
-                            <i class="bi bi-card-text"></i> Details
-                        </label>
-                        {{ form.details }}
-                        {% if form.details.errors %}<div class="act-form-error">{{ form.details.errors|join:" " }}</div>{% endif %}
-                    </div>
-
-                </div>
-
-                <div class="act-form-actions">
-                    <button type="button" class="act-form-cancel" id="cancel-activity-btn">Cancel</button>
-                    <button type="submit" class="act-form-submit">
-                        <i class="bi bi-check2"></i>
-                        {% if editing_log %}Update Activity{% else %}Save Activity{% endif %}
-                    </button>
-                </div>
+                <button type="submit">Delete</button>
             </form>
-        </div>
-
-    </div>
-</div>
-
-<script>
-    (function () {
-        const modal = document.getElementById('create-activity-modal');
-        if (!modal) {
-            return;
-        }
-
-        const openBtn = document.getElementById('new-activity-btn');
-        const closeBtns = [
-            document.getElementById('close-activity-btn'),
-            document.getElementById('cancel-activity-btn'),
-            document.getElementById('create-activity-backdrop'),
-        ].filter(Boolean);
-
-        const body = document.body;
-        const dialog = modal.querySelector('.requestor-modal__dialog');
-
-        const openModal = () => {
-            modal.classList.add('requestor-modal--visible');
-            body.classList.add('requestor-modal-open');
-            if (dialog) {
-                dialog.scrollTop = 0;
-            }
-        };
-
-        const closeModal = () => {
-            modal.classList.remove('requestor-modal--visible');
-            body.classList.remove('requestor-modal-open');
-            if (modal.dataset.openOnLoad === 'true') {
-                window.location.href = "{% url 'hub:activity-logs' %}";
-            }
-        };
-
-        if (openBtn) {
-            openBtn.addEventListener('click', openModal, { passive: true });
-        }
-
-        closeBtns.forEach((button) => {
-            button.addEventListener('click', closeModal, { passive: true });
-        });
-
-        const url = new URL(window.location.href);
-        const prefillRequestId = url.searchParams.get('request');
-        const requestSelect = document.getElementById('id_request');
-
-        if (prefillRequestId && requestSelect) {
-            const matchedOption = Array.from(requestSelect.options).find((option) => option.value === prefillRequestId);
-            if (matchedOption) {
-                requestSelect.value = matchedOption.value;
-            }
-        }
-
-        const shouldOpenOnLoad = modal.dataset.openOnLoad === 'true' || Boolean(prefillRequestId);
-        if (shouldOpenOnLoad) {
-            openModal();
-        }
-
-        const editId = url.searchParams.get('edit');
-        if (!editId) {
-            return;
-        }
-
-        const rows = document.querySelectorAll('tbody tr');
-        rows.forEach((row) => {
-            const editLink = row.querySelector('a[href*="?edit="]');
-            if (editLink && editLink.getAttribute('href').includes(`?edit=${editId}`)) {
-                row.classList.add('activity-edit-row-focus');
-            }
-        });
-    })();
-</script>
+        {% endif %}
+        <button type="button" class="worklog-secondary" id="cancel-activity-btn">Cancel</button>
+        <button type="submit" class="worklog-primary" form="activity-log-form">{% if editing_log %}Update{% else %}Save{% endif %} Activity</button>
+    </footer>
+</dialog>
 
 {{ activity_report_data|json_script:"activity-report-data" }}
 {% endblock %}
@@ -560,4 +231,5 @@
 <script src="{% static 'js/chart-values.js' %}" defer></script>
 <script src="{% static 'js/chart-theme.js' %}" defer></script>
 <script src="{% static 'js/request-graphs.js' %}" defer></script>
+<script src="{% static 'js/activity-logs.js' %}" defer></script>
 {% endblock %}

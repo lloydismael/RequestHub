@@ -86,7 +86,7 @@ Configure the Web App's `RUN_MIGRATIONS=false` only after hosted migration execu
 
 1. A successful trusted `master` CI run triggers a serialized release. Check eligibility and production configuration before building or publishing.
 2. Allocate an unused numbered tag; generate the required release changelog manifest (failure stops the release); import validated screenshot evidence from the exact upstream CI run/attempt; build, smoke-test against disposable PostgreSQL, generate SBOM, and scan the exact image. Failed security checks prevent publishing/deployment, while generated evidence is retained for 30 days.
-3. Publish the scanned image and pass its version, commit, and digest to the production job.
+3. Publish the scanned image without rebuilding. Pull the registry digest for `linux/amd64` and match its image configuration ID to the one recorded before smoke testing. A manifest digest is not an image configuration ID. Bind the version, revision, registry digest, configuration ID, CI and release run attempts, and report checksums to the release. The deployment job must validate the downloaded evidence before accessing migration configuration or signing in.
 4. Verify current `master` and prepare the temporary protected migration configuration.
 5. Authenticate to Azure using OIDC and to Docker Hub using the scoped token.
 6. Confirm `sitecontainers` mode, the specified container's `isMain=true`, target port 8000, and disabled startup migrations. Classic Docker mode deliberately fails closed; verify the real production mode rather than converting it automatically.
@@ -158,6 +158,17 @@ Images are stored alongside each versioned manifest, not in the Git-ignored `hub
 | Same synthetic account and dark Themes panel, 1440 × 1040 | [SVG lights and the original controls](../hub/changelog_assets/pending-christmas-canopy/desktop-dark-before.png) | [Ray-traced canopy, Light flow, and Nudge cord](../hub/changelog_assets/pending-christmas-canopy/desktop-dark-after.png) |
 
 The [capture metadata](../hub/changelog_assets/pending-christmas-canopy/capture.json) records the baseline revision, working-tree fingerprints, and image checksums. A signed-in reader on disposable PostgreSQL could not see the draft or retrieve either image. After test publication, **Notifications → Changelogs → Visual changes** displayed both PNGs, which matched the original bytes and used `no-store`. The stills show the Steady setting, not animation or hardware performance. Nothing was published live; trusted release CI captures the exact first-parent and change revisions.
+
+### Unreleased: Layered Drift on seasonal sign-in
+
+The Christmas login now draws 12 times as many flakes behind the card. Fine, cool specks fall slowly, brighter flakes drift through the middle, and larger, soft flakes pass in front of the scene. Reduced motion keeps a still frame. The login template requests the updated script (`v=19`); the in-app snow and sign-in controls are unchanged.
+
+| Dark appearance | Before | After |
+| --- | --- | --- |
+| Desktop, 1200 × 900 | [129 flakes](../hub/changelog_assets/pending-layered-drift/desktop-before.webp) | [1,548 flakes](../hub/changelog_assets/pending-layered-drift/desktop-after.webp) |
+| Phone, 375 × 844 | [63 flakes](../hub/changelog_assets/pending-layered-drift/phone-before.webp) | [756 flakes](../hub/changelog_assets/pending-layered-drift/phone-after.webp) |
+
+The [capture record](../hub/changelog_assets/pending-layered-drift/capture.json) describes the matched working-tree stills. The browser regression checks volume and size distribution across three widths, including 1,248 flakes at 900 px. Motion tests cover light and dark mode, reduced motion and hidden tabs. On disposable PostgreSQL, a reader could not see the draft or fetch its images. After test publication, **Notifications → Changelogs → Visual changes** served both pairs byte-for-byte with `no-store`. Nothing was published live. Release CI captures the exact revisions using `login-layout`.
 
 ### Unreleased: Evergreen Canopy on seasonal sign-in
 

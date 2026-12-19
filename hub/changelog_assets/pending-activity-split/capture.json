@@ -1,0 +1,39 @@
+{
+  "fixture": "Offline Django activity page, Chromium, 8 December 2026 entries and one November entry, fictional engineer. 1x, reduced motion. Local assets; unrelated scripts disabled.",
+  "before_source": "Unmodified activity template at 73965ca033b4bf17f7549bc33af2b07d209ee845, pre-change working tree",
+  "after_source": "Uncommitted working tree",
+  "viewports": {
+    "desktop": [
+      1440,
+      1000
+    ],
+    "phone": [
+      375,
+      844
+    ]
+  },
+  "images": {
+    "desktop-before.webp": {
+      "sha256": "e732584c87b16045345aa576d66b61509c8a29bf878ef6802adf04af45d924c2",
+      "bytes": 82794
+    },
+    "desktop-after.webp": {
+      "sha256": "f4289e100993da2da800889c467dcf48677a48f859e91688ff4694c20ec4401f",
+      "bytes": 62188
+    },
+    "phone-before.webp": {
+      "sha256": "a9b8f03a57935972cea7cf35383a7701bc9935f1fcf6800235262e7e7e0cabb3",
+      "bytes": 24972
+    },
+    "phone-after.webp": {
+      "sha256": "236791282a512693c51b1235eaffeef43ebd2fc72c58a1882bd15438446e7f65",
+      "bytes": 27042
+    }
+  },
+  "after_source_sha256": {
+    "templates/hub/activity_logs.html": "9867c55e13feb00d7c28c5078350b47fe069ecb0996e80f2df7084347d5c07d0",
+    "templates/hub/partials/activity_field.html": "eade041b3f8ff6decb6c4fd18e36a054809bf0f663fcca22314fca299ea3df90",
+    "static/css/activity-logs.css": "3ef9283800f5467302d5dbd352193d97994512303ada1f5b30ea5b5f213d4607",
+    "static/js/activity-logs.js": "e044e3d17521eb23a71b9fb9351a996ce8e50104723252748c960537ca6d2f94"
+  }
+}

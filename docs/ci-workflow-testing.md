@@ -50,6 +50,29 @@ flowchart TD
 
 When full validation is required, the three heavy jobs run independently after classification. Any failed job makes CI fail, including a build or scanner error. Upload steps can still preserve files after a failure but cannot turn that failure into a pass. Reports are uploaded only when they exist; fork PRs skip the privileged code-scanning upload. Production deployment and image publishing are not part of this workflow.
 
+## Installation boundaries
+
+Use CPython 3.12, public PyPI and committed SHA-256 hashes. Bootstrap pip comes from the selected interpreter/image; only the tooling lock explicitly pins pip (26.3). Record `python -m pip --version` when reproducing. Keep environments separate.
+
+| Consumer | x86-64 target | Required input | Wheel preflight, 2026-12-19 |
+|---|---|---|---|
+| Runtime image | Alpine 3.24, Python 3.12.16 | `requirements.lock` | 52/52 |
+| Django tests | Ubuntu 24.04 | runtime + `requirements-ci.txt` | 52 + 1 |
+| Audit / lock tools | Ubuntu 24.04 | `requirements-tooling.txt` | 35/35 |
+| Screenshot capture | Ubuntu 24.04 | `requirements-changelog-capture.txt` (includes runtime) | 55/55 |
+| Release decoder | Ubuntu 24.04 | `requirements-evidence.txt` | 1/1 |
+| Local only | Windows | runtime + `requirements-windows.txt`, optionally `requirements-live-preview.txt` | 52 + 2 + 1 |
+
+CPython 3.12.14 / pip 26.2.1 dry runs verified compatible hashed wheels. Windows used full resolution. Cross-target checks used `--no-deps` against every explicitly locked package with musllinux 1.1/1.2 or manylinux through glibc 2.39. They do not replace native clean installs, `pip check` or Linux image smoke tests. Other architectures and macOS were not tested.
+
+Repeat on each native target in a disposable environment: `python -m pip install --dry-run --ignore-installed --only-binary=:all: --require-hashes -r requirements.lock` (substitute the row's lock combination). On a missing wheel, stop; obtain a reviewed compatible pin or an approved isolated build process. Never remove hashes or enable a general source fallback.
+
+### Dependency coverage at release
+
+The existing runtime audit must succeed. An unsuccessful, missing or skipped audit cannot issue a passing record. The job summary lists lock SHA-256 values; the release workflow reconstructs that record from the exact trusted revision after verifying upstream jobs. `passed` applies to the runtime lock only. CI helpers, tooling, capture, decoder and unfixed image items are **pending**, not reviewed or waived. Windows and preview extras are development-only. This does not introduce an exception list, expand advisory providers or require manual approval. A tool outage is not evidence of a clean result; use step diagnostics to distinguish it from a policy failure.
+
+Both workflows use full upstream action commits with the prior tags in comments. For updates, review the upstream owner, release, commit and inputs; verify the resolved commit and keep the comment current. Retain weekly Dependabot checks. The fast gate includes the offline scan report, dependency record, image identity and workflow contract tests. Run `python -m unittest discover -s scripts -p test_workflow_steps.py` to exercise the gate with Bash, Python and Node on PATH.
+
 ## Reproducible dependencies and added validation
 
 Runtime dependencies in `requirements.lock` now include the complete transitive dependency set and hashes. The Docker build, Django CI, and audit enforce those hashes. `requirements-ci.txt` is generated from `requirements-ci.in`; `requirements-tooling.txt` from `requirements-tooling.in` pins audit and lock-generation tools. The capture lock includes the runtime lock plus Playwright, so capture and runtime use consistent dependency versions. `requirements-evidence.txt` pins only the Pillow decoder needed by release import. On Windows, also install `requirements-windows.txt` with the runtime/test or capture locks: it hash-pins the Windows-only `tzdata` and `colorama` transitive dependencies omitted by a Linux resolver. Use Python 3.12 for supported local reproduction. For Windows Node-based test subprocesses, set `$env:PYTHONUTF8='1'` so stdin uses the same UTF-8 encoding as Linux CI. Never install tooling or Playwright in the production image.
@@ -57,7 +80,7 @@ Runtime dependencies in `requirements.lock` now include the complete transitive 
 Regenerate on Linux Python 3.12 using the pinned tooling, not a Windows or newer-Python resolver. Use a Debian-based environment for Playwright (Alpine has no supported Playwright wheel). Existing locks seed the resolver; do not use `--upgrade` for unrelated changes:
 
 ```text
-python -m pip install --require-hashes -r requirements-tooling.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements-tooling.txt
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements.lock requirements.txt
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-ci.txt requirements-ci.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-tooling.txt requirements-tooling.in
@@ -193,6 +216,64 @@ python scripts\analyze_actions_runs.py --runs (Join-Path $out 'runs.json') --job
 Check every `gh` command's exit status before interpreting a capture. Fetch additional job pages if a run has more than 100 jobs. The analyzer separates total elapsed time (`updated_at - created_at`), time to the first job, individual job durations, and summed job execution. Summed parallel job time is **not** wall-clock time or billed minutes. Missing/incomplete jobs remain explicitly unknown; required-job coverage is checked against the known CI/release job names, not just timestamps for supplied records. Partial exports do not get complete execution totals or successful latency samples. Failed/cancelled runs and incomplete successes do not enter successful latency statistics. `validation` distinguishes full, partial, routing-only, and unknown CI runs so lightweight branch routing cannot artificially lower full-validation medians. `heavy_job_count` counts started, non-skipped validation jobs; skipped jobs contribute zero execution time. Nearest-rank p95 is reported only with at least 20 complete successful samples in a category. Matching push/PR SHAs identify duplicate candidates; PR merge SHAs can differ, so this count is a lower bound.
 
 November 5, 2026 baseline, 20 completed Container Security runs: master push median **79.5s** (4 successful samples), dev push **83s** (3), dev PR **95s** (2). Five matching push/PR SHA groups occurred in this sample. These small groups do not establish p95 or prospective savings. Run 41909403539 lasted 885s but has zero accessible jobs/checks and no log; its cause remains unresolved, not a proven test timeout. Check workflow validation annotations, PR approval banners, and runner availability if it recurs.
+
+## Checking scan coverage for one candidate
+
+`analyze_actions_runs.py` now includes `expected_jobs`, `executed_jobs` and `ci_status` for Container Security. `validation: full` means the three distinct jobs started, not that they passed. A routing-only push is not a substitute for the PR run.
+
+Use `scripts/scan_coverage.py` for an **offline, read-only** report. It reads an exported snapshot, never calls GitHub and does not inspect alerts. Choose the latest Container Security and default CodeQL runs for the same target and the latest successful **Scheduled** CodeQL run on `master`. GitHub default setup uses `event: dynamic` even for scheduled runs. Confirm the selection in Actions; never use a green older attempt instead of a newer failed one.
+
+### Export metadata with PowerShell
+
+Use a trusted GitHub CLI session with read access only. Select IDs from the repository's Actions history. Replace the example IDs for a new capture. Use `$pr = 123` for an open PR to `master`, or leave it null for a branch. Use the canonical repository name returned by GitHub. Keep snapshots outside the checkout.
+
+```powershell
+$repo = 'lloydismael/RequestHub'
+$ids = @{ci = 50482522923; codeql = 50482522472; scheduled = 49772957871}
+$pr = $null
+$branch = 'master'
+$file = Join-Path $env:TEMP ("coverage-{0}.json" -f [guid]::NewGuid())
+function Read-Metadata($endpoint, $filter) {
+    $json = rtk bypass gh api "repos/$repo/$endpoint" --jq $filter
+    if ($LASTEXITCODE -ne 0 -or !$json) { throw "Incomplete export: $endpoint" }
+    $json | ConvertFrom-Json
+}
+$snapshot = @{repository = $repo}
+$refs = @('refs/heads/master')
+if ($pr) {
+    $snapshot.target = Read-Metadata "pulls/$pr" '{number,merge_commit_sha,head:{sha:.head.sha,ref:.head.ref,repo:{full_name:.head.repo.full_name}},base:{ref:.base.ref,sha:.base.sha}}'
+    $snapshot.merge = Read-Metadata "git/commits/$($snapshot.target.merge_commit_sha)" '{sha,parents:[.parents[]|{sha}]}'
+    $refs += "refs/pull/$pr/head", "refs/pull/$pr/merge"
+} else {
+    $tip = Read-Metadata "git/ref/heads/$branch" '.object | {sha}'
+    $snapshot.target = @{branch = $branch; sha = $tip.sha}
+    if ($branch -ne 'master') { $refs += "refs/heads/$branch" }
+}
+foreach ($key in $ids.Keys) {
+    $path = "actions/runs/$($ids[$key])"
+    $run = Read-Metadata $path '{id,run_attempt,name,status,event,path,head_sha,head_branch,run_started_at,updated_at,conclusion,repository:{full_name:.repository.full_name},head_repository:{full_name:.head_repository.full_name},pull_requests:[.pull_requests[]?|{number,head:{sha:.head.sha},base:{sha:.base.sha}}]}'
+    $snapshot[$key] = $run
+    $snapshot["${key}_jobs"] = Read-Metadata "$path/attempts/$($run.run_attempt)/jobs?per_page=100" '{total_count,jobs:[.jobs[]|{run_id,run_attempt,name,status,started_at,completed_at,conclusion,steps:[.steps[]?|{name,conclusion}]}]}'
+}
+$items = foreach ($ref in $refs) {
+    $encoded = [uri]::EscapeDataString($ref)
+    $lines = rtk bypass gh api "repos/$repo/code-scanning/analyses?ref=$encoded&per_page=100" --paginate --jq '.[] | {ref,commit_sha,created_at,analysis_key,category,tool:{name:.tool.name},error}'
+    if ($LASTEXITCODE -ne 0) { throw "Analysis export unavailable: $ref" }
+    foreach ($line in $lines) { $line | ConvertFrom-Json }
+}
+$snapshot.analyses = @{repository = $repo; complete = $true; items = @($items)}
+ConvertTo-Json -InputObject $snapshot -Depth 12 | Set-Content -Path $file -Encoding UTF8
+rtk python scripts\scan_coverage.py --snapshot $file
+```
+
+Use Python 3.12+ in the project environment. On PowerShell versions that automatically convert ISO strings to dates, use `ConvertFrom-Json -DateKind String` where available to retain the UTC offset. Stop on any collection error; do not mark a partial export complete. For over 100 jobs concatenate all pages from the same attempt, preserving `total_count`. If access is unavailable, omit the affected section or set `analyses.complete` to false; the affected coverage is unknown. Omit both `scheduled` fields when the schedule cannot be verified. Refresh the snapshot if the head, base, tested merge or attempts change.
+
+### Interpret the report
+
+- `scan_execution` covers the three CodeQL jobs, Python dependency audit and Trivy scan step. `publication` checks the three CodeQL categories at the PR head and Trivy at its tested merge (the branch SHA for branch runs). Match repository, workflow key, ref, commit and attempt job time window. Analysis metadata has no run ID: ambiguous duplicates are unknown. A fork's permitted `fork-artifact` exception requires a successful local scan, report artifact upload and matching PR head/base in the run metadata. If GitHub omits this linkage, keep the result unknown; never grant additional permissions. The exception never applies to master. A standalone dev push may have no CodeQL run; omit its two CodeQL fields rather than substituting another ref.
+- `overall_ci` is the Container Security result. **All three dimensions matter.** `complete` indicates satisfying that dimension only, `failed` a recorded failure, `incomplete` unfinished/skipped/missing required work, and `unknown` missing or inconsistent evidence. A failed Django job still blocks a candidate with complete scans. Exit zero means a JSON report was generated, **not** release approval or absence of vulnerabilities.
+- `scheduled_master` considers only a successful scheduled master run with all three publications. Older than eight days is `stale`; exactly eight days is `fresh`. Use `--as-of 2026-12-19T12:00:00Z` to replay a snapshot. Escalate stale or unverifiable evidence to the release owner. No notification, workflow or branch protection change is made.
+- Regression checks: `rtk python -m unittest discover -s scripts -p test_analyze_actions_runs.py` and `rtk python -m unittest discover -s scripts -p test_scan_coverage.py`.
 
 ## Completion checklist
 

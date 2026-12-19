@@ -382,6 +382,36 @@ class ManagementEditorBrowserTests(StaticLiveServerTestCase):
                         page.get_by_role('link', name='New account').click()
                         expect(page.get_by_label('New account name')).to_be_focused()
 
+    def test_sign_in_network_details_are_keyboard_accessible_on_mobile_and_desktop(self):
+        from playwright.sync_api import expect
+
+        from accounts.models import SignInLog
+
+        admin = User.objects.create_user(username='network-admin', role=User.Roles.ADMIN, must_change_password=False)
+        log = SignInLog.objects.create(
+            username='network-example', ip_address='2001:db8:1234:5678:90ab:cdef:1234:5678',
+            ip_source=SignInLog.IPSource.FORWARDED, ip_location='Makati, Metro Manila, Philippines',
+        )
+        with self.browser_page(admin) as page:
+            page.goto(self.live_server_url + reverse('hub:management') + '?tab=activity')
+            toggle = page.get_by_role('button', name='Network details for network-example')
+            detail = page.locator(f'#network-{log.pk}')
+            for width in (375, 1340):
+                with self.subTest(width=width):
+                    page.set_viewport_size({'width': width, 'height': 844})
+                    expect(toggle).to_contain_text(log.ip_location)
+                    expect(detail).to_be_hidden()
+                    toggle.press('Enter')
+                    expect(toggle).to_have_attribute('aria-expanded', 'true')
+                    expect(detail).to_be_visible()
+                    expect(detail).to_contain_text('Trusted proxy')
+                    self.assertTrue(page.locator('#activity-pane .mgmt-table-wrapper').evaluate(
+                        'el => el.scrollWidth <= el.clientWidth'
+                    ))
+                    toggle.press('Space')
+                    expect(detail).to_be_hidden()
+                    expect(toggle).to_be_focused()
+
     def test_people_picker_distinguishes_optional_engineers_from_required_approvers(self):
         from playwright.sync_api import expect
 

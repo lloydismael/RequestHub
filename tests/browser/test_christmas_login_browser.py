@@ -149,6 +149,32 @@ class ChristmasLoginBrowserTests(unittest.TestCase):
         self.assertGreater(frame[1], 0, "A snow frame should be visible")
         self.page.wait_for_function(f"old => ({CANVAS_SAMPLE})('{SNOW}')[0] !== old", arg=frame[0])
 
+    def test_layered_drift_scales_the_previous_snow_volume_on_resize(self):
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.add_init_script("""(() => {
+            const canvas = CanvasRenderingContext2D.prototype;
+            const draw = canvas.drawImage, clear = canvas.clearRect;
+            canvas.clearRect = function(...args) {
+                if (this.canvas.matches('.xmas-snow')) window.flakeSizes = [];
+                return clear.apply(this, args);
+            };
+            canvas.drawImage = function(...args) {
+                if (this.canvas.matches('.xmas-snow')) window.flakeSizes.push(args[3]);
+                return draw.apply(this, args);
+            };
+        })()""")
+        self.open_login()
+        for width, baseline in ((1200, 129), (900, 104), (375, 63)):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.page.wait_for_function("width => document.querySelector('.xmas-snow').width === width", arg=width)
+                sizes = self.page.evaluate("window.flakeSizes")
+                self.assertEqual(len(sizes), baseline * 12)
+                self.assertGreater(sum(size < 6 for size in sizes), len(sizes) / 2)
+                self.assertGreater(sum(6 <= size < 14 for size in sizes), len(sizes) / 4)
+                self.assertGreater(sum(size >= 14 for size in sizes), 0)
+                self.assert_snow_stops()
+
     def test_card_starts_with_a_traveling_glow_and_no_effects_disclosure(self):
         self.page.add_init_script("localStorage.setItem('reqHubLoginChristmasMotionPaused', '1')")
         self.open_login()

@@ -1,0 +1,43 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import dependency_policy as policy
+
+
+class DependencyEvidenceTests(unittest.TestCase):
+    def test_only_runtime_is_audited(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for lock in Path(__file__).resolve().parents[1].glob('requirements*'):
+                (root / lock.name).write_bytes(lock.read_bytes())
+            for outcome in ('failure', 'skipped', 'cancelled', None):
+                with self.assertRaises(ValueError):
+                    policy.coverage(root, outcome)
+            evidence = policy.coverage(root, 'success')
+            self.assertEqual(evidence['runtime']['status'], 'passed')
+            self.assertEqual(evidence['tooling']['status'], 'pending')
+            self.assertEqual(evidence['windows']['status'], 'development-only')
+            self.assertEqual(evidence['unfixed_image_items'], 'pending')
+            (root / 'requirements.lock').write_bytes(b'changed')
+            self.assertNotEqual(policy.coverage(root, 'success'), evidence)
+            (root / 'requirements-ci.txt').unlink()
+            with self.assertRaises(FileNotFoundError):
+                policy.coverage(root, 'success')
+
+    def test_release_requires_full_exact_attempt_not_a_routing_success(self):
+        jobs = [{'name': name, 'status': 'completed', 'conclusion': 'success', 'run_id': 32, 'run_attempt': 2,
+                 'head_sha': 'a' * 40} for name in ('Classify CI event', 'Workflow and shell validation',
+                 'Django Validation', 'Python dependency audit', 'Build, scan, and publish SBOM')]
+        jobs[3]['steps'] = [{'name': 'Audit locked dependencies', 'conclusion': 'success'}]
+        page = {'jobs': jobs, 'total_count': len(jobs)}
+        policy.verify_jobs(page, 32, 2, 'a' * 40)
+        for field, value in [('conclusion', 'skipped'), ('run_attempt', 1), ('head_sha', 'b' * 40),
+                             ('steps', [{'name': 'Audit locked dependencies', 'conclusion': 'failure'}])]:
+            with self.subTest(field=field):
+                bad = jobs.copy()
+                bad[3] = dict(jobs[3], **{field: value})
+                with self.assertRaises(ValueError):
+                    policy.verify_jobs(dict(page, jobs=bad), 32, 2, 'a' * 40)
+        with self.assertRaises(ValueError):
+            policy.verify_jobs(dict(page, total_count=99), 32, 2, 'a' * 40)
