@@ -126,7 +126,7 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: |
-            requirements.lock
+            requirements-lock.txt
             requirements-changelog-capture.txt
 
       - name: Restore historical capture cache
@@ -265,11 +265,11 @@ jobs:
           cache: pip
           cache-dependency-path: |
             requirements-ci.txt
-            requirements.lock
+            requirements-lock.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --require-hashes --only-binary=:all: -r requirements.lock -r requirements-ci.txt
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt -r requirements-ci.txt
           python -m pip check
 
       - name: Check Django configuration
@@ -337,7 +337,7 @@ jobs:
         id: runtime_audit
         env:
           PIP_ONLY_BINARY: ':all:'
-        run: pip-audit --require-hashes -r requirements.lock
+        run: pip-audit --require-hashes -r requirements-lock.txt
 
       - name: Record dependency coverage
         env:

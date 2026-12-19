@@ -91,7 +91,7 @@ Configure the Web App's `RUN_MIGRATIONS=false` only after hosted migration execu
 5. Authenticate to Azure using OIDC and to Docker Hub using the scoped token.
 6. Confirm `sitecontainers` mode, the specified container's `isMain=true`, target port 8000, and disabled startup migrations. Classic Docker mode deliberately fails closed; verify the real production mode rather than converting it automatically.
 7. Pull and pin the old image for rollback. Pull the candidate and verify its OCI revision matches the approved CI commit.
-8. Compare the commit label of the currently deployed image with the release commit. If the deployed commit is a verified ancestor of the release and no `**/migrations/*.py`, `requirements.txt`, `requirements.lock`, or `request_hub/settings*.py` file changed between them, skip the migration window entirely (steps 8a-8c). Any uncertainty (missing or malformed label, unknown or diverged history, git failure) runs the full window.
+8. Compare the commit label of the currently deployed image with the release commit. If the deployed commit is a verified ancestor of the release and no `**/migrations/*.py`, `requirements.txt`, `requirements-lock.txt`, or `request_hub/settings*.py` file changed between them, skip the migration window entirely (steps 8a-8c). Any uncertainty (missing or malformed label, unknown or diverged history, git failure) runs the full window.
    - 8a. Check backup metadata, create owned single-IP firewall access, and verify connectivity.
    - 8b. Run configuration checks/migrations using the exact image. No settings are printed or downloaded from App Service.
    - 8c. Start deleting the firewall rule in the background and continue; the rule is not left to the workflow's final cleanup step unless deletion fails.

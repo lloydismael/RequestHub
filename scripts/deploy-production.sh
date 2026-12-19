@@ -74,7 +74,7 @@ database_changes_possible() {
         echo "Deployed revision $revision is not an ancestor of the release; running the full migration window."
         return 0
     fi
-    if ! changed=$(git diff --no-renames --name-only "$revision" "$RELEASE_SHA" -- ':(glob)**/migrations/*.py' requirements.txt requirements.lock ':(glob)request_hub/settings*.py'); then
+    if ! changed=$(git diff --no-renames --name-only "$revision" "$RELEASE_SHA" -- ':(glob)**/migrations/*.py' requirements.txt requirements-lock.txt ':(glob)request_hub/settings*.py'); then
         echo 'Could not compare revisions; running the full migration window.'
         return 0
     fi

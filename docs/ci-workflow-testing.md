@@ -56,7 +56,7 @@ Use CPython 3.12, public PyPI and committed SHA-256 hashes. Bootstrap pip comes 
 
 | Consumer | x86-64 target | Required input | Wheel preflight, 2026-12-19 |
 |---|---|---|---|
-| Runtime image | Alpine 3.24, Python 3.12.16 | `requirements.lock` | 52/52 |
+| Runtime image | Alpine 3.24, Python 3.12.16 | `requirements-lock.txt` | 52/52 |
 | Django tests | Ubuntu 24.04 | runtime + `requirements-ci.txt` | 52 + 1 |
 | Audit / lock tools | Ubuntu 24.04 | `requirements-tooling.txt` | 35/35 |
 | Screenshot capture | Ubuntu 24.04 | `requirements-changelog-capture.txt` (includes runtime) | 55/55 |
@@ -65,7 +65,7 @@ Use CPython 3.12, public PyPI and committed SHA-256 hashes. Bootstrap pip comes 
 
 CPython 3.12.14 / pip 26.2.1 dry runs verified compatible hashed wheels. Windows used full resolution. Cross-target checks used `--no-deps` against every explicitly locked package with musllinux 1.1/1.2 or manylinux through glibc 2.39. They do not replace native clean installs, `pip check` or Linux image smoke tests. Other architectures and macOS were not tested.
 
-Repeat on each native target in a disposable environment: `python -m pip install --dry-run --ignore-installed --only-binary=:all: --require-hashes -r requirements.lock` (substitute the row's lock combination). On a missing wheel, stop; obtain a reviewed compatible pin or an approved isolated build process. Never remove hashes or enable a general source fallback.
+Repeat on each native target in a disposable environment: `python -m pip install --dry-run --ignore-installed --only-binary=:all: --require-hashes -r requirements-lock.txt` (substitute the row's lock combination). On a missing wheel, stop; obtain a reviewed compatible pin or an approved isolated build process. Never remove hashes or enable a general source fallback.
 
 ### Dependency coverage at release
 
@@ -75,13 +75,15 @@ Both workflows use full upstream action commits with the prior tags in comments.
 
 ## Reproducible dependencies and added validation
 
-Runtime dependencies in `requirements.lock` now include the complete transitive dependency set and hashes. The Docker build, Django CI, and audit enforce those hashes. `requirements-ci.txt` is generated from `requirements-ci.in`; `requirements-tooling.txt` from `requirements-tooling.in` pins audit and lock-generation tools. The capture lock includes the runtime lock plus Playwright, so capture and runtime use consistent dependency versions. `requirements-evidence.txt` pins only the Pillow decoder needed by release import. On Windows, also install `requirements-windows.txt` with the runtime/test or capture locks: it hash-pins the Windows-only `tzdata` and `colorama` transitive dependencies omitted by a Linux resolver. Use Python 3.12 for supported local reproduction. For Windows Node-based test subprocesses, set `$env:PYTHONUTF8='1'` so stdin uses the same UTF-8 encoding as Linux CI. Never install tooling or Playwright in the production image.
+Runtime dependencies in `requirements-lock.txt` now include the complete transitive dependency set and hashes. The Docker build, Django CI, and audit enforce those hashes. `requirements-ci.txt` is generated from `requirements-ci.in`; `requirements-tooling.txt` from `requirements-tooling.in` pins audit and lock-generation tools. The capture lock includes the runtime lock plus Playwright, so capture and runtime use consistent dependency versions. `requirements-evidence.txt` pins only the Pillow decoder needed by release import. On Windows, also install `requirements-windows.txt` with the runtime/test or capture locks: it hash-pins the Windows-only `tzdata` and `colorama` transitive dependencies omitted by a Linux resolver. Use Python 3.12 for supported local reproduction. For Windows Node-based test subprocesses, set `$env:PYTHONUTF8='1'` so stdin uses the same UTF-8 encoding as Linux CI. Never install tooling or Playwright in the production image.
+
+Keep the runtime lock named `requirements-lock.txt`. Dependabot collects `.txt` and `.in` pip manifests for the root dependency graph. Both the capture input (`-r`) and the evidence constraint (`-c`) need the lock in that collection.
 
 Regenerate on Linux Python 3.12 using the pinned tooling, not a Windows or newer-Python resolver. Use a Debian-based environment for Playwright (Alpine has no supported Playwright wheel). Existing locks seed the resolver; do not use `--upgrade` for unrelated changes:
 
 ```text
 python -m pip install --require-hashes --only-binary=:all: -r requirements-tooling.txt
-python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements.lock requirements.txt
+python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-lock.txt requirements.txt
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-ci.txt requirements-ci.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-tooling.txt requirements-tooling.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-changelog-capture.txt requirements-changelog-capture.in

@@ -49,7 +49,7 @@ separately approved identity and least-privilege monitoring role assignment.
    initialization. Inspect actual exported span payloads with sentinel secrets in
    paths, query strings, headers, bodies, SQL, parameters and exceptions.
 2. Add the smallest necessary implementation and compatible direct dependency
-   pins to `requirements.txt` and `requirements.lock`, preserving existing pins.
+   pins to `requirements.txt` and `requirements-lock.txt`, preserving existing pins.
    Document configuration, data collected, sampling, cost and rollback.
 3. Run focused tests and dependency validation using an isolated test database;
    verify Python 3.12 container compatibility and exporter behavior. Confirm that

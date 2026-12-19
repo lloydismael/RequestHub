@@ -166,7 +166,7 @@ def _fingerprint(recipe):
     digest = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode("utf-8"))
     for path in (
         Path(__file__), Path(__file__).with_name("changelog_capture_scenes.py"),
-        ROOT / "requirements-changelog-capture.txt", ROOT / "requirements.lock",
+        ROOT / "requirements-changelog-capture.txt", ROOT / "requirements-lock.txt",
     ):
         digest.update(path.read_bytes())
     return digest.hexdigest()[:16]

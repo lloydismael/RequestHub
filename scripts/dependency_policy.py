@@ -10,7 +10,7 @@ from pathlib import Path
 from analyze_actions_runs import HEAVY_CHECKS
 
 LOCKS = {
-    'runtime': 'requirements.lock', 'tests': 'requirements-ci.txt', 'tooling': 'requirements-tooling.txt',
+    'runtime': 'requirements-lock.txt', 'tests': 'requirements-ci.txt', 'tooling': 'requirements-tooling.txt',
     'capture': 'requirements-changelog-capture.txt', 'decoder': 'requirements-evidence.txt',
     'windows': 'requirements-windows.txt', 'preview': 'requirements-live-preview.txt',
 }
