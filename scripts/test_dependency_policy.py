@@ -6,6 +6,16 @@ import dependency_policy as policy
 
 
 class DependencyEvidenceTests(unittest.TestCase):
+    def test_dependabot_can_resolve_root_pip_includes(self):
+        root = Path(__file__).resolve().parents[1]
+        manifests = {p.name: p for p in root.glob('requirements*') if p.suffix in {'.in', '.txt'}}
+        for name, manifest in manifests.items():
+            for line in manifest.read_text(encoding='utf-8').splitlines():
+                fields = line.partition('#')[0].split(maxsplit=1)
+                if fields and fields[0] in {'-r', '-c', '--requirement', '--constraint'}:
+                    with self.subTest(manifest=name, directive=line):
+                        self.assertIn(fields[1], manifests.keys())
+
     def test_only_runtime_is_audited(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -19,7 +29,7 @@ class DependencyEvidenceTests(unittest.TestCase):
             self.assertEqual(evidence['tooling']['status'], 'pending')
             self.assertEqual(evidence['windows']['status'], 'development-only')
             self.assertEqual(evidence['unfixed_image_items'], 'pending')
-            (root / 'requirements.lock').write_bytes(b'changed')
+            (root / 'requirements-lock.txt').write_bytes(b'changed')
             self.assertNotEqual(policy.coverage(root, 'success'), evidence)
             (root / 'requirements-ci.txt').unlink()
             with self.assertRaises(FileNotFoundError):

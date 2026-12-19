@@ -10,7 +10,7 @@ Use public PyPI and the committed hashes. The [installation matrix](ci-workflow-
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements.lock -r requirements-windows.txt
+.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt -r requirements-windows.txt
 ```
 
 ### macOS and Linux
@@ -18,7 +18,7 @@ py -3.12 -m venv .venv
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --require-hashes --only-binary=:all: -r requirements.lock
+python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
 ```
 
 ## Run with live Azure PostgreSQL (no Docker)

@@ -519,7 +519,7 @@ class CaptureTests(unittest.TestCase):
 
         def changed_lock(path):
             data = read_bytes(path)
-            return data + b"\nfixture dependency change" if path.name == "requirements.lock" else data
+            return data + b"\nfixture dependency change" if path.name == "requirements-lock.txt" else data
 
         with patch.object(Path, "read_bytes", changed_lock):
             self.assertNotEqual(before, _fingerprint(self.recipe))
