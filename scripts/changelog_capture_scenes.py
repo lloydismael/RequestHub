@@ -162,19 +162,27 @@ def _ui(snapshot, fixture):
     request.user = AnonymousUser()
     request.META["CSRF_COOKIE"] = "0" * 32
     context = {"request": request, "assistant_widget": {"native_enabled": False}}
-    if fixture in {"login", "seasonal_login", "christmas_toggle_toast"}:
+    if fixture in {"login", "seasonal_login", "christmas_toggle_toast", "sign_in_observation"}:
         from accounts.views import RoleLoginView
         seasonal = fixture in {"seasonal_login", "christmas_toggle_toast"}
         with patch("django.utils.timezone.now", return_value=datetime(2026, 12, 31, 4, tzinfo=UTC)):
             response = RoleLoginView.as_view()(request)
             if seasonal:
                 response.context_data["christmas_login_default"] = True
+            elif fixture == "sign_in_observation":
+                response.context_data.update(
+                    christmas_login_default=False, observation_reference="synthetic-sign-in",
+                    observation_issuer="observer.example.invalid",
+                )
             document = response.render().content.decode("utf-8")
+        if fixture == "sign_in_observation":
+            # Mirror the browser's storage-available state without running the observer.
+            return document.replace('<div class="login-observation" hidden>', '<div class="login-observation">', 1)
         if seasonal:
             # Older templates applied this same preference via localStorage and inline JS.
             document = re.sub(r"<html\b[^>]*>", lambda match: _seasonal_root(match[0]), document, count=1)
         return document
-    if fixture in {"profile", "profile_avatar_shortcut", "admin_profile", "christmas_canopy"}:
+    if fixture in {"profile", "profile_avatar_shortcut", "admin_profile", "christmas_canopy", "device_location_offer"}:
         from accounts.forms import ProfileForm, ThemeForm
         from accounts.models import User
 
@@ -188,6 +196,8 @@ def _ui(snapshot, fixture):
         user = User(username="demo-viewer", first_name="Demo", last_name="Viewer", role="admin" if admin else "engineer",
                     **preferences)
         request.user = user
+        if fixture == "device_location_offer":
+            request.session = {"device_location_offer": True}
         if admin:
             from accounts.models import BackupSnapshot
             from accounts.recovery import EXCLUSIONS
@@ -203,6 +213,9 @@ def _ui(snapshot, fixture):
             document = render_to_string("accounts/profile_form.html", {
                 **context, "user": user, "form": form, "theme_form": ThemeForm(instance=user),
             }, request=request)
+        if fixture == "device_location_offer":
+            # Mirror the successful offer response without calling the API or geolocation.
+            return re.sub(r'(<section id="device-location-offer"[^>]*?) hidden>', r'\1>', document, count=1)
         if admin:
             # Match the active Personalization tab without running the page scripts.
             for class_name, attribute, info, selected in (

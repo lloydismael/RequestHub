@@ -306,6 +306,28 @@ class EvidenceSyncTests(TestCase):
 
 
 class ReleaseRecoveryTests(TestCase):
+    def test_device_location_draft_becomes_visible_with_packaged_screens(self):
+        from django.urls import reverse
+        from accounts.models import User
+        from hub.release_changelog import curated_manifests
+
+        Changelog.objects.all().delete()
+        release = next(data for data in curated_manifests() if data["version"] == "v61.8")
+        item, = release["commits"]
+        draft = sync_release({**release, "commits": [{**item, "comparisons": []}]})
+        self.assertFalse(draft.is_published)
+        self.client.force_login(User.objects.create_user(
+            username="release-reader", role=User.Roles.ENGINEER, must_change_password=False,
+        ))
+        with tempfile.TemporaryDirectory() as directory:
+            call_command("sync_release_changelog", manifest=str(Path(directory) / "missing.json"), stdout=StringIO())
+        draft.refresh_from_db()
+        self.assertTrue(draft.is_published)
+        with mock.patch("hub.changelog_views.timezone.localdate", return_value=draft.release_date):
+            response = self.client.get(reverse("hub:notifications"), {"tab": "changelogs"})
+        self.assertContains(response, 'alt="Before: Optional location sharing after sign-in')
+        self.assertContains(response, 'alt="After: Optional location sharing after sign-in')
+
     def test_recovery_respects_manual_holds_and_does_not_seed_unrelated_history(self):
         from hub.release_changelog import curated_manifests
 
@@ -329,11 +351,11 @@ class ReleaseRecoveryTests(TestCase):
         Changelog.objects.all().delete()
         Changelog.objects.create(title="Prior release", new_version="v61.0", release_date=date(2026, 11, 23),
                                  summary="Previously published", is_published=True)
-        versions = [f"v61.{patch}" for patch in range(1, 7)]
+        versions = [f"v61.{patch}" for patch in (*range(1, 7), 8)]
         releases = [data for data in curated_manifests() if data["version"] in versions]
         self.assertEqual([data["version"] for data in releases], versions)
         items = [item for data in releases for item in data["commits"]]
-        self.assertEqual(len({item["sha"] for item in items}), 15)
+        self.assertEqual(len({item["sha"] for item in items}), 16)
         self.assertFalse(missing_comparisons(items, require_all=True))
         draft = sync_release({**releases[0], "commits": [
             {**item, "comparisons": [], "capture_error": "Timed out"} for item in releases[0]["commits"]
@@ -341,7 +363,7 @@ class ReleaseRecoveryTests(TestCase):
         self.assertFalse(draft.is_published)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "manifest.json"
-            current = {**releases[-1], "version": "v61.7", "revision": "f" * 40, "commits": items}
+            current = {**releases[-1], "version": "v61.9", "revision": "f" * 40, "commits": items}
             path.write_text(json.dumps(current), encoding="utf-8")
             for _ in range(2):
                 call_command("sync_release_changelog", manifest=str(path), stdout=StringIO())

@@ -22,6 +22,7 @@ RECOVERY_RELEASES = {
     "v61.4": "063a828a73adf51821c87b4f887872cc481839b0",
     "v61.5": "2cd54e9f2fbc2d58f258ba9e4b76923d6b4be85b",
     "v61.6": "51e938b06d784ba29361f6948e30a27ca08bea62",
+    "v61.8": "003f42ce8beb718b631b2139711aa2fa75fde307",
 }
 
 
