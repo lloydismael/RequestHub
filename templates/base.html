@@ -65,6 +65,9 @@
     {% if assistant_widget.native_enabled %}
     <link rel="stylesheet" href="{% static 'css/assistant.css' %}?v=3">
     {% endif %}
+    {% if request.user.is_authenticated and not request.user.must_change_password and request.session.device_location_offer %}
+    <link rel="stylesheet" href="{% static 'css/device-location.css' %}">
+    {% endif %}
     {% block extra_head %}{% endblock %}
     <link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=1">
     {{ sqr_json_scripts }}
@@ -475,6 +478,32 @@
                 <div class="alert alert-{{ message.tags }} glass-card" role="alert">{{ message }}</div>
             {% endif %}
         {% endfor %}
+        {% if request.user.is_authenticated and not request.user.must_change_password and request.session.device_location_offer %}
+            <section id="device-location-offer" class="location-offer" aria-labelledby="location-question" hidden>
+                <div>
+                    <h2 id="location-question">Share your device location for this sign-in?</h2>
+                    <p id="location-terms">
+                        Share one reading or continue without sharing. Authorized Sign-In Logs viewers can see your coordinates, accuracy radius and capture time.
+                        {% if request.location_place_enabled and request.location_map_enabled %}
+                            They may also see a place name and a map pin.
+                        {% elif request.location_place_enabled %}
+                            They may also see a place name.
+                        {% elif request.location_map_enabled %}
+                            They may also see a map pin.
+                        {% endif %}
+                        Your reading is kept until the sign-in log is deleted, possibly indefinitely.
+                    </p>
+                    <p role="status" tabindex="-1"></p>
+                </div>
+                <div class="location-actions">
+                    <button type="button" data-choice="share" aria-describedby="location-terms">Share</button>
+                    <button type="button" data-choice="declined">Not now</button>
+                </div>
+            </section>
+            <script defer src="{% static 'js/device-location.js' %}" data-csrf="{{ csrf_token }}"
+                    data-offer="{% url 'accounts:device-location-offer' %}"
+                    data-complete="{% url 'accounts:device-location-complete' %}"></script>
+        {% endif %}
         {% block content %}{% endblock %}
             </div>
     </main>

@@ -104,6 +104,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "accounts.middleware.IdleTimeoutMiddleware",
+    "accounts.device_location.DeviceLocationMiddleware",
     "accounts.middleware.PasswordChangeRequiredMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -263,6 +264,9 @@ TRUSTED_PROXY_CIDRS = [
     if value.strip()
 ]
 SIGN_IN_CITY_DB = os.getenv("SIGN_IN_CITY_DB", "").strip()
+SIGN_IN_DEVICE_LOCATION_ENABLED = os.getenv("SIGN_IN_DEVICE_LOCATION_ENABLED", "").lower() == "true"
+SIGN_IN_PLACE_DB = os.getenv("SIGN_IN_PLACE_DB", "").strip()
+SIGN_IN_MAP_MBTILES = os.getenv("SIGN_IN_MAP_MBTILES", "").strip()
 SIGN_IN_OBSERVER_PRIVATE_KEY = os.getenv("SIGN_IN_OBSERVER_PRIVATE_KEY", "").strip()
 SIGN_IN_OBSERVER_ORIGINS = tuple(
     origin.strip() for origin in os.getenv("SIGN_IN_OBSERVER_ORIGINS", "").split(",") if origin.strip()

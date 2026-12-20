@@ -224,9 +224,10 @@ def _never_block_auth(handler):
     def wrapper(*args, **kwargs):
         try:
             with transaction.atomic():
-                handler(*args, **kwargs)
+                return handler(*args, **kwargs)
         except DatabaseError:
             logger.exception("Sign-in activity could not be recorded.")
+        return None
 
     return wrapper
 
@@ -237,7 +238,8 @@ def record_sign_in(sender, request, user, **kwargs):
     if not session_key:
         return
     start_idle_timeout(session_key, user)
-    _record_sign_in(request, user, session_key)
+    # The optional device-location offer is scoped to this exact committed row.
+    request._sign_in_log = _record_sign_in(request, user, session_key)
 
 
 @_never_block_auth
@@ -253,6 +255,7 @@ def _record_sign_in(request, user, session_key):
         **_request_details(request),
     )
     bind_attempt(request, log)
+    return log
 
 
 @receiver(user_login_failed)

@@ -1,0 +1,35 @@
+.location-offer:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    margin-block: 0 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--frost-line, #bdd0e8);
+    border-radius: 1rem;
+    color: var(--frost-ink, #152d4e);
+    background: var(--frost-panel, #f5f9ff);
+}
+.dark-mode .location-offer {
+    color: #f0f5ff;
+    background: #172941;
+    border-color: #48607e;
+}
+.location-offer > div:first-child { flex: 1 1 30rem; }
+.location-offer h2 { margin: 0; font-size: 1.05rem; font-weight: 700; color: inherit; }
+.location-offer p { margin: .35rem 0 0; font-size: .9rem; line-height: 1.5; color: inherit; }
+.location-offer p:empty { margin: 0; }
+.location-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .6rem; }
+.location-actions button {
+    min-height: 44px;
+    padding: .5rem 1.1rem;
+    font-weight: 600;
+    border-radius: .7rem;
+    border: 1px solid currentColor;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+.location-actions button:first-child { color: white; background: #0758c8; border-color: #0758c8; }
+.location-actions button:hover { text-decoration: underline; }
+.location-actions button:focus-visible { outline: 3px solid #338bff; outline-offset: 3px; }

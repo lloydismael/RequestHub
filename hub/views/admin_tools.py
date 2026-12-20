@@ -1,6 +1,7 @@
 """Administrative user, account, and changelog management."""
 
 import re
+from base64 import b64encode
 from typing import Any
 from urllib.parse import urlencode
 
@@ -12,12 +13,12 @@ from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import InvalidPage, Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Q, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.db.models.deletion import ProtectedError
 from django.forms import modelformset_factory
-from django.http import HttpRequest, HttpResponse, QueryDict
+from django.http import HttpRequest, HttpResponse, JsonResponse, QueryDict
 from django.middleware.csrf import get_token
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control, patch_vary_headers
@@ -25,7 +26,7 @@ from django.utils.crypto import get_random_string
 from django.views import View
 
 from accounts.forms import UserManagementForm
-from accounts.models import SignInLog, User
+from accounts.models import SignInDeviceLocation, SignInLog, User
 from accounts.sign_in_log import (
     SIGN_IN_STATUS_CHOICES,
     annotate_sign_in_logs,
@@ -40,6 +41,28 @@ from hub.mixins import AdminRequiredMixin, can_manage_user
 from hub.models import Account, Changelog, FormAnswerSet, FormDefinition
 
 _can_manage_user = can_manage_user
+
+
+class ActivityLocationView(AdminRequiredMixin, LoginRequiredMixin, View):
+    def get(self, request, pk):
+        from hub.offline_location import location_detail
+
+        reading = get_object_or_404(
+            SignInDeviceLocation, log_id=pk, log__outcome=SignInLog.Outcome.SIGNED_IN, status='captured',
+        )
+        latitude, longitude, accuracy = float(reading.latitude), float(reading.longitude), float(reading.accuracy)
+        detail = {}
+        if settings.SIGN_IN_PLACE_DB or settings.SIGN_IN_MAP_MBTILES:
+            detail = location_detail(latitude, longitude, accuracy)
+        response = JsonResponse({
+            'latitude': latitude, 'longitude': longitude, 'accuracy': accuracy,
+            'captured': timezone.localtime(reading.captured_at).strftime('%d %b %Y, %I:%M:%S %p PHT'),
+            'place': detail.get('place', ''), 'map_note': detail.get('map_note', ''),
+            'attribution': detail.get('attribution', ''),
+            'image': b64encode(detail['map_png']).decode('ascii') if detail.get('map_png') else '',
+        })
+        patch_cache_control(response, private=True, no_store=True)
+        return response
 
 
 class UserManagementView(AdminRequiredMixin, LoginRequiredMixin, View):
@@ -135,7 +158,10 @@ class UserManagementView(AdminRequiredMixin, LoginRequiredMixin, View):
             from hub.form_editor_views import catalog
 
             context["form_catalog"] = catalog()
-        return legacy_views.render(request, self.template_name, context)
+        response = legacy_views.render(request, self.template_name, context)
+        if active_tab == "activity":
+            patch_cache_control(response, private=True, no_store=True)
+        return response
 
     def _build_users_context(self, request: HttpRequest) -> dict[str, Any]:
         """Build the user directory page with editor forms only for manageable users."""
@@ -476,12 +502,21 @@ class UserManagementView(AdminRequiredMixin, LoginRequiredMixin, View):
         if status not in dict(SIGN_IN_STATUS_CHOICES):
             status = "all"
         logs = filter_sign_in_logs(SignInLog.objects.select_related("user"), query=query, status=status, now=now)
+        logs = logs.annotate(device_status=F('device_location__status'), device_deadline=F('device_location__expires_at'))
         paginator = Paginator(logs, 50)
         try:
             page_obj = paginator.page(self.request.GET.get("activity_page") or 1)
         except InvalidPage:
             page_obj = paginator.page(1)
         page_obj.object_list = annotate_sign_in_logs(page_obj.object_list, now)
+        for log in page_obj.object_list:
+            if log.device_status in {'pending', 'offered'}:
+                ended = log.signed_out_at or log.device_deadline <= now
+                log.device_label = 'No response received' if ended else 'Awaiting response'
+            elif log.device_status:
+                log.device_label = SignInDeviceLocation.Status(log.device_status).label
+            else:
+                log.device_label = 'Not collected'
         return {
             "activity_logs_page_obj": page_obj,
             "activity_query": query,

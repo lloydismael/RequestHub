@@ -1,0 +1,112 @@
+{
+  "fixture": "Disposable PostgreSQL, Chromium with reduced motion, synthetic sign-ins, mock position, synthetic boundaries and tiles. Expanded details via Enter; separate denial run. No user records or live geography.",
+  "before_source": "Saved pre-change templates and stylesheet, sharing off.",
+  "after_source": "Working tree with sharing enabled for synthetic sign-ins. Not a released comparison.",
+  "checkout_head": "1e1bc2390a58e22b5f0c7408e1e0a18bbb1ae0f8",
+  "before_source_sha256": {
+    "templates/base.html": "edd1aa79abc5b624afea3e5789f93c6c4fb82ffccfb88b2e5fa624cbd5dc0100",
+    "templates/hub/management.html": "8a323e2f45f075503032c18a02b2a4bb86aad0e6b015792b3a202c89cf35f660",
+    "static/hub/management.css": "affc04563cb36e28cbb7795d61ece979214c2363bfd81f79905a129864bc6325"
+  },
+  "after_source_sha256": {
+    "templates/base.html": "38ca725b2c62c075c2a7f71f4374f36c748cad2318390d7190daa706abdb97af",
+    "templates/hub/management.html": "4bf03bca6c1da7000fc9359c9b8e37889b04b73d8f8ed7b37b591a80f5a7f1af",
+    "static/hub/management.css": "c7b6b3eb3c15782402eb51da0144229e620637dfd7fa2ff210f7b273b90ae4af",
+    "static/js/device-location.js": "4a7c68429cff190c0bc45461b89e98892a37d4f663d17c26df6c692d353dd20c",
+    "static/css/device-location.css": "c98be052b687ce6284ecbe682f811cc9b9046db7c28d868772592823c30f8719",
+    "hub/offline_location.py": "8b7458559b7320eb3b0df7e586c8cefe56d65a1e220cb1bf3ab863a213d0b60e"
+  },
+  "images": [
+    {
+      "file": "desktop-after.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1350,
+        368
+      ],
+      "sha256": "2f90659f958361d44770177d90dcc17a8bf51e0abf92c45b6744aa3e2e81f1a5",
+      "bytes": 31902
+    },
+    {
+      "file": "desktop-before.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1350,
+        66
+      ],
+      "sha256": "0fb0d2d694ca960eb0bbbcfcc9c3b4615372c96889029dbbda7c4e7a12ce81f5",
+      "bytes": 7106
+    },
+    {
+      "file": "desktop-denied.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1350,
+        158
+      ],
+      "sha256": "5cef5790da60e8f36d8a8989ea48ca098ba0d8064373592698fa13f9c4293edc",
+      "bytes": 9934
+    },
+    {
+      "file": "phone-after.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        325,
+        540
+      ],
+      "sha256": "5d8b91ace51f468fc89e4d4cdf496b755d07d5e375d2088e9f5aa5ebd20353db",
+      "bytes": 23274
+    },
+    {
+      "file": "phone-before.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        325,
+        136
+      ],
+      "sha256": "b48e78e94fb6e5d790dfa0b0fb4442c6eb51d5a4761d6a1227aafb7f2c01ca4e",
+      "bytes": 8064
+    },
+    {
+      "file": "phone-denied.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        325,
+        230
+      ],
+      "sha256": "9fbf2f8b55eaaae93da24eead61226004e76aa68a2adbc6305b0ef50e2c7233b",
+      "bytes": 10678
+    },
+    {
+      "file": "prompt-after.webp",
+      "viewport": [
+        1400,
+        900
+      ],
+      "dimensions": [
+        1352,
+        103
+      ],
+      "sha256": "55738e7f15819c9a2046adad3b979c52122519d4e57f62654fe1843e2f2dff69",
+      "bytes": 14590
+    }
+  ]
+}
