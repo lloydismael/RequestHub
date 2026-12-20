@@ -837,6 +837,12 @@
     {% endif %}
 
     {% include "includes/idle_timeout.html" %}
+    {% if observation_issuer %}
+    <script src="{% static 'js/sign-in-observation.js' %}" defer data-csrf="{{ csrf_token }}"
+            data-observer="{{ observation_issuer }}{% url 'accounts:network-observation' %}"
+            data-challenge="{% url 'accounts:observation-challenge' %}"
+            data-complete="{% url 'accounts:observation-complete' %}"></script>
+    {% endif %}
     {% block page_scripts %}{% endblock %}
 </body>
 </html>

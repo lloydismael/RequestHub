@@ -123,6 +123,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "accounts.sign_in_observation.browser_context",
                 "hub.context_processors.notification_badges",
                 "hub.context_processors.assistant_widget",
             ],
@@ -262,6 +263,14 @@ TRUSTED_PROXY_CIDRS = [
     if value.strip()
 ]
 SIGN_IN_CITY_DB = os.getenv("SIGN_IN_CITY_DB", "").strip()
+SIGN_IN_OBSERVER_PRIVATE_KEY = os.getenv("SIGN_IN_OBSERVER_PRIVATE_KEY", "").strip()
+SIGN_IN_OBSERVER_ORIGINS = tuple(
+    origin.strip() for origin in os.getenv("SIGN_IN_OBSERVER_ORIGINS", "").split(",") if origin.strip()
+)
+SIGN_IN_F5_ENABLED = DEBUG and os.getenv("SIGN_IN_F5_ENABLED", "").lower() == "true"
+SIGN_IN_F5_ORIGIN = os.getenv("SIGN_IN_F5_ORIGIN", "").strip()
+SIGN_IN_F5_OBSERVER_URL = os.getenv("SIGN_IN_F5_OBSERVER_URL", "").strip()
+SIGN_IN_F5_PUBLIC_KEY = os.getenv("SIGN_IN_F5_PUBLIC_KEY", "").strip()
 
 # Session security: expire the session cookie when the browser is closed so
 # users must log in again after closing the tab/window. SERVER-SIDE age is

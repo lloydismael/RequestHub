@@ -112,6 +112,18 @@ This is a link-local address, not evidence of any particular user's public IP. T
 
 To disable enrichment, clear `SIGN_IN_CITY_DB` and restart workers. Clearing `TRUSTED_PROXY_CIDRS` disables forwarded address resolution; review the effect on shared sign-in quotas. Neither setting rewrites history.
 
+### Optional first-party observer for F5
+
+Ordinary Azure sign-ins still use the verified ingress chain and local City file above. They do not need the observer. Deploy `accounts.0037_signinlog_browser_estimate` after `0036` through the reviewed release migration process **before** running the new application. It adds optional browser address, location and observation time; no existing address is replaced or inferred.
+
+The observer is off by default. Activate only on an approved Request Hub HTTPS deployment after verifying the ingress, City database licence, privacy notice, retention of infrastructure logs and rate limits. Apply a deployment-wide limit at ingress before multi-worker use; the built-in observation counter allows 30 requests per resolved address per minute **per process** and is separate from login throttling. Exclude request headers and response bodies from diagnostic capture.
+
+- Set `DJANGO_PUBLIC_BASE_URL` to the canonical HTTPS origin, with no path. It must match the [F5 observer URL](local-development.md#optional-browser-network-estimate-in-workspace-f5). Leave `SIGN_IN_F5_ENABLED` off on Azure.
+- Set `SIGN_IN_OBSERVER_ORIGINS` to the exact approved browser origins, for example `http://127.0.0.1:8000`. Separate multiple entries with commas. No wildcard, global CORS rule, CSRF trust change or credentialed CORS is needed. Permit anonymous OPTIONS and GET for `/accounts/network-observation/` only, without redirects or response caching. Pass `Origin` and `X-Observation-Challenge` through unchanged.
+- Provision a dedicated Ed25519 signing pair through the approved secret-management process. Supply `SIGN_IN_OBSERVER_PRIVATE_KEY` only to the deployment as a slot-specific secret reference resolving to base64 of the raw 32-byte private key. Distribute only the matching base64 raw public key to F5. Do not reuse Django keys or commit key material. For rotation, disable F5 observation, rotate the deployment key, update the public key, restart and retest before re-enabling.
+
+Verify in isolated staging: an unchecked login makes no observer request; a checked attempt sends only a random challenge as application data, without credentials or referrer. A signed public IPv4/IPv6 result can include an offline approximate city. Missing City data leaves the IP visible. A non-public or unverifiable connection yields no estimate. Confirm both outcomes in Management and ensure authentication still works when the observer is unavailable. Disable F5 first, then clear the observer settings and restart to roll back without rewriting records.
+
 ## 4. Optional: Configure Startup Commands
 
 The image collects and compresses static files during the Docker build, using a build-only development configuration that does not persist into the running container. The image defaults `RUN_COLLECTSTATIC=false`; leave it disabled unless an operator deliberately needs to regenerate assets. Production should retain `RUN_MIGRATIONS=false` and use the controlled release migration step. The entrypoint then starts Gunicorn; no additional App Service startup command is required.

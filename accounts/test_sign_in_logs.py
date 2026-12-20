@@ -395,6 +395,28 @@ class SignInRecordingTests(TestCase):
         self.assertEqual(log.ip_address, "10.0.0.5")
         self.assertEqual(sign_in_status(log, timezone.now()), "failed")
 
+    def test_older_writer_can_insert_without_estimate_columns(self):
+        now = timezone.now()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO accounts_signinlog ("
+                "username, role, outcome, failure_reason, session_key, started_at, last_seen_at, "
+                "signed_out_at, end_reason, ip_address, ip_source, ip_location, user_agent, browser, "
+                "operating_system, device_type"
+                ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                [
+                    "legacy-writer", "engineer", "failed", "Invalid username or password", "", now,
+                    None, None, "", "203.0.113.7", "peer", "", "", "Firefox", "Linux", "Desktop",
+                ],
+            )
+
+        log = SignInLog.objects.get(username="legacy-writer")
+        self.assertEqual(log.ip_address, "203.0.113.7")
+        self.assertEqual(log.ip_source, SignInLog.IPSource.PEER)
+        self.assertEqual(log.browser_public_ip, "")
+        self.assertEqual(log.browser_ip_location, "")
+        self.assertIsNone(log.browser_observed_at)
+
     @override_settings(TRUSTED_PROXY_CIDRS=["169.254.129.1/32"], SIGN_IN_CITY_DB="test-city.mmdb")
     def test_forwarded_location_is_recorded_for_success_and_failure(self):
         with patch("accounts.sign_in_network._city_reader") as reader:
@@ -715,6 +737,47 @@ class ActivityLogsTabTests(TestCase):
         self.assertContains(response, "Client IP unavailable")
         self.assertContains(response, "Proxy only")
         self.assertContains(response, "Proxy address: 203.0.113.7")
+
+    def test_browser_estimate_is_shown_separately_from_the_connection(self):
+        self.live.browser_public_ip = "2001:db8:85a3::8a2e:370:7334"
+        self.live.browser_ip_location = "Cebu Estimate, Central Visayas, Philippines"
+        self.live.browser_observed_at = timezone.now()
+        self.live.save()
+
+        response = self._activity(activity_status="active")
+
+        self.assertContains(response, "10.0.0.9")
+        self.assertContains(response, "Browser public IP (F5 estimate)")
+        self.assertContains(response, "2001:db8:85a3::8a2e:370:7334")
+        self.assertContains(response, "Cebu Estimate, Central Visayas, Philippines")
+        self.assertContains(response, "Observed")
+        self.assertContains(response, "never replaces the connection address above")
+        self.assertContains(response, "does not identify a person or device")
+        history = self._activity(activity_status="failed")
+        self.assertNotContains(history, "Browser public IP (F5 estimate)")
+
+    def test_browser_estimate_without_a_city_keeps_the_public_ip(self):
+        self.live.browser_public_ip = "8.8.4.4"
+        self.live.browser_ip_location = ""
+        self.live.browser_observed_at = None
+        self.live.save()
+
+        response = self._activity(activity_status="active")
+
+        self.assertContains(response, "8.8.4.4")
+        self.assertContains(response, "Location not recorded")
+        self.assertContains(response, "Observation time not recorded")
+
+    def test_search_matches_saved_browser_estimate_address_and_location(self):
+        self.live.browser_public_ip = "198.51.100.44"
+        self.live.browser_ip_location = "Cebu Estimate, Central Visayas, Philippines"
+        self.live.browser_observed_at = timezone.now()
+        self.live.save()
+
+        for query in ("198.51.100.44", "Cebu Estimate"):
+            with self.subTest(query=query):
+                response = self._activity(activity_q=query)
+                self.assertEqual([row.pk for row in response.context["activity_logs_page_obj"].object_list], [self.live.pk])
 
     def test_summary_counts_active_sessions_and_recent_activity(self):
         summary = self._activity().context["activity_summary"]

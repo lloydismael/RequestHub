@@ -129,6 +129,21 @@
       {"file": "azure-ip-after.webp", "bytes": 54952, "sha256": "787e474553df06f56a1d42e9127b3d85720e228557f258a2916bc22841a5adac"}
     ]
   },
+  "f5_browser_observation": {
+    "source": "Offline Chromium and disposable PostgreSQL. Login: workspace before/after opt-in control. Management: cd06e8d template and stylesheet versus workspace, identical synthetic records. Documentation IP ranges and fixture city only; no deployed observer or real accounts.",
+    "viewports": {"login": [375, 900], "management": [1340, 1000]},
+    "crop": "Full mobile login and desktop Sign-In Logs card; first row expanded with Enter. Management overflow checked at 375, 844 and 1340 px.",
+    "comparisons": [
+      {"title": "Optional network estimate", "before_text": "Local sign-in had no option to include a public network estimate.", "after_text": "A separate checkbox offers an estimate for this attempt only, whether it succeeds or fails.", "before_image": "f5-consent-before.webp", "after_image": "f5-consent-after.webp"},
+      {"title": "Browser and connection details", "before_text": "A local sign-in showed only the connection to the development server.", "after_text": "Authorized viewers can search the separate browser estimate without losing the original connection address.", "before_image": "f5-estimate-before.webp", "after_image": "f5-estimate-after.webp"}
+    ],
+    "images": [
+      {"file": "f5-consent-before.webp", "bytes": 19606, "sha256": "dcf3f2e04b5795cfd826a683426a8544f06b9bc6cb9ebe51c4b171fd2af98a74"},
+      {"file": "f5-consent-after.webp", "bytes": 27532, "sha256": "da738b263bb6e6fb6eb56da0ec89b24c96242d6e5456cb388d16ea0e84a80011"},
+      {"file": "f5-estimate-before.webp", "bytes": 42080, "sha256": "2124ec476d45eba849104ae673bd4d42893e9aaa0f0c65e525317a05fb8f5fd4"},
+      {"file": "f5-estimate-after.webp", "bytes": 65382, "sha256": "cab192d72493107da0542c4988db03f9132911cfbaeb5e1b11f528ee715e8098"}
+    ]
+  },
   "limits": [
     "The original desktop and phone pairs use fixture text. The separate local_city_preview pair uses an offline database, not shipped here.",
     "Before images are reconstructed from the saved pre-change template/CSS snapshot, not a Git release revision.",

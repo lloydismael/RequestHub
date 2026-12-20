@@ -21,6 +21,7 @@ from django.utils import timezone
 from accounts.idle_timeout import start_idle_timeout
 from accounts.models import SignInLog, User
 from accounts.sign_in_network import approximate_location, network_summary, resolve_ip
+from accounts.sign_in_observation import bind_attempt
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ SIGN_IN_STATUS_CHOICES = (
 )
 SEARCH_FIELDS = (
     "username", "user__first_name", "user__last_name", "user__email",
-    "ip_address", "ip_location", "browser", "operating_system",
+    "ip_address", "ip_location", "browser_public_ip", "browser_ip_location", "browser", "operating_system",
 )
 _STATUS_PRESENTATION = {
     STATUS_ACTIVE: ("Active", "text-bg-success"),
@@ -242,7 +243,7 @@ def record_sign_in(sender, request, user, **kwargs):
 @_never_block_auth
 def _record_sign_in(request, user, session_key):
     now = timezone.now()
-    SignInLog.objects.create(
+    log = SignInLog.objects.create(
         user=user,
         username=user.get_username(),
         role=user.role,
@@ -251,6 +252,7 @@ def _record_sign_in(request, user, session_key):
         last_seen_at=now,
         **_request_details(request),
     )
+    bind_attempt(request, log)
 
 
 @receiver(user_login_failed)
@@ -259,13 +261,14 @@ def record_failed_sign_in(sender, credentials=None, request=None, **kwargs):
     if getattr(request, "_login_throttle_rejected", False):
         return
     username = str((credentials or {}).get("username") or "").strip()
-    SignInLog.objects.create(
+    log = SignInLog.objects.create(
         username=username[:150],
         outcome=SignInLog.Outcome.FAILED,
         failure_reason=INVALID_CREDENTIALS_REASON,
         started_at=timezone.now(),
         **_request_details(request),
     )
+    bind_attempt(request, log)
 
 
 @receiver(user_logged_out)

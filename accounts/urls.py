@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import observer, sign_in_observation
 from .recovery_views import (
     BackupDataView,
     DeletedRequestRecoveryView,
@@ -14,6 +15,9 @@ app_name = "accounts"
 
 urlpatterns = [
     path("profile/", ProfileUpdateView.as_view(), name="update"),
+    path("network-observation/", observer.observe, name="network-observation"),
+    path("network-observation/challenge/", sign_in_observation.challenge, name="observation-challenge"),
+    path("network-observation/complete/", sign_in_observation.complete, name="observation-complete"),
     path("sign-in/heartbeat/", SignInHeartbeatView.as_view(), name="sign-in-heartbeat"),
     path("media/<path:name>", StoredFileServeView.as_view(), name="media"),
     path("backup/", BackupDataView.as_view(), name="backup"),

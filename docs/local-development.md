@@ -53,6 +53,23 @@ In the local Management template, load `preview_locations`, use `{% network_loca
 
 Restart F5 after updating the launcher and local overlay. The launcher clears inherited `TRUSTED_PROXY_CIDRS` because the browser connects directly to the loopback server. Expect `127.0.0.1` or `::1` and **Localhost**, not an internet address. Verify [App Service forwarding](azure-app-service-deployment.md#sign-in-logs-client-address-and-approximate-location) in isolated staging, not by signing into a live-connected debugger.
 
+### Optional browser network estimate in workspace F5
+
+The normal sign-in address remains **Localhost**. With a compatible workspace and database through `accounts.0037_signinlog_browser_estimate`, an optional checkbox lets the browser add its own public network estimate to a new successful or failed attempt. The pinned template preview cannot enable collection. Never apply migrations through live debugging or test against the shared database.
+
+Configure the [first-party observer](azure-app-service-deployment.md#optional-first-party-observer-for-f5) first. For the isolated **Django: Request Hub** profile, put the following in the ignored `.env.local` and replace the example deployment and public key. For workspace auto-reload, provide these values in the debugger process environment before starting VS Code, not the live database `.env`. Keep `TRUSTED_PROXY_CIDRS` empty locally.
+
+```dotenv
+SIGN_IN_F5_ENABLED=true
+SIGN_IN_F5_ORIGIN=http://127.0.0.1:8000
+SIGN_IN_F5_OBSERVER_URL=https://observer.example
+SIGN_IN_F5_PUBLIC_KEY=<base64 of the deployment's raw 32-byte Ed25519 public key>
+```
+
+Restart F5 and open the exact configured origin. `localhost` and `127.0.0.1` are distinct origins. The checkbox starts unchecked for each attempt. If checked, the result page asks the deployment to observe the browser's connection, without sending login details. Authorized Management viewers can search the saved estimate and see its observation time alongside the original address. A shared gateway, VPN or browser proxy can affect the estimate. It is not a device location.
+
+No JavaScript, a blocked request, a required account redirect, a closed tab, a process restart or a missed 60-second window can leave the estimate blank. The login result is unaffected. The local workflow uses a single-process transient cache. No background tracking or historical update runs. Set `SIGN_IN_F5_ENABLED=false` and restart to stop offering the option. Existing estimates follow the sign-in log's retention and access rules.
+
 ## Configure an isolated development database (optional)
 
 Use any PostgreSQL instance listening on loopback with the required development database and user. On Windows with Docker Desktop, start the existing development container with `docker start request-hub-vscode-postgres`. For a fresh Docker setup, choose a local-only password and run the following once:

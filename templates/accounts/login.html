@@ -4,6 +4,9 @@
 {% block html_class %}{% if christmas_login_default %}login-christmas{% endif %}{% endblock %}
 {% block body_class %}page-login{% endblock %}
 {% block extra_head %}
+{% if observation_reference and observation_issuer %}
+<link rel="stylesheet" href="{% static 'css/sign-in-observation.css' %}">
+{% endif %}
 {% if christmas_login_enabled %}
 {% if not request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/christmas-theme.css' %}?v=18">
 <link rel="preload" as="image" href="{% static 'images/christmas-santa-sleigh.svg' %}">{% endif %}
@@ -90,6 +93,16 @@
                     {% endif %}
                 </div>
             </div>
+            {% if observation_reference and observation_issuer %}
+            <div class="login-observation" hidden>
+                <input type="hidden" name="observation_reference" value="{{ observation_reference }}">
+                <label>
+                    <input type="checkbox" name="include_browser_ip" autocomplete="off" aria-describedby="observation-notice">
+                    Include my browser’s public IP and approximate location in this sign-in log.
+                </label>
+                <p id="observation-notice">After success or failure, your browser will contact {{ observation_issuer }}. Authorized Management viewers can see the estimate.</p>
+            </div>
+            {% endif %}
             <button type="submit" class="login-card__submit lg-enter" data-lg-delay="0.34">Sign in{% if christmas_login_enabled %}<i class="bi bi-arrow-right login-card__submit-arrow xmas-only" aria-hidden="true"></i>{% endif %}</button>
         </form>
         <p class="login-card__footer lg-enter" data-lg-delay="0.4">Developed by ESG 2026</p>

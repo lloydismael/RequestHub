@@ -334,6 +334,42 @@ body.management-page .mgmt-card-footer .mgmt-pagination .mgmt-page-btn { border-
     white-space: normal;
 }
 .mgmt-network-info span { font-weight: 600; }
+.mgmt-browser-estimate {
+    display: block;
+    margin-top: .4rem;
+    padding-top: .4rem;
+    border-top: 1px dashed var(--frost-line);
+}
+.mgmt-estimate-label {
+    display: block;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: var(--frost-muted);
+}
+.mgmt-estimate-ip { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.mgmt-estimate-location, .mgmt-estimate-time {
+    display: block;
+    color: var(--frost-muted);
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+.mgmt-estimate-location i { margin-right: .2rem; color: var(--frost-blue); }
+.mgmt-browser-detail {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr 2fr;
+    gap: 1rem;
+    margin-top: .75rem;
+    padding: .75rem 0 0 1rem;
+    border-left: 3px solid var(--frost-amber);
+    font-size: .875rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.mgmt-browser-detail span { display: block; color: var(--frost-muted); font-size: .8rem; font-weight: 600; }
+.mgmt-browser-detail p { grid-column: 1 / -1; color: var(--frost-muted); font-size: .8rem; }
+.mgmt-browser-detail .font-monospace { color: var(--frost-ink); }
 
 @media (max-width: 1180px) {
     .management-header .mgmt-tabs { order: 1; flex: 1 0 100%; justify-content: center; }
@@ -392,6 +428,7 @@ body.management-page .mgmt-card-footer .mgmt-pagination .mgmt-page-btn { border-
     .mgmt-network-detail:not([hidden]), .mgmt-network-detail td { display: block; }
     .mgmt-network-info { grid-template-columns: 1fr 1fr; gap: .6rem; }
     .mgmt-network-info p { grid-column: 1 / -1; }
+    .mgmt-browser-detail { grid-template-columns: 1fr 1fr; gap: .6rem; }
     #accounts-pane .mgmt-row { grid-template-columns: minmax(0, 1fr) auto auto; }
     #accounts-pane .mgmt-identity { grid-column: span 1; }
 }
@@ -414,6 +451,7 @@ body.management-page .mgmt-card-footer .mgmt-pagination .mgmt-page-btn { border-
     .mgmt-summary dd { font-size: 1.25rem; }
     .mgmt-table .mgmt-row,
     #accounts-pane .mgmt-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: .875rem; }
+    .mgmt-browser-detail { grid-template-columns: 1fr; }
     #accounts-pane .mgmt-identity, #users-pane td[data-label="Email"] { grid-column: 1 / -1; }
     .mgmt-actions > div { gap: .25rem !important; }
     #activity-pane .mgmt-toolbar > .d-flex { flex: 1 1 100%; order: 3; }
