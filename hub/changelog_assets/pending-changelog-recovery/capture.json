@@ -1,0 +1,36 @@
+{
+  "base_head": "cd06e8df696683b15904550874a3be883cccccbd",
+  "capture": "Offline Chromium; measured technical reports from an authenticated Django Notifications response, not production screenshots. In-memory SQLite, six synthetic timed-out system drafts and one published baseline. No live data. Working tree only, not release evidence.",
+  "comparison": {
+    "title": "Changelog recovery in Notifications",
+    "before_text": "Only the baseline entry was visible with six incomplete system drafts.",
+    "after_text": "Each of the six releases was visible once after two syncs.",
+    "before_image": "before.png",
+    "after_image": "after.png",
+    "evidence_kind": "report"
+  },
+  "measurements": {
+    "before": {
+      "visible": [
+        "v61.0"
+      ],
+      "missing_changes": 15,
+      "pairs": 0,
+      "sha256": "fee0ff7346ccf867a67cdfe68dab96baf6066d869237c8e7be123430aa4c415f"
+    },
+    "after": {
+      "visible": [
+        "v61.6",
+        "v61.5",
+        "v61.4",
+        "v61.3",
+        "v61.2",
+        "v61.1",
+        "v61.0"
+      ],
+      "missing_changes": 0,
+      "pairs": 27,
+      "sha256": "2b34bd5b4637b24bf15f21704e285146825d92c1cd09d692af90531a0b36bc85"
+    }
+  }
+}

@@ -208,7 +208,7 @@ def _enrich_previous_releases(manifest: dict):
             _enrich_release({**manifest, "version": entry.new_version, "revision": entry.release_sha, "commits": matches})
 
 
-def sync_release(manifest: dict) -> Changelog | None:
+def sync_release(manifest: dict, *, previous_version: str | None = None) -> Changelog | None:
     manifest = validate_manifest(manifest)
     revision = manifest["revision"]
     inserting = False
@@ -227,7 +227,7 @@ def sync_release(manifest: dict) -> Changelog | None:
                 return None
             version = manifest["version"]
             release_date = datetime.fromisoformat(manifest["generated_at"]).astimezone(MANILA_TZ).date()
-            previous = (
+            previous = previous_version or (
                 Changelog.objects.filter(release_date__lte=release_date)
                 .exclude(new_version=version)
                 .values_list("new_version", flat=True)

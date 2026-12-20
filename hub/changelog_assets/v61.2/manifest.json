@@ -1,0 +1,96 @@
+{
+  "version": "v61.2",
+  "revision": "f00b0b3a110021a8efe4485b626916355c75f985",
+  "generated_at": "2026-12-12T05:02:46+00:00",
+  "commits": [
+    {
+      "sha": "12f15afa7e25b4dc1951da5ccec826506111b4e1",
+      "type": "fixed",
+      "title": "Update Django to 6.1.4",
+      "parent_sha": "217de3caf5e08c8c102a1f892efa1b0a576ba81c",
+      "requires_comparison": true,
+      "before_text": "The previous Django version was affected by seven runtime advisories.",
+      "after_text": "The runtime and related dependency pins now use Django 6.1.4.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.2/01-01-before.webp",
+          "after_image": "v61.2/01-01-after.webp",
+          "before_revision": "217de3caf5e08c8c102a1f892efa1b0a576ba81c",
+          "after_revision": "12f15afa7e25b4dc1951da5ccec826506111b4e1",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    },
+    {
+      "sha": "217de3caf5e08c8c102a1f892efa1b0a576ba81c",
+      "type": "maintenance",
+      "title": "Document tooling and On Hold verification",
+      "parent_sha": "7e85d3c3c802ab41cea6edfb4c4585fe32b9af71",
+      "requires_comparison": true,
+      "before_text": "The tooling lock and request access changes needed verification records.",
+      "after_text": "The documentation records the lock and On Hold checks.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.2/02-01-before.webp",
+          "after_image": "v61.2/02-01-after.webp",
+          "before_revision": "7e85d3c3c802ab41cea6edfb4c4585fe32b9af71",
+          "after_revision": "217de3caf5e08c8c102a1f892efa1b0a576ba81c",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    },
+    {
+      "sha": "7e85d3c3c802ab41cea6edfb4c4585fe32b9af71",
+      "type": "fixed",
+      "title": "Keep On Hold requests read-only",
+      "parent_sha": "1f80e3104480d4559c037a8f336a86cfb9e27e01",
+      "requires_comparison": true,
+      "before_text": "On Hold requests and activity log deletion needed consistent permission checks.",
+      "after_text": "On Hold access is read-only. The app checks permissions before deleting activity records.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.2/03-01-before.webp",
+          "after_image": "v61.2/03-01-after.webp",
+          "before_revision": "1f80e3104480d4559c037a8f336a86cfb9e27e01",
+          "after_revision": "7e85d3c3c802ab41cea6edfb4c4585fe32b9af71",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    },
+    {
+      "sha": "1f80e3104480d4559c037a8f336a86cfb9e27e01",
+      "type": "fixed",
+      "title": "Update file locking and changelog capture",
+      "parent_sha": "6d0ae2f98ca6436d457ec6c2c7ac9d76a746a62f",
+      "requires_comparison": true,
+      "before_text": "The capture tools parsed HTML with regular expressions and used the prior filelock version.",
+      "after_text": "HTML parsing uses a parser, and the dependency locks and checks were updated.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.2/04-01-before.webp",
+          "after_image": "v61.2/04-01-after.webp",
+          "before_revision": "6d0ae2f98ca6436d457ec6c2c7ac9d76a746a62f",
+          "after_revision": "1f80e3104480d4559c037a8f336a86cfb9e27e01",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

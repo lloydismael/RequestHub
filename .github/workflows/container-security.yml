@@ -111,7 +111,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     continue-on-error: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out trusted master commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -140,7 +140,7 @@ jobs:
 
       - name: Generate release changelog manifest
         id: changelog_manifest
-        run: python -m hub.release_changelog --version next --revision "$GITHUB_SHA"
+        run: python -m hub.release_changelog --version next --revision "$GITHUB_SHA" --capture-window
 
       - name: Restore Chromium cache
         id: browser_cache
@@ -163,19 +163,24 @@ jobs:
       - name: Capture release changelog screenshots
         if: steps.changelog_manifest.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 14
         env:
           CAPTURE_SETUP_OUTCOME: ${{ steps.capture_tools.outcome }}
         run: |
-          export CAPTURE_FAILURE_REASON="Capture did not complete; retry automatic capture or add evidence in Management."
           if [ "$CAPTURE_SETUP_OUTCOME" = "success" ]; then
-            if python scripts/capture_release_changelog.py --prepare-assets; then
-              if ! timeout 8m python scripts/capture_release_changelog.py; then
-                echo "::warning::Some changelog screenshots could not be captured; deployment continues."
+            assets_ready=false
+            for attempt in 1 2 3; do
+              if [ "$assets_ready" = false ]; then
+                if ! timeout 30s python scripts/capture_release_changelog.py --prepare-assets; then
+                  export CAPTURE_FAILURE_REASON="Offline screenshot assets could not be prepared; retry capture."
+                  continue
+                fi
+                assets_ready=true
+                export CAPTURE_FAILURE_REASON="Capture did not complete; retry automatic capture or add evidence in Management."
               fi
-            else
-              export CAPTURE_FAILURE_REASON="Offline screenshot assets could not be prepared; retry capture."
-            fi
+              if timeout -k 10s 4m python scripts/capture_release_changelog.py; then break; fi
+              echo "::warning::Capture attempt $attempt incomplete; saved comparisons are retained."
+            done
           else
             export CAPTURE_FAILURE_REASON="Screenshot capture tools could not be installed; retry capture."
           fi
@@ -209,9 +214,11 @@ jobs:
       - name: Package exact-run screenshot evidence
         if: ${{ !cancelled() && steps.changelog_manifest.outcome == 'success' }}
         run: |
-          python scripts/release_evidence.py export --bundle "$RUNNER_TEMP/release-evidence" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           mkdir -p hub/changelog_assets/automatic
           cp hub/release_changelog_manifest.json hub/changelog_assets/automatic/manifest.json
+          # Restore the full authoritative history for exact-run validation and draft enrichment.
+          python -m hub.release_changelog --version next --revision "$GITHUB_SHA"
+          python scripts/release_evidence.py export --bundle "$RUNNER_TEMP/release-evidence" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
 
       - name: Retain changelog capture evidence
         if: ${{ !cancelled() && steps.changelog_manifest.outcome == 'success' }}

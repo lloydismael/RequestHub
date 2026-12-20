@@ -1,0 +1,52 @@
+{
+  "version": "v61.5",
+  "revision": "2cd54e9f2fbc2d58f258ba9e4b76923d6b4be85b",
+  "generated_at": "2026-12-19T20:32:05+00:00",
+  "commits": [
+    {
+      "sha": "cb6c28844caa71663acc8144e80c8e27e6f6b9eb",
+      "type": "new",
+      "title": "Prepare upload quarantine and improve release checks",
+      "parent_sha": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+      "requires_comparison": true,
+      "before_text": "Uploads needed a staged review path. Release checks and the activity and sign-in views also needed updates.",
+      "after_text": "The app includes quarantine storage, worker and migration support, revised release checks, activity and sign-in changes, seasonal rendering updates, tests and deployment guidance. Quarantine availability depends on configuration.",
+      "comparisons": [
+        {
+          "title": "Seasonal sign-in in dark mode — desktop",
+          "before_text": "The previous seasonal sign-in screen at the same size and appearance.",
+          "after_text": "The revised seasonal rendering at this viewport. This still does not demonstrate motion or the upload controls.",
+          "before_image": "v61.5/01-01-before.webp",
+          "after_image": "v61.5/01-01-after.webp",
+          "before_revision": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+          "after_revision": "cb6c28844caa71663acc8144e80c8e27e6f6b9eb",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Only the seasonal decoration scripts rendered a fixed dark-mode frame.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Seasonal sign-in in light mode — phone",
+          "before_text": "The previous seasonal sign-in screen at the same size and appearance.",
+          "after_text": "The revised seasonal rendering at this viewport. This still does not demonstrate motion or the upload controls.",
+          "before_image": "v61.5/01-02-before.webp",
+          "after_image": "v61.5/01-02-after.webp",
+          "before_revision": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+          "after_revision": "cb6c28844caa71663acc8144e80c8e27e6f6b9eb",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Only the seasonal decoration scripts rendered the light appearance, where the snowfall advanced past its first frame.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Upload quarantine and release checks",
+          "before_text": "Selected workflow and quarantine files before the update.",
+          "after_text": "Files supporting staged upload checks and the updated production workflow. This report does not show whether quarantine is enabled.",
+          "before_image": "v61.5/01-03-before.webp",
+          "after_image": "v61.5/01-03-after.webp",
+          "before_revision": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+          "after_revision": "cb6c28844caa71663acc8144e80c8e27e6f6b9eb",
+          "capture_note": "Packaged report capture, recipe release-and-quarantine. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

@@ -1,0 +1,52 @@
+{
+  "version": "v61.3",
+  "revision": "70dbec4222edd52564f7182432e9c04f11db2df0",
+  "generated_at": "2026-12-16T03:37:21+00:00",
+  "commits": [
+    {
+      "sha": "2b4187547d41dab378f1bf85f13ca2af152a43fc",
+      "type": "improved",
+      "title": "Require positive SSE manhours for SQR submissions",
+      "parent_sha": "a6d8a7ecb458562d5d701d89c167e1e9b10c72d6",
+      "requires_comparison": true,
+      "before_text": "SQR submissions could omit SSE manhours.",
+      "after_text": "The form requires a value greater than zero. Validation, tests and the submission guide reflect the rule.",
+      "comparisons": [
+        {
+          "title": "SQR submission - SSE Manhrs validation",
+          "before_text": "Submitting the synthetic SQR form with SSE Manhrs empty showed no manhours validation message.",
+          "after_text": "The same empty SSE Manhrs value now shows the required-manhours error and the form-level alert.",
+          "before_image": "v61.3/01-01-before.webp",
+          "after_image": "v61.3/01-01-after.webp",
+          "before_revision": "a6d8a7ecb458562d5d701d89c167e1e9b10c72d6",
+          "after_revision": "2b4187547d41dab378f1bf85f13ca2af152a43fc",
+          "capture_note": "Synthetic SQR submission form rendered from exact Git snapshots with the New Submission dialog revealed. Same synthetic engineer, request, approver, and field values before and after; local pinned Bootstrap and icon font; page scripts and external traffic blocked. The form was validated with the historical form class, so the manhours error is real; no live database or network is used. Model-level constraint checks were skipped because the fixture has no database.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "a6d8a7ecb458562d5d701d89c167e1e9b10c72d6",
+      "type": "improved",
+      "title": "Document architecture and tool design practices",
+      "parent_sha": "12f15afa7e25b4dc1951da5ccec826506111b4e1",
+      "requires_comparison": true,
+      "before_text": "The repository lacked guidance on simplifying the architecture and designing tools.",
+      "after_text": "The new documentation describes design decisions and practices for keeping tools focused.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.3/02-01-before.webp",
+          "after_image": "v61.3/02-01-after.webp",
+          "before_revision": "12f15afa7e25b4dc1951da5ccec826506111b4e1",
+          "after_revision": "a6d8a7ecb458562d5d701d89c167e1e9b10c72d6",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

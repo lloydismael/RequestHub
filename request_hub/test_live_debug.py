@@ -114,8 +114,12 @@ class LiveDebugTests(TestCase):
         ):
             sys.modules.pop("request_hub", None)
             os.environ["TRUSTED_PROXY_CIDRS"] = "127.0.0.1"
+            os.environ["SIGN_IN_F5_ENABLED"] = "true"
+            os.environ["SIGN_IN_OBSERVER_PRIVATE_KEY"] = "not-for-f5"
             self.launcher.main()
             self.assertEqual(os.environ["TRUSTED_PROXY_CIDRS"], "")
+            self.assertEqual(os.environ["SIGN_IN_F5_ENABLED"], "false")
+            self.assertEqual(os.environ["SIGN_IN_OBSERVER_PRIVATE_KEY"], "")
             self.assertEqual(Path(sys.path[0]), snapshot)
             self.assertEqual(os.environ["APP_REVISION"], revision)
             self.assertEqual(os.environ["DB_HOST"], "example.postgres.database.azure.com")

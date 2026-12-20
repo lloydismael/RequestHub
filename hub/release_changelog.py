@@ -14,6 +14,8 @@ from pathlib import Path
 
 GROUPS = (("new", "New"), ("improved", "Improved"), ("fixed", "Fixed"), ("maintenance", "Maintenance"))
 BASELINE = "a0f37126304c245797c346abf2df664e25fa5310"
+# Last published release before the capture backlog. The release manifest still starts at v55.1.
+CAPTURE_BASELINE = "2f15e39a4c875c62429d2ba848e6e21c47897e0b"
 EVIDENCE_POLICY = "all_changes"
 MANIFEST_PATH = Path(__file__).with_name("release_changelog_manifest.json")
 ASSET_DIR = Path(__file__).with_name("changelog_assets")
@@ -247,6 +249,13 @@ def _git(repo, *args, ok=(0,)):
     return result
 
 
+def capture_window(manifest, repo="."):
+    revision = manifest["revision"]
+    _git(repo, "merge-base", "--is-ancestor", CAPTURE_BASELINE, revision)
+    active = set(_git(repo, "rev-list", "--no-merges", f"{CAPTURE_BASELINE}..{revision}").stdout.splitlines())
+    return [item for item in manifest["commits"] if item["sha"] in active]
+
+
 def build_manifest(version, revision, repo=".", baseline=BASELINE, now=None):
     sha = _git(repo, "rev-parse", "--verify", f"{revision}^{{commit}}").stdout.strip()
     ancestor = _git(repo, "merge-base", "--is-ancestor", baseline, sha, ok=(0, 1, 128))
@@ -306,7 +315,9 @@ def main(argv=None):
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output", default=os.fspath(MANIFEST_PATH))
     parser.add_argument("--repo", default=".")
-    parser.add_argument("--baseline", default=BASELINE)
+    baseline = parser.add_mutually_exclusive_group()
+    baseline.add_argument("--baseline", default=BASELINE)
+    baseline.add_argument("--capture-window", dest="baseline", action="store_const", const=CAPTURE_BASELINE)
     args = parser.parse_args(argv)
     try:
         manifest = build_manifest(args.version, args.revision, args.repo, args.baseline)

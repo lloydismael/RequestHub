@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import RedirectView, UpdateView
 
+from accounts import sign_in_observation
 from accounts.idle_timeout import (
     ACTIVITY_HEADER,
     IDLE_LOGOUT_REASON,
@@ -176,8 +177,17 @@ class RoleLoginView(LoginView):
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
+    def post(self, request, *args, **kwargs):
+        request._observe_login = (
+            request.POST.get('include_browser_ip') == 'on' and sign_in_observation.eligible(request)
+        )
+        response = super().post(request, *args, **kwargs)
+        return sign_in_observation.attach_marker(request, response)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        if sign_in_observation.eligible(self.request):
+            context['observation_reference'] = sign_in_observation.form_reference()
         context["login_asset_profile"] = True
         context["christmas_login_enabled"] = getattr(settings, "CHRISTMAS_LOGIN_THEME_ENABLED", False)
         context["christmas_login_default"] = context["christmas_login_enabled"] and User.christmas_default_active()

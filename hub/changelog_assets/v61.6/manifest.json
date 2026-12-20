@@ -1,0 +1,30 @@
+{
+  "version": "v61.6",
+  "revision": "51e938b06d784ba29361f6948e30a27ca08bea62",
+  "generated_at": "2026-12-19T20:54:05+00:00",
+  "commits": [
+    {
+      "sha": "cd06e8df696683b15904550874a3be883cccccbd",
+      "type": "fixed",
+      "title": "Make the pip lock visible to Dependabot",
+      "parent_sha": "bc079deedd3170168544a6593d4d8bf9abc29e25",
+      "requires_comparison": true,
+      "before_text": "Dependency updates could miss the runtime lock referenced by the capture and evidence inputs.",
+      "after_text": "The runtime lock uses a discoverable filename. Build, automation, tests and documentation use that name.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.6/01-01-before.webp",
+          "after_image": "v61.6/01-01-after.webp",
+          "before_revision": "bc079deedd3170168544a6593d4d8bf9abc29e25",
+          "after_revision": "cd06e8df696683b15904550874a3be883cccccbd",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

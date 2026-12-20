@@ -20,6 +20,7 @@ from capture_release_changelog import (
     _screenshot,
     _select_recipe,
     _snapshot,
+    _write_manifest,
     capture_manifest,
     load_recipes,
     main,
@@ -27,7 +28,7 @@ from capture_release_changelog import (
 )
 from PIL import Image, ImageChops
 
-from hub.release_changelog import build_manifest
+from hub.release_changelog import ManifestError, build_manifest, validate_manifest
 
 
 def git(repo: Path | str, *args: str) -> str:
@@ -391,6 +392,48 @@ class CaptureTests(unittest.TestCase):
         result = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertIn("setup failed", result["commits"][0]["capture_error"])
 
+    def test_interrupted_capture_keeps_completed_comparisons_and_resumes_missing_work(self):
+        self.document.write_text("# Export\n\nExport is available from the dashboard with filters.\n", encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-m", "docs: refine export guide")
+        manifest = build_manifest("v1", "HEAD", self.repo, baseline=self.before)
+        self.assertEqual(len(manifest["commits"]), 2)
+        manifest_path = self.repo / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        from capture_release_changelog import _capture_change as capture_change
+        calls = []
+
+        def interrupted(browser, repo, item, recipe, assets, vendor_dir):
+            calls.append(item["sha"])
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            return capture_change(browser, repo, item, recipe, assets, vendor_dir)
+
+        with patch("capture_release_changelog._capture_change", side_effect=interrupted):
+            with self.assertRaises(KeyboardInterrupt):
+                main(["--manifest", str(manifest_path), "--repo", str(self.repo), "--recipes", str(self.recipes_path)])
+        saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(saved, validate_manifest(saved))
+        self.assertTrue(saved["commits"][0]["comparisons"])
+        self.assertFalse(saved["commits"][1].get("comparisons"))
+        self.assertEqual(list(self.repo.glob("*.json.tmp")), [])
+
+        with patch("capture_release_changelog._capture_change", wraps=capture_change) as resumed:
+            status = main(["--manifest", str(manifest_path), "--repo", str(self.repo), "--recipes", str(self.recipes_path)])
+        self.assertEqual(status, 0)
+        self.assertEqual(resumed.call_count, 1)
+        final = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual([bool(item.get("comparisons")) for item in final["commits"]], [True, True])
+        self.assertEqual(final["commits"][0]["comparisons"], saved["commits"][0]["comparisons"])
+
+    def test_manifest_write_rejects_invalid_state_without_replacing(self):
+        manifest_path = self.repo / "manifest.json"
+        manifest_path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with self.assertRaises(ManifestError):
+            _write_manifest(manifest_path, {**self.manifest, "revision": "not-a-full-sha"})
+        self.assertEqual(json.loads(manifest_path.read_text(encoding="utf-8")), self.manifest)
+        self.assertEqual(list(self.repo.glob("*.json.tmp")), [])
+
     def test_changed_recipe_invalidates_automatic_cached_evidence(self):
         result, failures = capture_manifest(self.manifest, self.repo, self.recipes_path)
         self.assertEqual(failures, [])
@@ -662,14 +705,19 @@ class HistoricalSceneTests(unittest.TestCase):
     def test_profile_photo_label_enhancement_preserves_avatar_shortcut(self):
         from playwright.sync_api import sync_playwright
 
-        document = _render(ROOT, {"kind": "ui", "fixture": "profile_avatar_shortcut"})
+        # The v61.4 redesign replaced this label shortcut with a scripted button.
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        snapshot = Path(temporary.name)
+        _snapshot(ROOT, "7d718655c59da948d844de6773c7a840d84f332c^", snapshot)
+        document = _render(snapshot, {"kind": "ui", "fixture": "profile_avatar_shortcut"})
         csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">"
         with sync_playwright() as playwright, playwright.chromium.launch() as browser:
             page = browser.new_page()
             page.route("**/*", lambda route: route.abort())
             page.set_content(document.replace("<head>", f"<head>{csp}", 1))
             page.add_style_tag(content=".profile-hero__avatar-edit { display: inline-block; padding: 10px; }")
-            _enhance_profile_avatar(page, ROOT)
+            _enhance_profile_avatar(page, snapshot)
 
             shortcut = page.locator(".profile-hero__avatar-edit")
             self.assertEqual(shortcut.locator(".bi-camera-fill").count(), 1, "Form enhancement removed the camera icon")
@@ -814,8 +862,8 @@ class HistoricalSceneTests(unittest.TestCase):
         self.assertNotIn('id="monitoring-pane"', before)
         self.assertIn('id="monitoring-pane"', after)
         self.assertIn('id="monitoring-tab"', after)
-        self.assertIn("Database server utilization", after)
-        self.assertIn("Waiting for live data", after)
+        self.assertIn("Database utilization", after)
+        self.assertIn('data-mon="platform-chart-empty">Waiting for samples', after)
 
     @unittest.skipUnless(os.environ.get("CHANGELOG_CAPTURE_VENDOR_DIR"), "Prepare offline vendor assets to exercise UI scenes.")
     def test_historical_ui_fixtures_render_without_application_database(self):

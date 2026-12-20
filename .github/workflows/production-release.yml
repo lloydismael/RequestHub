@@ -140,6 +140,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       digest: ${{ steps.push.outputs.digest }}
       binding: ${{ steps.bind.outputs.binding }}
+      missing_changes: ${{ steps.changelog_status.outputs.missing_changes }}
       revision: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Reject superseded release
@@ -235,6 +236,24 @@ jobs:
           UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           python scripts/release_evidence.py import --bundle "$RUNNER_TEMP/release-evidence" --run-id "$UPSTREAM_RUN_ID" --run-attempt "$UPSTREAM_RUN_ATTEMPT"
+
+      - name: Check imported changelog evidence
+        id: changelog_status
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from hub.release_changelog import MANIFEST_PATH, capture_window, missing_comparisons, validate_manifest
+
+          manifest = validate_manifest(json.loads(MANIFEST_PATH.read_text(encoding="utf-8")))
+          pending = [item["sha"][:12] for item in capture_window(manifest)
+                     if missing_comparisons([item], require_all=True)]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"missing_changes={len(pending)}", file=output)
+          if pending:
+              print("::warning::Missing imported changelog evidence: " + ", ".join(pending))
+          PY
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -361,6 +380,23 @@ jobs:
           path: ${{ runner.temp }}/release-bundle/
           if-no-files-found: error
           retention-days: 30
+
+  changelog-publication:
+    name: Check changelog publication readiness
+    needs: release-image
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Report exhausted changelog retries
+        env:
+          MISSING_CHANGES: ${{ needs.release-image.outputs.missing_changes }}
+          RELEASE_VERSION: ${{ needs.release-image.outputs.version }}
+        run: |
+          if [ "$MISSING_CHANGES" != 0 ]; then
+            echo "::error::$RELEASE_VERSION: ${MISSING_CHANGES:-unknown} changes still need evidence. Inspect the import and upstream capture logs. Incomplete notes remain drafts; deployment continues."
+            exit 1
+          fi
 
   deploy-production:
     name: Migrate and update production image
