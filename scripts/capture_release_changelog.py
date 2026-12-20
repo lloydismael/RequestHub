@@ -107,7 +107,8 @@ def load_recipes(path):
                 if source.suffix.lower() not in {".md", ".txt", ".rst"} or not isinstance(scene.get("heading"), str) or not scene["heading"].strip():
                     raise CaptureError("Documentation capture needs a selected text section.")
             elif scene.get("fixture") not in ({
-                "login", "seasonal_login", "profile", "profile_avatar_shortcut", "admin_profile", "changelog",
+                "login", "seasonal_login", "sign_in_observation", "device_location_offer",
+                "profile", "profile_avatar_shortcut", "admin_profile", "changelog",
                 "changelog_editor", "changelog_history", "changelog_feed", "management_accounts", "management_monitoring",
                 "sqr_tracker", "sqr_performance", "request_progress", "christmas_canopy", "christmas_toggle_toast",
             } if scene["kind"] == "ui" else {"changelog_contract", "repository_change"}):
@@ -505,13 +506,16 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
                 raise CaptureError("Capture resources are unavailable or external traffic was blocked.")
             page.screenshot(path=str(output), animations="disabled", timeout=15000)
             return
+        if fixture == "device_location_offer":
+            page.screenshot(path=str(output), animations="disabled", timeout=15000)
+            return
         if fixture == "management_accounts":
             # The old no-script page can be thousands of pixels tall.
             page.locator("#accounts-pane").wait_for(state="visible")
             page.screenshot(path=str(output), animations="disabled", timeout=15000)
             return
         selector = {
-            "login": ".login-hero", "seasonal_login": ".login-hero",
+            "login": ".login-hero", "seasonal_login": ".login-hero", "sign_in_observation": ".login-card",
             "profile": "#profile-panel-avatar .profile-card, .profile-avatar-block",
             "profile_avatar_shortcut": ".profile-hero",
             "admin_profile": ".settings-admin-wrap",
@@ -543,6 +547,10 @@ def _capture_note(recipe, scene):
                  " where the snowfall advanced past its first frame."
                  if scene.get("appearance") == "light"
                  else " Only the seasonal decoration scripts rendered a fixed dark-mode frame.")
+    elif fixture == "sign_in_observation":
+        note += " Simulated F5 observer configuration with page scripts disabled. No IP lookup was performed."
+    elif fixture == "device_location_offer":
+        note += " Simulated an eligible sign-in with page scripts disabled. No location was requested."
     elif fixture == "profile_avatar_shortcut":
         note += " Only the historical form runtime updated the profile labels."
     elif fixture == "christmas_canopy":

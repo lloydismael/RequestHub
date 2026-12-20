@@ -1,0 +1,30 @@
+{
+  "version": "v61.8",
+  "revision": "003f42ce8beb718b631b2139711aa2fa75fde307",
+  "generated_at": "2026-12-20T10:13:35.688712+00:00",
+  "commits": [
+    {
+      "sha": "45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0",
+      "type": "new",
+      "title": "Offer device location at sign-in",
+      "parent_sha": "08afe2ff8290f3a0b4f76791d84ddc05e95e6a2e",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Optional location sharing after sign-in",
+          "before_text": "The signed-in profile opened without a location prompt.",
+          "after_text": "When enabled, the prompt offers a choice to share one reading or continue without sharing.",
+          "evidence_kind": "ui",
+          "before_image": "v61.8/01-01-before.webp",
+          "after_image": "v61.8/01-01-after.webp",
+          "before_revision": "08afe2ff8290f3a0b4f76791d84ddc05e95e6a2e",
+          "after_revision": "45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0",
+          "capture_note": "Packaged ui capture, recipe device-location-offer. Exact Git snapshots; synthetic fixtures; external traffic blocked. Simulated an eligible sign-in with page scripts disabled. No location was requested."
+        }
+      ],
+      "before_text": "Sign-in logs showed network information, not a device reading.",
+      "after_text": "When enabled, users can share a single device location or skip the prompt. Authorized Sign-In Logs viewers can see shared coordinates, accuracy and capture time."
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

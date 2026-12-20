@@ -591,6 +591,36 @@ class CaptureTests(unittest.TestCase):
 
 
 class HistoricalSceneTests(unittest.TestCase):
+    def historical_documents(self, sha):
+        parent = git(ROOT, "rev-parse", f"{sha}^")
+        recipes = load_recipes(ROOT / "hub" / "changelog_capture_recipes.json")
+        recipe = _select_recipe(ROOT, {"sha": sha, "parent_sha": parent}, recipes)
+        documents = []
+        with tempfile.TemporaryDirectory() as temporary:
+            for revision in (parent, sha):
+                snapshot = Path(temporary) / revision[:8]
+                snapshot.mkdir()
+                _snapshot(ROOT, revision, snapshot)
+                documents.append(_render(snapshot, recipe["scenes"][0]))
+        return documents
+
+    def test_device_location_release_shows_offer_only_after_sign_in_change(self):
+        before, after = self.historical_documents("45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0")
+        self.assertNotIn('id="device-location-offer"', before)
+        offer = re.search(r'<section id="device-location-offer"[^>]*>', after)
+        self.assertIsNotNone(offer)
+        self.assertNotIn("hidden", offer[0])
+        self.assertIn("Share your device location for this sign-in?", after)
+
+    def test_f5_sign_in_capture_shows_unchecked_opt_in_only_after_change(self):
+        before, after = self.historical_documents("25a25c963102eb41654860aa74534d06b83e762e")
+        self.assertNotIn('name="include_browser_ip"', before)
+        self.assertIn('<div class="login-observation">', after)
+        checkbox = re.search(r'<input [^>]*name="include_browser_ip"[^>]*>', after)
+        self.assertIsNotNone(checkbox)
+        self.assertNotIn("checked", checkbox[0])
+        self.assertNotIn('name="include_browser_ip"', _render(ROOT, {"kind": "ui", "fixture": "login"}))
+
     def test_ui_scene_explicitly_selects_accounts_config_without_database(self) -> None:
         """Render an account fixture using explicit app configuration and no live database."""
         result = subprocess.run(

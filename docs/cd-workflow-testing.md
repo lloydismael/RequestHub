@@ -447,6 +447,14 @@ The [capture metadata](../hub/changelog_assets/pending-frontend-performance/capt
 
 [Before report](../hub/changelog_assets/pending-performance-review-fixes/report-before.png) · [After report](../hub/changelog_assets/pending-performance-review-fixes/report-after.png) · [Measurements and checksums](../hub/changelog_assets/pending-performance-review-fixes/capture.json). Counts are from identical synthetic fixtures, not production timings. The reports compare local patch snapshots; trusted release CI must capture exact first-parent evidence once revisions exist.
 
+### Changelog recovery: v61.8 (Production Release #124)
+
+The production image update succeeded, but all three capture attempts missed `45e4f2fe13e6`: no UI recipe covered the location offer. The commit-specific fixture simulates an eligible sign-in without requesting coordinates. Compare the [original profile](../hub/changelog_assets/v61.8/01-01-before.webp) with the [optional prompt](../hub/changelog_assets/v61.8/01-01-after.webp). The [packaged manifest](../hub/changelog_assets/v61.8/manifest.json) lets startup repair the draft or restore the verified missing release under the existing history checks. Manual publication holds still apply.
+
+The same capture window includes the [F5 sign-in change](unreleased-management-signin-logs-changelog.md#optional-f5-browser-network-estimate) `25a25c963102`. Previously, the seasonal login recipe omitted the optional IP estimate and could produce identical screenshots. Its commit-specific recipe now captures the sign-in card before and after the unchecked option appears, using a synthetic observer and no network requests. Local Notifications verification served both images byte-for-byte. Other login changes still use their own recipes.
+
+Run `HistoricalSceneTests` and `ReleaseRecoveryTests` to check the original revisions and Notifications → Changelogs visibility. Local replay with an empty automatic cache verified all 18 changes (16 packaged, two freshly captured). A rerun of the original unmodified checkout does not include this fix.
+
 ### Changelog recovery: v61.1–v61.6
 
 Before: the eight-minute capture timeout discarded progress. Each affected release imported only 18 completed historical changes. The isolated browser environment also lacked `maxminddb`. After: packaged first-parent comparisons cover 15 changes across six releases, including v61.6, which shipped during recovery. Startup enriches matching drafts and honors manual holds. It restores absent numbered entries only for the verified release revisions whose changes and parents are in the current manifest, before normal commit deduplication. No database migration or direct production write is needed.
