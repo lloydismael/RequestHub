@@ -21,6 +21,7 @@ class CaptureWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "hub").mkdir()
+            (root / "hub" / "__init__.py").touch()
             from hub import release_changelog
             shutil.copyfile(release_changelog.__file__, root / "hub" / "release_changelog.py")
             item = {"sha": "1" * 40, "parent_sha": "2" * 40, "type": "maintenance",
@@ -52,7 +53,7 @@ class CaptureWorkflowTests(unittest.TestCase):
               fi
               "$TEST_PYTHON" "$@"
             }
-            timeout() { shift; "$@"; }
+            timeout() { if [ "$1" = -k ]; then shift 2; fi; shift; "$@"; }
             """
             script = read_run_block("container-security.yml", "Capture release changelog screenshots")
             result = subprocess.run([BASH, "-e", "-o", "pipefail", "-c", stub + script],
@@ -73,7 +74,7 @@ class CaptureWorkflowTests(unittest.TestCase):
         result, manifest, _, calls = self.run_capture_step(vendor_status=42)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("assets could not be prepared", manifest["commits"][0]["capture_error"])
-        self.assertEqual(len(calls.splitlines()), 1)
+        self.assertEqual(calls.count("--prepare-assets"), 3)
 
     def test_capture_timeout_keeps_manifest_and_requires_evidence(self):
         result, manifest, summary, calls = self.run_capture_step(capture_status=124)
@@ -81,7 +82,18 @@ class CaptureWorkflowTests(unittest.TestCase):
         self.assertIn("did not complete", manifest["commits"][0]["capture_error"])
         self.assertTrue(manifest["commits"][0]["requires_comparison"])
         self.assertIn("1 need evidence", summary)
-        self.assertEqual(len(calls.splitlines()), 2)
+        self.assertEqual(len(calls.splitlines()), 4)
+        self.assertEqual(calls.count("--prepare-assets"), 1)
+
+    def test_only_the_reporting_job_fails_for_missing_or_unknown_evidence(self):
+        script = read_run_block("production-release.yml", "Report exhausted changelog retries")
+        for count, expected in (("", 1), ("2", 1), ("0", 0)):
+            with self.subTest(count=count):
+                result = subprocess.run([BASH, "-e", "-c", script], capture_output=True, text=True,
+                                        env={**os.environ, "MISSING_CHANGES": count, "RELEASE_VERSION": "v62.0"})
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("deployment continues", result.stdout)
 
     def test_complete_evidence_remains_publishable(self):
         result, manifest, summary, _ = self.run_capture_step(complete=True)

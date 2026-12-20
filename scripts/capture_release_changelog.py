@@ -618,7 +618,18 @@ def _capture_change(browser, repo, item, recipe, assets, vendor_dir):
     item.pop("capture_error", None)
 
 
-def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=None):
+def _write_manifest(path, data):
+    """Validate and atomically replace the manifest so interrupted runs keep completed evidence."""
+    validated = validate_manifest(data)
+    temporary = Path(path).with_suffix(".json.tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        handle.write(json.dumps(validated, ensure_ascii=False, indent=2) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    temporary.replace(path)
+
+
+def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=None, save=None):
     result = deepcopy(validate_manifest(manifest))
     if result.get("evidence_policy") != EVIDENCE_POLICY:
         raise CaptureError("Generate a current all-changes manifest before capturing evidence.")
@@ -687,6 +698,9 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
                     except (CaptureError, OSError, subprocess.SubprocessError, BrowserError, Image.DecompressionBombError) as error:
                         LOGGER.exception("Historical capture failed for %s.", item["sha"])
                         failed(item, str(error) if isinstance(error, CaptureError) else "Historical capture failed; see capture logs.")
+                    else:
+                        if save is not None:
+                            save(result)
             finally:
                 browser.close()
     except (OSError, BrowserError):
@@ -729,10 +743,11 @@ def main(argv=None):
             return 0
         path = Path(args.manifest)
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        result, failures = capture_manifest(manifest, Path(args.repo), Path(args.recipes), vendor_dir=Path(args.vendor_dir), failure=args.failure)
-        temporary = path.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(path)
+        result, failures = capture_manifest(
+            manifest, Path(args.repo), Path(args.recipes), vendor_dir=Path(args.vendor_dir),
+            failure=args.failure, save=lambda snapshot: _write_manifest(path, snapshot),
+        )
+        _write_manifest(path, result)
         print(f"Captured {len(result['commits']) - len(failures)} of {len(result['commits'])} change(s); {len(failures)} need evidence.")
         return 1 if failures else 0
     except (CaptureError, OSError, ValueError, urllib.error.URLError):

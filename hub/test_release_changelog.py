@@ -329,6 +329,26 @@ class BuildManifestTests(RepoMixin, SimpleTestCase):
 
 
 class MainTests(RepoMixin, SimpleTestCase):
+    def test_capture_window_retries_the_backlog_without_truncating_release_history(self):
+        from unittest.mock import patch
+        from hub.release_changelog import capture_window
+
+        repo = self.make_repo()
+        base = commit(repo, "Baseline")
+        published = commit(repo, "Published change")
+        draft = commit(repo, "Earlier draft")
+        newest = commit(repo, "Latest change")
+        output = repo / "capture.json"
+        with patch("hub.release_changelog.CAPTURE_BASELINE", published):
+            status = main(["--version", "next", "--revision", "HEAD", "--repo", str(repo),
+                           "--output", str(output), "--capture-window"])
+            self.assertEqual(status, 0)
+            captured = json.loads(output.read_text(encoding="utf-8"))
+            release = build_manifest("v62.0", newest, repo, baseline=base)
+            self.assertEqual([item["sha"] for item in captured["commits"]], [newest, draft])
+            self.assertEqual(capture_window(release, repo), captured["commits"])
+            self.assertEqual(len(release["commits"]), 3)
+
     def test_main_writes_json_and_fails_cleanly(self):
         repo = self.make_repo()
         base = commit(repo, "Baseline")

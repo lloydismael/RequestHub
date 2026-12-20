@@ -1,6 +1,7 @@
 import json
 import subprocess
 import tempfile
+from datetime import date
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest import mock
@@ -302,6 +303,62 @@ class EvidenceSyncTests(TestCase):
         self.assertTrue(current.changes["commits"][0].get("comparisons"))
         self.assertEqual(older.changes, {"commits": [commit(2, "fixed")]})
         self.assertEqual(Changelog.objects.count(), 2)
+
+
+class ReleaseRecoveryTests(TestCase):
+    def test_recovery_respects_manual_holds_and_does_not_seed_unrelated_history(self):
+        from hub.release_changelog import curated_manifests
+
+        Changelog.objects.all().delete()
+        release = next(data for data in curated_manifests() if data["version"] == "v61.1")
+        held = sync_release({**release, "commits": [{**item, "comparisons": []} for item in release["commits"]]})
+        held.publish_when_ready = False
+        held.save(update_fields=["changes"])
+        with tempfile.TemporaryDirectory() as directory:
+            call_command("sync_release_changelog", manifest=str(Path(directory) / "missing.json"), stdout=StringIO())
+        held.refresh_from_db()
+        self.assertFalse(held.is_published)
+        self.assertFalse(held.missing_comparisons)
+        self.assertEqual(Changelog.objects.count(), 1)
+
+    def test_startup_restores_missing_releases_and_enriches_drafts_once(self):
+        from django.urls import reverse
+        from accounts.models import User
+        from hub.release_changelog import curated_manifests, missing_comparisons
+
+        Changelog.objects.all().delete()
+        Changelog.objects.create(title="Prior release", new_version="v61.0", release_date=date(2026, 11, 23),
+                                 summary="Previously published", is_published=True)
+        versions = [f"v61.{patch}" for patch in range(1, 7)]
+        releases = [data for data in curated_manifests() if data["version"] in versions]
+        self.assertEqual([data["version"] for data in releases], versions)
+        items = [item for data in releases for item in data["commits"]]
+        self.assertEqual(len({item["sha"] for item in items}), 15)
+        self.assertFalse(missing_comparisons(items, require_all=True))
+        draft = sync_release({**releases[0], "commits": [
+            {**item, "comparisons": [], "capture_error": "Timed out"} for item in releases[0]["commits"]
+        ]})
+        self.assertFalse(draft.is_published)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            current = {**releases[-1], "version": "v61.7", "revision": "f" * 40, "commits": items}
+            path.write_text(json.dumps(current), encoding="utf-8")
+            for _ in range(2):
+                call_command("sync_release_changelog", manifest=str(path), stdout=StringIO())
+        draft.refresh_from_db()
+        self.assertTrue(draft.is_published)
+        self.assertEqual(Changelog.objects.count(), len(versions) + 1)
+        self.client.force_login(User.objects.create_user(
+            username="release-reader", role=User.Roles.ENGINEER, must_change_password=False,
+        ))
+        with mock.patch("hub.changelog_views.timezone.localdate", return_value=date(2026, 12, 21)):
+            response = self.client.get(reverse("hub:notifications"), {"tab": "changelogs"})
+        visible = list(response.context["changelogs"])
+        self.assertEqual([entry.new_version for entry in visible], [*versions[::-1], "v61.0"])
+        for entry in visible[:-1]:
+            self.assertContains(response, entry.new_version)
+            self.assertFalse(entry.missing_comparisons)
+            self.assertEqual(entry.previous_version, f"v61.{int(entry.new_version[-1]) - 1}")
 
 
 class PackagedV564EvidenceTests(SimpleTestCase):

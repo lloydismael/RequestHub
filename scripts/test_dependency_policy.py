@@ -6,6 +6,15 @@ import dependency_policy as policy
 
 
 class DependencyEvidenceTests(unittest.TestCase):
+    def test_capture_environment_includes_all_runtime_pins(self):
+        root = Path(__file__).resolve().parents[1]
+
+        def pins(name):
+            lines = (root / name).read_text(encoding='utf-8').splitlines()
+            return {line.split()[0] for line in lines if line and line[0].isalnum() and '==' in line}
+
+        self.assertEqual(pins('requirements-lock.txt') - pins('requirements-changelog-capture.txt'), set())
+
     def test_dependabot_can_resolve_root_pip_includes(self):
         root = Path(__file__).resolve().parents[1]
         manifests = {p.name: p for p in root.glob('requirements*') if p.suffix in {'.in', '.txt'}}

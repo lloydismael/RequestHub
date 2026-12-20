@@ -1,0 +1,96 @@
+{
+  "version": "v61.1",
+  "revision": "790458add754fed740bec188a8d1254bc2559cc1",
+  "generated_at": "2026-12-11T15:02:06+00:00",
+  "commits": [
+    {
+      "sha": "d480743e0f500d7661da97022cbc69b3be820af6",
+      "type": "new",
+      "title": "Improve the seasonal sign-in animation and message",
+      "parent_sha": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+      "requires_comparison": true,
+      "before_text": "The light appearance showed a static snow frame and the theme message was easy to miss.",
+      "after_text": "Snow moves in the light appearance. The larger, centered message dismisses without interrupting sign-in.",
+      "comparisons": [
+        {
+          "title": "Seasonal sign-in in light mode — desktop",
+          "before_text": "The previous seasonal sign-in in light mode, where the snow stayed on its first frame.",
+          "after_text": "The updated seasonal sign-in in light mode, where the snow has fallen for 0.6s. The still does not show motion.",
+          "before_image": "v61.1/01-01-before.webp",
+          "after_image": "v61.1/01-01-after.webp",
+          "before_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+          "after_revision": "d480743e0f500d7661da97022cbc69b3be820af6",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Only the seasonal decoration scripts rendered the light appearance, where the snowfall advanced past its first frame.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Seasonal sign-in in light mode — phone",
+          "before_text": "The previous light-mode seasonal sign-in on the same narrow viewport, where the snow stayed on its first frame.",
+          "after_text": "The updated light-mode seasonal sign-in on the same narrow viewport, with the snow 0.6s into its fall.",
+          "before_image": "v61.1/01-02-before.webp",
+          "after_image": "v61.1/01-02-after.webp",
+          "before_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+          "after_revision": "d480743e0f500d7661da97022cbc69b3be820af6",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Only the seasonal decoration scripts rendered the light appearance, where the snowfall advanced past its first frame.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Centered Christmas light/dark toast",
+          "before_text": "After five light/dark switches, “Are you bored?” appeared in a small pill along the bottom of the screen.",
+          "after_text": "The message appears in the center in larger type with a festive gold outline, then dismisses after five seconds without taking focus.",
+          "before_image": "v61.1/01-03-before.webp",
+          "after_image": "v61.1/01-03-after.webp",
+          "before_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+          "after_revision": "d480743e0f500d7661da97022cbc69b3be820af6",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. The historical theme switch and its Christmas helper ran for five flips with reduced motion. Other scripts were blocked.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+      "type": "improved",
+      "title": "Add a seasonal message to the theme switch",
+      "parent_sha": "f6beb652d2c120fe3ae357c622be107819a78df7",
+      "requires_comparison": true,
+      "before_text": "Repeated theme switches on the festive sign-in screen gave no extra feedback.",
+      "after_text": "Five switches reveal a brief message. The seasonal assets, tests and documentation now cover this interaction.",
+      "comparisons": [
+        {
+          "title": "Christmas light/dark Easter egg",
+          "before_text": "Five light/dark switches on Christmas sign-in changed the appearance without showing a message.",
+          "after_text": "After the fifth switch, “Are you bored?” appears briefly without interrupting sign-in. It appears only once per page.",
+          "before_image": "v61.1/02-01-before.webp",
+          "after_image": "v61.1/02-01-after.webp",
+          "before_revision": "f6beb652d2c120fe3ae357c622be107819a78df7",
+          "after_revision": "f4228e5e9cac0f0678e2e9c2f9707712bfe251b7",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. The historical theme switch and its Christmas helper ran for five flips with reduced motion. Other scripts were blocked.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "f6beb652d2c120fe3ae357c622be107819a78df7",
+      "type": "improved",
+      "title": "Keep verified migration history in F5 development",
+      "parent_sha": "0e110c313ab07e6470107d7d342b628b0d752541",
+      "requires_comparison": true,
+      "before_text": "Local F5 startup lacked a workspace option for retaining verified migration history.",
+      "after_text": "Developers can start in workspace mode with verified history. The change includes startup checks, tests and local setup guidance.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.1/03-01-before.webp",
+          "after_image": "v61.1/03-01-after.webp",
+          "before_revision": "0e110c313ab07e6470107d7d342b628b0d752541",
+          "after_revision": "f6beb652d2c120fe3ae357c622be107819a78df7",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

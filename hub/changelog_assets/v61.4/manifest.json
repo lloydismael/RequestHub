@@ -1,0 +1,184 @@
+{
+  "version": "v61.4",
+  "revision": "063a828a73adf51821c87b4f887872cc481839b0",
+  "generated_at": "2026-12-19T11:47:27+00:00",
+  "commits": [
+    {
+      "sha": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+      "type": "maintenance",
+      "title": "Correct the active request report test",
+      "parent_sha": "a1c44c54f2a7550e75fa31c05e504de941521e2f",
+      "requires_comparison": true,
+      "before_text": "The report test expected other active requests in an empty group.",
+      "after_text": "The test expects zero for that group. This is a test-only change.",
+      "comparisons": [
+        {
+          "title": "Repository change report",
+          "before_text": "Verified file presence, sizes and fingerprints at this change's exact first-parent revision.",
+          "after_text": "Verified file presence, sizes and fingerprints after this exact change. Source code and private configuration are not displayed.",
+          "before_image": "v61.4/01-01-before.webp",
+          "after_image": "v61.4/01-01-after.webp",
+          "before_revision": "a1c44c54f2a7550e75fa31c05e504de941521e2f",
+          "after_revision": "73965ca033b4bf17f7549bc33af2b07d209ee845",
+          "capture_note": "Packaged report capture, recipe repository-change. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        }
+      ]
+    },
+    {
+      "sha": "2772a3924edc571373c636f1d0321ff4104cdabf",
+      "type": "new",
+      "title": "Group engineer requests by priority",
+      "parent_sha": "7d718655c59da948d844de6773c7a840d84f332c",
+      "requires_comparison": true,
+      "before_text": "Engineers scanned a shared table for urgent requests.",
+      "after_text": "Assigned and backup queues group requests by priority, with due dates and details for the selected request. Reports and interaction tests were updated.",
+      "comparisons": [
+        {
+          "title": "Engineer dashboard - priority queues",
+          "before_text": "Assigned requests used the shared request table with metric cards and tab links.",
+          "after_text": "Assigned requests are grouped into a priority queue with filter cards, deadline states, and a request detail panel.",
+          "before_image": "v61.4/02-01-before.webp",
+          "after_image": "v61.4/02-01-after.webp",
+          "before_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "after_revision": "2772a3924edc571373c636f1d0321ff4104cdabf",
+          "capture_note": "Synthetic engineer dashboard rendered from exact Git snapshots with the same six synthetic requests, metrics, and viewport. Page scripts, charts, and external traffic blocked; no live data.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "7d718655c59da948d844de6773c7a840d84f332c",
+      "type": "new",
+      "title": "Update settings, management, reports and request workflows",
+      "parent_sha": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+      "requires_comparison": true,
+      "before_text": "Several screens used separate controls and layouts for common tasks.",
+      "after_text": "Profile, request progress, reports, SQR controls, management and Notifications have updated layouts, with supporting scripts, tests and documentation.",
+      "comparisons": [
+        {
+          "title": "Profile avatar controls — mobile",
+          "before_text": "The previous avatar settings for the same synthetic account.",
+          "after_text": "The updated avatar settings on the same mobile viewport; no photo was uploaded.",
+          "before_image": "v61.4/03-01-before.webp",
+          "after_image": "v61.4/03-01-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Request progress in dark mode — desktop",
+          "before_text": "Previous layout of the same synthetic view.",
+          "after_text": "Updated layout at the same viewport. Page scripts were disabled for this comparison.",
+          "before_image": "v61.4/03-02-before.webp",
+          "after_image": "v61.4/03-02-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Request progress in dark mode — phone",
+          "before_text": "Previous layout of the same synthetic view.",
+          "after_text": "Updated layout at the same viewport. Page scripts were disabled for this comparison.",
+          "before_image": "v61.4/03-03-before.webp",
+          "after_image": "v61.4/03-03-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Changelog comparison editor",
+          "before_text": "The previous evidence editor for a synthetic release with three changes.",
+          "after_text": "The updated evidence editor for the same synthetic release.",
+          "before_image": "v61.4/03-04-before.webp",
+          "after_image": "v61.4/03-04-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Management release preview — without scripts",
+          "before_text": "Previous layout of the same synthetic view.",
+          "after_text": "Updated layout at the same viewport. Page scripts were disabled for this comparison.",
+          "before_image": "v61.4/03-05-before.webp",
+          "after_image": "v61.4/03-05-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Notifications technical evidence — mobile, without scripts",
+          "before_text": "Previous layout of the same synthetic view.",
+          "after_text": "Updated layout at the same viewport. Page scripts were disabled for this comparison.",
+          "before_image": "v61.4/03-06-before.webp",
+          "after_image": "v61.4/03-06-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Management Monitoring",
+          "before_text": "Management at the first-parent revision, including the Monitoring layout if present. No live readings are captured.",
+          "after_text": "The Monitoring layout and source information at the updated revision, before readings load.",
+          "before_image": "v61.4/03-07-before.webp",
+          "after_image": "v61.4/03-07-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        },
+        {
+          "title": "Monitoring implementation and configuration",
+          "before_text": "File fingerprints for this change at the first-parent revision.",
+          "after_text": "File fingerprints at the updated revision. No live data is captured.",
+          "before_image": "v61.4/03-08-before.webp",
+          "after_image": "v61.4/03-08-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged report capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled. Repository change report; not a UI screenshot. No source code or live data is displayed.",
+          "evidence_kind": "report"
+        },
+        {
+          "title": "SQR Tracker controls",
+          "before_text": "The previous tracker shell before results load.",
+          "after_text": "The updated tracker shell and its rendered layout controls; client-populated results are not shown.",
+          "before_image": "v61.4/03-09-before.webp",
+          "after_image": "v61.4/03-09-after.webp",
+          "before_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "after_revision": "7d718655c59da948d844de6773c7a840d84f332c",
+          "capture_note": "Packaged ui capture, recipe affected-screens. Exact Git snapshots; synthetic fixtures; external traffic blocked. Page scripts disabled.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+      "type": "new",
+      "title": "Improve phone navigation and the dashboard toolbar",
+      "parent_sha": "2b4187547d41dab378f1bf85f13ca2af152a43fc",
+      "requires_comparison": true,
+      "before_text": "Primary navigation on phones was behind a menu.",
+      "after_text": "A bottom navigation bar keeps destinations within reach. The dashboard toolbar adapts to the available width.",
+      "comparisons": [
+        {
+          "title": "Phone navigation - 390 px",
+          "before_text": "At phone width the header kept the hamburger control and hid the primary destinations inside a drawer.",
+          "after_text": "Primary destinations moved to a fixed bottom dock, while the brand, theme, and account controls stay in the top bar without the placeholder brand icon.",
+          "before_image": "v61.4/04-01-before.webp",
+          "after_image": "v61.4/04-01-after.webp",
+          "before_revision": "2b4187547d41dab378f1bf85f13ca2af152a43fc",
+          "after_revision": "4cffcddad2038b24e79c657b9ede44e3fd3626c2",
+          "capture_note": "Synthetic authenticated engineer page at 390x844 rendered from exact Git snapshots. The historical phone view-mode class was applied to match the page script's media query; page scripts, live database, and external traffic were blocked.",
+          "evidence_kind": "ui"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}
