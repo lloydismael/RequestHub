@@ -1,5 +1,37 @@
 # Unreleased: Management Sign-In Logs · Network Details
 
+## 2026-12-20 · Optional device location at sign-in
+
+**Before:** The IP address and approximate city described a network, not the device. A local or shared connection could not identify where someone signed in.
+
+**After:** When enabled, a successful web login offers [Share or Not now](../hub/changelog_assets/pending-device-location/consent-desktop-after.webp). Share requests one browser estimate. Declining, denying permission or failing to obtain a reading does not block access. Sign-In Logs shows the outcome separately from the IP. Authorized viewers can expand a shared reading to see coordinates, accuracy radius and capture time. This does not establish a person's presence. There is no continuous tracking or historical backfill.
+
+**Coordinates-only rollout:** The earlier prompt mentioned maps and places even when both were disabled, and the expanded log showed configuration warnings. The prompt now mentions only configured features and retains the access and retention notice. With both geographic paths blank, the detail endpoint skips lookup and the page omits geographic placeholders. The setup and deployment guides now describe this mode first.
+
+| Coordinates only | Desktop | Phone |
+| --- | --- | --- |
+| Consent | [Before](../hub/changelog_assets/pending-device-location/consent-desktop-before.webp) · [After](../hub/changelog_assets/pending-device-location/consent-desktop-after.webp) | [Before](../hub/changelog_assets/pending-device-location/consent-phone-before.webp) · [After](../hub/changelog_assets/pending-device-location/consent-phone-after.webp) |
+| Expanded reading | [Before](../hub/changelog_assets/pending-device-location/coordinates-desktop-before.webp) · [After](../hub/changelog_assets/pending-device-location/coordinates-desktop-after.webp) | [Before](../hub/changelog_assets/pending-device-location/coordinates-phone-before.webp) · [After](../hub/changelog_assets/pending-device-location/coordinates-phone-after.webp) |
+
+The [coordinates-only evidence](../hub/changelog_assets/pending-device-location/coordinates-capture.json) compares local working states with simulated readings. The earlier [prompt](../hub/changelog_assets/pending-device-location/prompt-after.webp) and comparisons below were captured with synthetic offline packs; place names and maps are deferred.
+
+| Expanded detail | Network only (before) | Shared (after) | Permission denied |
+| --- | --- | --- | --- |
+| Desktop | [Before](../hub/changelog_assets/pending-device-location/desktop-before.webp) | [After](../hub/changelog_assets/pending-device-location/desktop-after.webp) | [Denied](../hub/changelog_assets/pending-device-location/desktop-denied.webp) |
+| Phone | [Before](../hub/changelog_assets/pending-device-location/phone-before.webp) | [After](../hub/changelog_assets/pending-device-location/phone-after.webp) | [Denied](../hub/changelog_assets/pending-device-location/phone-denied.webp) |
+
+- **Capture and retention:** Migration `accounts.0038_signindevicelocation` adds a constrained one-to-one record deleted with the sign-in log, potentially retained indefinitely. The login hook, session middleware and authenticated CSRF-protected POSTs bind a five-minute offer to the exact successful log. Conditional updates prevent duplicate claims and submissions. Missing callbacks are not refusals. Failed logins never start an offer.
+- **Management:** The activity query fetches status, not coordinates. A private, non-cacheable detail endpoint checks sign-in log access again on expansion. The responsive view updates after sharing without reloading. Missing place and map data degrade independently; no geographic service receives coordinates from the application.
+- **Setup:** [Technical specifications](../spec/capability-map.md), [local setup and pack builder](local-development.md#optional-device-location-at-sign-in) and [Azure rollout and rollback](azure-app-service-deployment.md#optional-one-time-device-location) cover migration, consent and verification. The sample environment disables `SIGN_IN_DEVICE_LOCATION_ENABLED` and leaves `SIGN_IN_PLACE_DB` and `SIGN_IN_MAP_MBTILES` blank. Git and Docker exclude the local packs. The preparation CLI indexes licensed GeoJSON boundaries and validates place and raster data. No real datasets are included. Existing public-IP trust settings and F5 opt-in are unchanged.
+
+**Browser tests:** Chromium sometimes aborted the sign-in transition before the dashboard stylesheet loaded. The [mobile location tests](../accounts/test_device_location_browser.py) disable that transition on their login page only. They still check for page errors, a single reading and on-demand details. Production animations are unchanged.
+
+**Local verification:** 217 repository checks passed with the locked Python 3.12 dependencies, disposable PostgreSQL 17 and Chromium. Coverage includes no-pack consent and saved detail, single-pack disclosure, both packs, and skipped geographic lookup. The earlier populated `0037` to `0038` rehearsal preserved the original log without adding a reading. A separate Notifications → Changelogs check exercised all 15 images across nine comparisons, including the [earlier seven images](../hub/changelog_assets/pending-device-location/capture.json). Drafts and images were hidden from the reader; simulated publication showed both descriptions and private, byte-identical images. Publication was rolled back.
+
+The screenshots compare saved pre-change templates and CSS with the working tree, not two releases. Chromium used fake readings and original synthetic map data; the final capture had no page errors or horizontal overflow at 375 and 1400 pixels. No live locations, Azure settings, shared data or published releases changed. Validate licensed coverage, real browser permissions and trusted ingress separately before rollout.
+
+## Network details and existing evidence
+
 **Before:** Sign-In Logs ended with a single **IP address** column. A client address forwarded by a trusted proxy, a proxy's own address and a direct connection looked identical. There was no approximate location, no explanation of how the address was obtained, and search could not match a city.
 
 **After:** The combined **IP & location** column shows the address and approximate city, first-level region and country. Each row expands — with a mouse or the keyboard — to show **IP source**, **Approximate location** and a short explanation. Proxy-only chains and unusable forwarded values show **Client IP unavailable** instead of presenting the proxy as the client. Search now matches location as well as name, address, browser and operating system. Older rows keep their recorded address and show **Source not recorded** with a reason when no location is available; history is not backfilled.

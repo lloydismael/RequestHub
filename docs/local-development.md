@@ -70,6 +70,34 @@ Restart F5 and open the exact configured origin. `localhost` and `127.0.0.1` are
 
 No JavaScript, a blocked request, a required account redirect, a closed tab, a process restart or a missed 60-second window can leave the estimate blank. The login result is unaffected. The local workflow uses a single-process transient cache. No background tracking or historical update runs. Set `SIGN_IN_F5_ENABLED=false` and restart to stop offering the option. Existing estimates follow the sign-in log's retention and access rules.
 
+## Optional device location at sign-in
+
+Use the current revision, not a pinned preview. The live F5 launcher checks the Azure schema and disables dotenv loading. Do **not** migrate a shared database for a local preview. Use a disposable PostgreSQL database for tests or wait for the approved `accounts.0038_signindevicelocation` release. After privacy approval, set these variables in the launch environment and restart the server:
+
+```powershell
+$env:SIGN_IN_DEVICE_LOCATION_ENABLED = 'true'
+$env:SIGN_IN_PLACE_DB = ''
+$env:SIGN_IN_MAP_MBTILES = ''
+```
+
+For the initial coordinates-only rollout, both paths must also be blank in any loaded dotenv file. This skips geographic lookup. The consent notice and expanded reading describe coordinates, accuracy radius and capture time without geographic placeholders. To test optional offline enrichment separately, set the corresponding path to each approved pack's absolute filename. The notice then identifies which extra details may be shown.
+
+Use HTTPS or a trustworthy loopback origin in a browser that allows geolocation. A webview or OS policy can deny access. The **Share / Not now** prompt appears once after a successful web sign-in, independently of the F5 public-IP checkbox. Share requests one fresh position, not continuous tracking. Browsers and operating systems may use their own location providers. Access remains available on decline, denial, timeout or failure. All authorized Sign-In Logs viewers can see the reading until the sign-in log is deleted, potentially indefinitely. Disabling the flag stops new offers, not access to previously stored readings.
+
+### Prepare the Philippines map files
+
+No data is bundled. Obtain permission to store and display both datasets locally. Use a licensed WGS84 GeoJSON FeatureCollection of city/municipality Polygon or MultiPolygon boundaries (longitude, latitude), with `name`, optional `province` or `region`, and `country` (defaults to Philippines). Use `--name-field`, `--province-field`, `--region-field` or `--country-field` for other property names. Use simplified boundaries within the reader limits of 100,000 points and 4 million serialized characters per feature. Supply a matching raster MBTiles file with indexed `tiles(zoom_level,tile_column,tile_row,tile_data)`, Web Mercator, TMS rows, 256×256 PNGs. Its `metadata(name,value)` must include `format=png`, `version`, `attribution`, `minzoom`, `maxzoom` (0–22) and should include `bounds` as west,south,east,north. Supply plain text attribution meeting the licence. Do not scrape public map tiles.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_sign_in_places.py places --input D:\packs\ph.geojson --output D:\packs\ph.places.sqlite --version 2026.12 --attribution 'Replace with the licensed source credit'
+.\.venv\Scripts\python.exe scripts\build_sign_in_places.py validate --places D:\packs\ph.places.sqlite --map D:\packs\ph.mbtiles --json
+Get-FileHash D:\packs\ph.places.sqlite,D:\packs\ph.mbtiles -Algorithm SHA256
+```
+
+Build into a new directory outside source control, check supplier hashes and licence, record output hashes, and verify known points and zoom coverage. Validation samples tiles, not every coordinate. Mount both files read-only outside public paths. The app resolves a locality and renders a static map only when an authorized viewer expands **Management → Sign-In Logs → IP & location**. The label describes the pin centre, not a verified street address; it may change with the installed pack. Missing or ambiguous places and incomplete map coverage are reported separately. Coordinates, capture time and accuracy remain available without either file. IP estimates never substitute for a position.
+
+For verification on **isolated test settings only**, set `RUN_DEVICE_LOCATION_BROWSER_TESTS=1` with Playwright Chromium available. Run `python manage.py test accounts.test_device_location accounts.test_device_location_browser hub.test_activity_location hub.test_offline_location --settings=request_hub.settings_ci`. Confirm database isolation first; the CI settings alone do not provide it.
+
 ## Configure an isolated development database (optional)
 
 Use any PostgreSQL instance listening on loopback with the required development database and user. On Windows with Docker Desktop, start the existing development container with `docker start request-hub-vscode-postgres`. For a fresh Docker setup, choose a local-only password and run the following once:

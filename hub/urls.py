@@ -19,6 +19,7 @@ from .form_editor_views import (
     FormEditorPreviewView,
 )
 from .monitoring_views import MonitoringLiveView, MonitoringPlatformView
+from .views.admin_tools import ActivityLocationView
 from .notification_views import (
     NotificationDeleteView,
     NotificationFollowRedirectView,
@@ -146,6 +147,7 @@ urlpatterns = [
     path("sqr/outlook/callback/", OutlookCallbackView.as_view(), name="sqr-outlook-callback"),
     path("sqr/<int:pk>/review/", SqrReviewUpdateView.as_view(), name="sqr-review"),
     path("management/", UserManagementView.as_view(), name="management"),
+    path("management/activity/<int:pk>/location/", ActivityLocationView.as_view(), name="activity-location"),
     path("management/monitoring/live/", MonitoringLiveView.as_view(), name="monitoring-live"),
     path("management/monitoring/platform/", MonitoringPlatformView.as_view(), name="monitoring-platform"),
     path("management/forms/", FormEditorCatalogView.as_view(), name="form-editor"),

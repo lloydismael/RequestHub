@@ -18,7 +18,7 @@
 {% block title %}Management · Request Hub{% endblock %}
 {% block body_class %}management-page{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'hub/management.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'hub/management.css' %}?v=4">
 {% if active_tab == 'changelogs' %}
 <link rel="stylesheet" href="{% static 'hub/changelogs.css' %}?v=20261106-evidence">
 <link rel="stylesheet" href="{% static 'hub/changelog-management.css' %}?v=1">
@@ -717,6 +717,11 @@
                                                 {% if log.ip_location %}<i class="bi bi-geo-alt" aria-hidden="true"></i><span class="visually-hidden">Approximate location:</span>{% endif %}
                                                 {{ log.location_label }}
                                             </span>
+                                            {% if log.device_status == 'captured' %}
+                                                <span class="mgmt-device-shared">Device location shared</span>
+                                            {% elif log.pk == request.session.device_location_log %}
+                                                <span class="mgmt-device-shared" hidden>Device location shared</span>
+                                            {% endif %}
                                             {% if log.browser_public_ip %}
                                                 <span class="mgmt-browser-estimate">
                                                     <span class="mgmt-estimate-label">Browser public IP (F5 estimate)</span>
@@ -753,6 +758,16 @@
                                             </div>
                                             <p class="mb-0">This estimate describes the browser’s network just after the sign-in attempt. It never replaces the connection address above. A VPN or shared gateway can change the estimate.</p>
                                         </div>
+                                    {% endif %}
+                                    {% if log.outcome == 'signed_in' %}
+                                        <section class="mgmt-device" aria-label="Device location at sign-in"
+                                            {% if log.device_status == 'captured' %}data-location-url="{% url 'hub:activity-location' log.pk %}"
+                                            {% elif log.pk == request.session.device_location_log %}data-current-offer="{% url 'hub:activity-location' log.pk %}"{% endif %}>
+                                            <div>
+                                                <strong>Device location at sign-in</strong>
+                                                <div role="status">{{ log.device_label }}</div>
+                                            </div>
+                                        </section>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -991,9 +1006,63 @@
             statusSelect.addEventListener('change', function () { statusSelect.form.submit(); });
         }
 
+        async function loadLocation(section) {
+            const status = section.querySelector('[role="status"]');
+            const controller = new AbortController();
+            section.locationRequest = controller;
+            status.textContent = 'Loading device location…';
+            try {
+                const response = await fetch(section.dataset.locationUrl, {
+                    mode: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal
+                });
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                if (controller.signal.aborted) return;
+                status.textContent = [
+                    data.place,
+                    `${data.latitude}, ${data.longitude} · ${data.accuracy} m accuracy radius`,
+                    `Captured ${data.captured} · Device estimate`,
+                    data.map_note
+                ].filter(Boolean).join('\n');
+                if (data.attribution) {
+                    const credit = document.createElement('small');
+                    credit.textContent = data.attribution;
+                    status.append(credit);
+                }
+                if (data.image) {
+                    const map = document.createElement('img');
+                    map.alt = 'Map centred on the estimated device position';
+                    map.src = 'data:image/png;base64,' + data.image;
+                    section.append(map);
+                }
+            } catch {
+                if (!controller.signal.aborted) status.textContent = 'Location details unavailable. Reopen to retry.';
+            }
+        }
+        const current = pane.querySelector('[data-current-offer]');
+        if (current) {
+            document.addEventListener('device-location-saved', event => {
+                current.querySelector('[role="status"]').textContent = event.detail.message;
+                if (event.detail.status !== 'captured') return;
+                current.dataset.locationUrl = current.dataset.currentOffer;
+                const row = current.closest('tr');
+                row.previousElementSibling.querySelector('.mgmt-device-shared').hidden = false;
+                if (!row.hidden) loadLocation(current);
+            }, {once: true});
+        }
         function setExpanded(button, expanded) {
             button.setAttribute('aria-expanded', String(expanded));
-            document.getElementById(button.getAttribute('aria-controls')).hidden = !expanded;
+            const row = document.getElementById(button.getAttribute('aria-controls'));
+            row.hidden = !expanded;
+            const section = row.querySelector('[data-location-url]');
+            if (!section) return;
+            if (expanded) {
+                loadLocation(section);
+            } else {
+                section.locationRequest.abort();
+                section.querySelector('img')?.remove();
+                section.querySelector('[role="status"]').textContent = '';
+            }
         }
         pane.addEventListener('click', function (event) {
             var button = event.target.closest('.mgmt-network-toggle');

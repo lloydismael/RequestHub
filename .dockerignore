@@ -75,6 +75,10 @@ request_hub/settings_ci.py
 # Mount licensed location data separately at runtime.
 *.mmdb
 **/*.mmdb
+*.mbtiles
+**/*.mbtiles
+*.places.sqlite
+**/*.places.sqlite
 
 # OS noise
 .DS_Store

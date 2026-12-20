@@ -141,6 +141,93 @@ class SignInLog(models.Model):
         verbose_name_plural = "sign-in logs"
 
 
+class SignInDeviceLocation(models.Model):
+    """One voluntary device reading, or its outcome, for a single successful sign-in."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        OFFERED = "offered", "Offered"
+        CAPTURED = "captured", "Captured"
+        DECLINED = "declined", "Not shared"
+        DENIED = "denied", "Permission denied"
+        UNSUPPORTED = "unsupported", "Browser unsupported"
+        INSECURE = "insecure", "Secure connection required"
+        TIMEOUT = "timeout", "Timed out"
+        UNAVAILABLE = "unavailable", "Position unavailable"
+
+    OPEN_STATUSES = (Status.PENDING, Status.OFFERED)
+    FAILURE_STATUSES = (
+        Status.DECLINED,
+        Status.DENIED,
+        Status.UNSUPPORTED,
+        Status.INSECURE,
+        Status.TIMEOUT,
+        Status.UNAVAILABLE,
+    )
+
+    log = models.OneToOneField(
+        SignInLog, on_delete=models.CASCADE, related_name="device_location",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    expires_at = models.DateTimeField()
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    accuracy = models.FloatField(null=True, blank=True)
+    captured_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "sign-in device location"
+        verbose_name_plural = "sign-in device locations"
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=[
+                    "pending", "offered", "captured", "declined", "denied",
+                    "unsupported", "insecure", "timeout", "unavailable",
+                ]),
+                name="accounts_device_location_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status="captured",
+                        latitude__isnull=False,
+                        longitude__isnull=False,
+                        accuracy__isnull=False,
+                        captured_at__isnull=False,
+                        received_at__isnull=False,
+                    )
+                    | (
+                        ~models.Q(status="captured")
+                        & models.Q(
+                            latitude__isnull=True,
+                            longitude__isnull=True,
+                            accuracy__isnull=True,
+                            captured_at__isnull=True,
+                            received_at__isnull=True,
+                        )
+                    )
+                ),
+                name="accounts_device_location_reading_matches_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(latitude__isnull=True) | models.Q(latitude__gte=-90, latitude__lte=90),
+                name="accounts_device_location_latitude_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(longitude__isnull=True) | models.Q(longitude__gte=-180, longitude__lte=180),
+                name="accounts_device_location_longitude_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(accuracy__isnull=True) | models.Q(accuracy__gt=0),
+                name="accounts_device_location_accuracy_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.log_id}: {self.status}"
+
+
 class User(AbstractUser):
     class Roles(models.TextChoices):
         REQUESTOR = "requestor", "Requestor"

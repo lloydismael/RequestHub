@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import RedirectView, UpdateView
 
-from accounts import sign_in_observation
+from accounts import device_location, sign_in_observation
 from accounts.idle_timeout import (
     ACTIVITY_HEADER,
     IDLE_LOGOUT_REASON,
@@ -195,6 +195,7 @@ class RoleLoginView(LoginView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
+        device_location.start_offer(self.request)
         if self.request.user.show_login_banner:
             messages.success(self.request, "Login successful. Redirecting to your dashboard\u2026", extra_tags="login-success")
         return response

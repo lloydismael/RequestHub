@@ -1,0 +1,130 @@
+{
+  "fixture": "Isolated PostgreSQL 17.12, Chromium with reduced motion, synthetic sign-in and simulated coordinates. No map or place packs. No real user data.",
+  "before_source": "Local working tree before the coordinates-only disclosure and detail fix. The earlier map-enabled screenshots are documented in capture.json.",
+  "after_source": "Local working tree after the coordinates-only disclosure and detail fix. Not a released revision pair.",
+  "checkout_head": "08afe2ff8290f3a0b4f76791d84ddc05e95e6a2e",
+  "before_source_sha256": {
+    "templates/base.html": "38ca725b2c62c075c2a7f71f4374f36c748cad2318390d7190daa706abdb97af",
+    "templates/hub/management.html": "4bf03bca6c1da7000fc9359c9b8e37889b04b73d8f8ed7b37b591a80f5a7f1af",
+    "accounts/device_location.py": "f73ee1808a42d26ce51ed9757acf121b6e7d8780c0c7979b1be11f78364ceb3d",
+    "hub/views/admin_tools.py": "16d58d87e889d52faf82e18e3d4206104a9e67570be2e088538cdb9525cddf4c",
+    "static/css/device-location.css": "c98be052b687ce6284ecbe682f811cc9b9046db7c28d868772592823c30f8719",
+    "static/hub/management.css": "c7b6b3eb3c15782402eb51da0144229e620637dfd7fa2ff210f7b273b90ae4af",
+    "static/js/device-location.js": "4a7c68429cff190c0bc45461b89e98892a37d4f663d17c26df6c692d353dd20c"
+  },
+  "after_source_sha256": {
+    "templates/base.html": "e2b63d9bfd625f54f08f964674166c2ca6c3a70845406b559378baf20bfe7a5b",
+    "templates/hub/management.html": "929e8ebb78d597d8ed5beebb7a3a94560ae3a33599e795e51f03be7df2e4fd04",
+    "accounts/device_location.py": "ae305f5b470de8eba126fa898a4973d8055752427c9c3a517e36d9581f76615e",
+    "hub/views/admin_tools.py": "271159bcb585d6d11dd5df1eaf2abf5886ce98f5cbd7810c719ddd7fb45dfaed",
+    "static/css/device-location.css": "c98be052b687ce6284ecbe682f811cc9b9046db7c28d868772592823c30f8719",
+    "static/hub/management.css": "c7b6b3eb3c15782402eb51da0144229e620637dfd7fa2ff210f7b273b90ae4af",
+    "static/js/device-location.js": "4a7c68429cff190c0bc45461b89e98892a37d4f663d17c26df6c692d353dd20c"
+  },
+  "images": [
+    {
+      "file": "consent-desktop-before.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1352,
+        103
+      ],
+      "sha256": "d5abc93dab433d7826a2aba22bd9e40af44c433ce214f986c382ab40d29623b6",
+      "bytes": 13590
+    },
+    {
+      "file": "consent-phone-before.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        351,
+        224
+      ],
+      "sha256": "340bf12a07797d1872e34db3d60ba7aef2b2f7721e50adbbeea8fb1ca6ef8d5c",
+      "bytes": 13466
+    },
+    {
+      "file": "coordinates-desktop-before.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1308,
+        142
+      ],
+      "sha256": "19d139588b59c2c3f411caefcc41f290eaa642aeedf8fc0b3319b5ac9eb4d3dd",
+      "bytes": 12930
+    },
+    {
+      "file": "coordinates-phone-before.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        281,
+        251
+      ],
+      "sha256": "44dcf5981225dfe216a0822b5b548ff779995352bc957780ced404389c583ffc",
+      "bytes": 12762
+    },
+    {
+      "file": "consent-desktop-after.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1352,
+        103
+      ],
+      "sha256": "58202d398484db0d60cab4b96a940c7514e0f1087d6cda6be65396aa92cbd574",
+      "bytes": 14346
+    },
+    {
+      "file": "consent-phone-after.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        351,
+        245
+      ],
+      "sha256": "3729736587cc5dd60868143af2cc0e7f0d826c16f584f7802bf5348dc973fa0b",
+      "bytes": 14396
+    },
+    {
+      "file": "coordinates-desktop-after.webp",
+      "viewport": [
+        1400,
+        950
+      ],
+      "dimensions": [
+        1308,
+        99
+      ],
+      "sha256": "5d9d285d7f4ef451bad0cdb9b220dab2dcf9ea5d8fe1dedcd6090e458f2bd8bc",
+      "bytes": 6134
+    },
+    {
+      "file": "coordinates-phone-after.webp",
+      "viewport": [
+        375,
+        950
+      ],
+      "dimensions": [
+        281,
+        121
+      ],
+      "sha256": "eed8d230d8c469c0847c98dff209f2264fe9bde2623158c6e27b3794a6efc6c7",
+      "bytes": 5976
+    }
+  ]
+}
