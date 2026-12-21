@@ -222,7 +222,7 @@ jobs:
 
       - name: Retain changelog capture evidence
         if: ${{ !cancelled() && steps.changelog_manifest.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changelog-evidence-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/
@@ -427,7 +427,7 @@ jobs:
 
       - name: Upload Trivy report artifact
         if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: request-hub-trivy-results
           path: trivy-results.sarif
@@ -436,7 +436,7 @@ jobs:
 
       - name: Upload SBOM artifact
         if: ${{ !cancelled() && hashFiles('request-hub-sbom.spdx.json') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: request-hub-sbom
           path: request-hub-sbom.spdx.json

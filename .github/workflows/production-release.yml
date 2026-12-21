@@ -309,7 +309,7 @@ jobs:
 
       - name: Upload release evidence
         if: ${{ !cancelled() && hashFiles('release-sbom.spdx.json', 'release-trivy.sarif') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-security-evidence-${{ github.run_attempt }}
           path: |
@@ -374,7 +374,7 @@ jobs:
           python scripts/image_evidence.py bind "$RUNNER_TEMP/release-bundle" >> "$GITHUB_OUTPUT"
 
       - name: Retain verified release bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-bundle/
