@@ -9,7 +9,7 @@ The workflow is `.github/workflows/container-security.yml`, displayed as **Conta
 | Push to `master` | Run all three validation jobs after event classification |
 | Push to `dev` without a matching open master PR | Run all three validation jobs |
 | Push to `dev` with a same-repository master PR at the exact pushed SHA | Lightweight classification; the three heavy jobs are skipped in this branch run |
-| Open, update, reopen, or edit a master PR | Run validation against the PR merge ref, including draft PRs; edits remain enabled for base-branch retargeting |
+| Open, update, reopen, or edit a PR targeting `dev` or `master` | Run validation against the PR merge ref, including draft PRs; edits remain enabled for base-branch retargeting |
 | Run workflow manually | Run all three jobs on the selected branch |
 
 There are no path filters. Application, template, and documentation changes all trigger CI on these branches. Runs for the same workflow/ref cancel superseded runs; a dev branch run cannot cancel its PR merge run. The read-only classifier checks open state, exact head/base repository and branch, and head SHA. An unavailable or malformed PR lookup falls back to full validation. If the classifier itself fails, the heavy jobs still attempt validation and the workflow remains failed rather than hiding that error. A lightweight successful dev routing run is **not** a passing PR validation signal; always inspect the PR's own checks. Master CI never skips heavy validation.
@@ -21,7 +21,7 @@ CI builds and scans a Docker image but does not push it to a registry or deploy 
 ```mermaid
 flowchart TD
 	PUSH["Push to dev or master"] --> START["Container Security workflow"]
-	PR["Open or update PR targeting master"] --> START
+	PR["Open or update PR targeting dev or master"] --> START
 	MANUAL["Manual run on selected branch"] --> START
 	START --> ROUTE["Read-only event classification"]
 	ROUTE -->|Full validation| DJANGO["Django Validation<br/>Python 3.12 + disposable PostgreSQL 16"]
@@ -91,6 +91,10 @@ python scripts/split_capture_lock.py
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-evidence.txt requirements-evidence.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
+
+### Maintenance release note: dependency integration on dev
+
+Previously, only pull requests into `master` triggered Container Security. Pull requests into `dev` now run the same Django, dependency audit, and container/SBOM checks before integration. The current Python updates inherit runtime hashes from the shared lock while keeping Playwright in the capture lock. Production releases still require a validated `master` push. Future Dependabot destinations are unchanged.
 
 ### Maintenance release note: weekly dependency updates
 
@@ -287,7 +291,7 @@ Use Python 3.12+ in the project environment. On PowerShell versions that automat
 - A standalone `dev` push runs all three validation jobs on the expected commit.
 - A matching open-PR `dev` push skips heavy branch jobs while its separate PR merge run executes all three jobs.
 - API failure, malformed lookup, and stale PR head SHA fall back to full branch validation.
-- A PR targeting `master` runs all three jobs.
+- A PR targeting `dev` or `master` runs all three jobs. After retargeting, verify a fresh PR run against the new base rather than relying on previous checks.
 - Manual execution works when the default branch exposes the trigger.
 - Configuration, migration, static-file, and PostgreSQL test gates pass.
 - Dependency audit and Docker security scan pass; expected artifacts are present.
