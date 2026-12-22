@@ -92,6 +92,10 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
 
+### Security release note: temporary Pillow risk acceptance (#185)
+
+Previously the runtime audit blocked the release on CVE-2026-137940. Until 2026-12-23 10:31 UTC, the exact reviewed lock may ship with this single unpatched Pillow 13.0.0 finding. The audit still runs; CI and the release bundle label the exception. Other findings, skipped packages, advisory lookup failures, a fix announcement or expiry block acceptance. Release verification rechecks the exception. Expiry does not patch or roll back deployed images. Upgrade Pillow, refresh the runtime and evidence locks and remove the exception after a fix ships.
+
 ### Maintenance release note: dependency integration on dev
 
 Previously, only pull requests into `master` triggered Container Security. Pull requests into `dev` now run the same Django, dependency audit, and container/SBOM checks before integration. The current Python updates inherit runtime hashes from the shared lock while keeping Playwright in the capture lock. Production releases still require a validated `master` push. Future Dependabot destinations are unchanged.

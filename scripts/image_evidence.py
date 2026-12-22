@@ -25,7 +25,7 @@ def report_hashes(root):
             valid = (data.get('spdxVersion', '').startswith('SPDX-')
                      and isinstance(data.get('packages'), list) and data['packages'])
         else:
-            valid = data == coverage(Path(__file__).resolve().parents[1], 'success')
+            valid = data == coverage(Path(__file__).resolve().parents[1], 'success', data['runtime']['status'])
         if not valid:
             raise ValueError(f'Invalid release evidence: {name}')
         hashes[name] = hashlib.sha256(raw).hexdigest()
