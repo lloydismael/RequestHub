@@ -87,13 +87,18 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-ci.txt requirements-ci.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-tooling.txt requirements-tooling.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-changelog-capture.txt requirements-changelog-capture.in
+python scripts/split_capture_lock.py
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-evidence.txt requirements-evidence.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
 
+### Maintenance release note: weekly dependency updates
+
+Previously, separate Python and GitHub Actions PRs accumulated and runtime updates left copied screenshot pins stale. Dependabot now groups weekly version updates by ecosystem; security updates remain separate. Screenshot installs inherit the runtime lock directly. After compiling the capture environment, run the split command above before committing: it verifies the shared pins and hashes, then keeps only capture-specific packages beside the include. Runtime-only updates no longer require copying hashes. Run `python -m unittest discover -s scripts -p test_dependency_policy.py` and verify the combined install with `python -m pip install --dry-run --ignore-installed --require-hashes --only-binary=:all: -r requirements-changelog-capture.txt` on Linux Python 3.12.
+
 The additional **Workflow and shell validation** job uses digest-pinned Actionlint and ShellCheck containers. Both image jobs now run `bash scripts/smoke-container.sh IMAGE FULL_REVISION` against uniquely named, disposable PostgreSQL/container/network resources. The helper checks production configuration, applies migrations to that disposable database, and verifies actual Gunicorn startup, revision, liveness, readiness, login, and image-packaged static assets. Only the loopback port is published; no production settings or database are used. Cleanup removes only resources created by that invocation and failures fail image validation.
 
-Trusted master pushes checkpoint screenshot evidence and retry missing changes up to three times in a non-blocking job; see [the exact-run handoff](cd-workflow-testing.md#preparing-screenshot-evidence). A separate release job fails for incomplete imported evidence without blocking deployment. The capture lock now includes `maxminddb` (56 pins after the historical wheel preflight); the dependency policy tests compare every runtime pin against it. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
+Trusted master pushes checkpoint screenshot evidence and retry missing changes up to three times in a non-blocking job; see [the exact-run handoff](cd-workflow-testing.md#preparing-screenshot-evidence). A separate release job fails for incomplete imported evidence without blocking deployment. The dependency policy tests require the runtime include (including `maxminddb`) and reject duplicate runtime pins. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
 
 ## 1. Publish the correct workflow version
 

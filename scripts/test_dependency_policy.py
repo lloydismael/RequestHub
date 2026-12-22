@@ -3,17 +3,28 @@ import unittest
 from pathlib import Path
 
 import dependency_policy as policy
+from split_capture_lock import blocks, split_capture
 
 
 class DependencyEvidenceTests(unittest.TestCase):
     def test_capture_environment_includes_all_runtime_pins(self):
         root = Path(__file__).resolve().parents[1]
 
-        def pins(name):
-            lines = (root / name).read_text(encoding='utf-8').splitlines()
-            return {line.split()[0] for line in lines if line and line[0].isalnum() and '==' in line}
+        runtime = (root / 'requirements-lock.txt').read_text(encoding='utf-8')
+        capture = (root / 'requirements-changelog-capture.txt').read_text(encoding='utf-8')
+        self.assertEqual(capture.splitlines().count('-r requirements-lock.txt'), 1)
+        self.assertFalse(blocks(runtime).keys() & blocks(capture).keys())
+        self.assertIn('playwright', blocks(capture))
 
-        self.assertEqual(pins('requirements-lock.txt') - pins('requirements-changelog-capture.txt'), set())
+    def test_split_preserves_capture_hashes_and_rejects_runtime_drift(self):
+        shared = 'shared==1 \\\n    --hash=sha256:abc\n'
+        extra = 'extra==2 \\\n    --hash=sha256:def\n'
+        output = split_capture(shared, shared + '    # via runtime\n' + extra)
+        self.assertIn('-r requirements-lock.txt\n' + extra, output)
+        self.assertNotIn('shared==', output)
+        for invalid in ('', shared.replace('abc', 'bad'), shared.replace('==1', '==2')):
+            with self.assertRaises(ValueError):
+                split_capture(shared, invalid + extra)
 
     def test_dependabot_can_resolve_root_pip_includes(self):
         root = Path(__file__).resolve().parents[1]
