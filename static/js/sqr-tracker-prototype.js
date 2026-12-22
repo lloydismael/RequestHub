@@ -506,7 +506,10 @@
         return [
             h('div', {class: 'sqr-proto__ed-head'}, [
                 h('div', {style: 'min-width:0'}, [
-                    h('h3', {class: 'sqr-proto__ed-title', text: rec.account}),
+                    h('h3', {class: 'sqr-proto__ed-title'}, [
+                        h('span', {class: 'sqr-proto__ed-ref', text: rec.ref}),
+                        ' ', h('span', {text: rec.account})
+                    ]),
                     h('p', {class: 'sqr-proto__ed-sub', text: rec.service})
                 ]),
                 h('div', {class: 'sqr-proto__ed-actions'}, actions)

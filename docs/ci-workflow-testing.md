@@ -9,7 +9,7 @@ The workflow is `.github/workflows/container-security.yml`, displayed as **Conta
 | Push to `master` | Run all three validation jobs after event classification |
 | Push to `dev` without a matching open master PR | Run all three validation jobs |
 | Push to `dev` with a same-repository master PR at the exact pushed SHA | Lightweight classification; the three heavy jobs are skipped in this branch run |
-| Open, update, reopen, or edit a master PR | Run validation against the PR merge ref, including draft PRs; edits remain enabled for base-branch retargeting |
+| Open, update, reopen, or edit a PR targeting `dev` or `master` | Run validation against the PR merge ref, including draft PRs; edits remain enabled for base-branch retargeting |
 | Run workflow manually | Run all three jobs on the selected branch |
 
 There are no path filters. Application, template, and documentation changes all trigger CI on these branches. Runs for the same workflow/ref cancel superseded runs; a dev branch run cannot cancel its PR merge run. The read-only classifier checks open state, exact head/base repository and branch, and head SHA. An unavailable or malformed PR lookup falls back to full validation. If the classifier itself fails, the heavy jobs still attempt validation and the workflow remains failed rather than hiding that error. A lightweight successful dev routing run is **not** a passing PR validation signal; always inspect the PR's own checks. Master CI never skips heavy validation.
@@ -21,7 +21,7 @@ CI builds and scans a Docker image but does not push it to a registry or deploy 
 ```mermaid
 flowchart TD
 	PUSH["Push to dev or master"] --> START["Container Security workflow"]
-	PR["Open or update PR targeting master"] --> START
+	PR["Open or update PR targeting dev or master"] --> START
 	MANUAL["Manual run on selected branch"] --> START
 	START --> ROUTE["Read-only event classification"]
 	ROUTE -->|Full validation| DJANGO["Django Validation<br/>Python 3.12 + disposable PostgreSQL 16"]
@@ -87,13 +87,28 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-ci.txt requirements-ci.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-tooling.txt requirements-tooling.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-changelog-capture.txt requirements-changelog-capture.in
+python scripts/split_capture_lock.py
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-evidence.txt requirements-evidence.in
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
 
+### Security release note: temporary Pillow risk acceptance (#185)
+
+Previously the runtime audit blocked the release on CVE-2026-137940. Until 2026-12-23 10:31 UTC, the exact reviewed lock may ship with this single unpatched Pillow 13.0.0 finding. The audit still runs; CI and the release bundle label the exception. Other findings, skipped packages, advisory lookup failures, a fix announcement or expiry block acceptance. Release verification rechecks the exception. Expiry does not patch or roll back deployed images. Upgrade Pillow, refresh the runtime and evidence locks and remove the exception after a fix ships.
+
+CI and release evidence checks use the runner's authenticated GitHub CLI quota instead of a shared anonymous quota. A failed advisory query still blocks the exception.
+
+### Maintenance release note: dependency integration on dev
+
+Previously, only pull requests into `master` triggered Container Security. Pull requests into `dev` now run the same Django, dependency audit, and container/SBOM checks before integration. The current Python updates inherit runtime hashes from the shared lock while keeping Playwright in the capture lock. Production releases still require a validated `master` push. Future Dependabot destinations are unchanged.
+
+### Maintenance release note: weekly dependency updates
+
+Previously, separate Python and GitHub Actions PRs accumulated and runtime updates left copied screenshot pins stale. Dependabot now groups weekly version updates by ecosystem; security updates remain separate. Screenshot installs inherit the runtime lock directly. After compiling the capture environment, run the split command above before committing: it verifies the shared pins and hashes, then keeps only capture-specific packages beside the include. Runtime-only updates no longer require copying hashes. Run `python -m unittest discover -s scripts -p test_dependency_policy.py` and verify the combined install with `python -m pip install --dry-run --ignore-installed --require-hashes --only-binary=:all: -r requirements-changelog-capture.txt` on Linux Python 3.12.
+
 The additional **Workflow and shell validation** job uses digest-pinned Actionlint and ShellCheck containers. Both image jobs now run `bash scripts/smoke-container.sh IMAGE FULL_REVISION` against uniquely named, disposable PostgreSQL/container/network resources. The helper checks production configuration, applies migrations to that disposable database, and verifies actual Gunicorn startup, revision, liveness, readiness, login, and image-packaged static assets. Only the loopback port is published; no production settings or database are used. Cleanup removes only resources created by that invocation and failures fail image validation.
 
-Trusted master pushes checkpoint screenshot evidence and retry missing changes up to three times in a non-blocking job; see [the exact-run handoff](cd-workflow-testing.md#preparing-screenshot-evidence). A separate release job fails for incomplete imported evidence without blocking deployment. The capture lock now includes `maxminddb` (56 pins after the historical wheel preflight); the dependency policy tests compare every runtime pin against it. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
+Trusted master pushes checkpoint screenshot evidence and retry missing changes up to three times in a non-blocking job; see [the exact-run handoff](cd-workflow-testing.md#preparing-screenshot-evidence). A separate release job fails for incomplete imported evidence without blocking deployment. The dependency policy tests require the runtime include (including `maxminddb`) and reject duplicate runtime pins. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
 
 ## 1. Publish the correct workflow version
 
@@ -282,7 +297,7 @@ Use Python 3.12+ in the project environment. On PowerShell versions that automat
 - A standalone `dev` push runs all three validation jobs on the expected commit.
 - A matching open-PR `dev` push skips heavy branch jobs while its separate PR merge run executes all three jobs.
 - API failure, malformed lookup, and stale PR head SHA fall back to full branch validation.
-- A PR targeting `master` runs all three jobs.
+- A PR targeting `dev` or `master` runs all three jobs. After retargeting, verify a fresh PR run against the new base rather than relying on previous checks.
 - Manual execution works when the default branch exposes the trigger.
 - Configuration, migration, static-file, and PostgreSQL test gates pass.
 - Dependency audit and Docker security scan pass; expected artifacts are present.

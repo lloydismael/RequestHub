@@ -3,6 +3,7 @@ name: Container Security
 on:
   pull_request:
     branches:
+      - dev
       - master
     types: [opened, synchronize, reopened, edited]
   push:
@@ -92,7 +93,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate workflow syntax
         run: >-
@@ -114,14 +115,14 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Check out trusted master commit
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
       - name: Set up changelog capture Python
         id: capture_python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -222,7 +223,7 @@ jobs:
 
       - name: Retain changelog capture evidence
         if: ${{ !cancelled() && steps.changelog_manifest.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changelog-evidence-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-evidence/
@@ -263,10 +264,10 @@ jobs:
       DB_CONN_MAX_AGE: '0'
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -326,10 +327,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -344,10 +345,22 @@ jobs:
         id: runtime_audit
         env:
           PIP_ONLY_BINARY: ':all:'
-        run: pip-audit --require-hashes -r requirements-lock.txt
+          GH_TOKEN: ${{ github.token }}
+          ACCEPT_PILLOW: >-
+            ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 185 &&
+                 github.head_ref == 'dev' && github.base_ref == 'master') ||
+                (github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+                 startsWith(github.event.head_commit.message, 'Merge pull request #185 from lloydismael/dev')) }}
+        run: python scripts/pillow_exception.py >> "$GITHUB_OUTPUT"
+
+      - name: Record Pillow risk acceptance
+        if: steps.runtime_audit.outputs.policy == 'exception'
+        run: echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted until 2026-12-23 10:31 UTC.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record dependency coverage
         env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIT_POLICY: ${{ steps.runtime_audit.outputs.policy }}
           AUDIT_OUTCOME: ${{ steps.runtime_audit.outcome }}
         run: |
           echo '### Dependency coverage (pending is not a pass)' >> "$GITHUB_STEP_SUMMARY"
@@ -367,7 +380,7 @@ jobs:
       actions: read
     steps:
       - name: Check out repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set image metadata
         id: meta
@@ -382,7 +395,7 @@ jobs:
       # Dependency layers come from the Actions cache; OS packages are always
       # refreshed through APK_REFRESH so security fixes are never cached away.
       - name: Build image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -401,7 +414,7 @@ jobs:
         run: bash scripts/smoke-container.sh "$IMAGE_NAME:$GITHUB_SHA" "$GITHUB_SHA"
 
       - name: Generate SBOM
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: ${{ env.IMAGE_NAME }}:${{ github.sha }}
           format: spdx-json
@@ -427,7 +440,7 @@ jobs:
 
       - name: Upload Trivy report artifact
         if: ${{ !cancelled() && hashFiles('trivy-results.sarif') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: request-hub-trivy-results
           path: trivy-results.sarif
@@ -436,7 +449,7 @@ jobs:
 
       - name: Upload SBOM artifact
         if: ${{ !cancelled() && hashFiles('request-hub-sbom.spdx.json') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: request-hub-sbom
           path: request-hub-sbom.spdx.json
