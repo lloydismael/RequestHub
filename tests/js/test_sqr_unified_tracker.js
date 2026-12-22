@@ -196,6 +196,14 @@ test('search changes clear an obsolete filtered-out notice', () => {
     assert.equal(app.el('result-notice').textContent, '');
 });
 
+test('editor identifies the selected quotation before the shared account name', () => {
+    const app = tracker([fixture(1), fixture(2)]);
+    for (const pk of [1, 2]) {
+        app.select(pk);
+        assert.equal(app.el('editor').querySelector('.sqr-proto__ed-title').textContent, `SQR-${pk} Customer`);
+    }
+});
+
 test('desktop Table Open moves focus to the below-table editor', () => {
     const app = tracker(); app.el('table-view').click();
     const open = app.el('table').querySelector('tbody').querySelector('button');

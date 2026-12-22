@@ -227,7 +227,8 @@ body.dark-mode .sqr-proto .btn-primary { color: #0b1220; }
 .sqr-proto__back { display: none; margin: .75rem 0 0 .75rem; }
 
 .sqr-proto__ed-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1rem; padding: 1.15rem 1.35rem .5rem; align-items: start; }
-.sqr-proto__ed-title { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 750; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sqr-proto__ed-title { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 750; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sqr-proto__ed-ref { color: var(--sp-accent); font-size: 1.1875rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .02em; padding-inline-end: .75rem; border-inline-end: 1px solid var(--sp-muted); }
 .sqr-proto__ed-sub { color: var(--sp-muted); overflow-wrap: anywhere; }
 .sqr-proto__ed-actions { display: flex; flex-wrap: nowrap; gap: .4rem; justify-self: end; }
 .sqr-proto__ed-actions .btn { min-height: 2.4rem; white-space: nowrap; flex: 0 0 auto; }
@@ -416,6 +417,7 @@ body.dark-mode .sqr-proto { color-scheme: dark; }
     .sqr-proto__ed-head, .sqr-proto__stepper, .sqr-proto__tabs, .sqr-proto__panel, .sqr-proto__flags { padding-inline: .9rem; }
     .sqr-proto__next, .sqr-proto__notes { margin-inline: .9rem; }
     .sqr-proto__ed-head { grid-template-columns: minmax(0, 1fr); }
+    .sqr-proto__ed-ref { padding-inline-end: 0; border-inline-end: 0; }
     .sqr-proto__ed-actions { flex-wrap: wrap; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
