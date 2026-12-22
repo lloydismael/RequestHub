@@ -3,6 +3,7 @@ name: Container Security
 on:
   pull_request:
     branches:
+      - dev
       - master
     types: [opened, synchronize, reopened, edited]
   push:
