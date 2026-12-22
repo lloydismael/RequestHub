@@ -16,8 +16,7 @@ EXPIRES = datetime(2026, 12, 23, 10, 31, tzinfo=timezone.utc)
 
 
 def check_advisories():
-    with urlopen(f'https://api.github.com/advisories/{GHSA}', timeout=15) as response:
-        advisory = json.load(response)
+    advisory = json.loads(subprocess.check_output(['gh', 'api', f'advisories/{GHSA}'], timeout=15))
     with urlopen('https://pypi.org/pypi/pillow/13.0.0/json', timeout=15) as response:
         package = json.load(response)
     vulnerability, = advisory['vulnerabilities']

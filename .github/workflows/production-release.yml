@@ -319,6 +319,7 @@ jobs:
 
       - name: Require complete reports before publishing
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           TESTED_IMAGE_ID: ${{ steps.tested.outputs.image_id }}
         run: |
@@ -360,6 +361,7 @@ jobs:
       - name: Bind registry image to the tested release
         id: bind
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
           RELEASE_DIGEST: ${{ steps.push.outputs.digest }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -442,6 +444,7 @@ jobs:
 
       - name: Verify release evidence
         env:
+          GH_TOKEN: ${{ github.token }}
           EXPECTED_BINDING: ${{ needs.release-image.outputs.binding }}
         run: |
           set -euo pipefail

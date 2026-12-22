@@ -345,6 +345,7 @@ jobs:
         id: runtime_audit
         env:
           PIP_ONLY_BINARY: ':all:'
+          GH_TOKEN: ${{ github.token }}
           ACCEPT_PILLOW: >-
             ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 185 &&
                  github.head_ref == 'dev' && github.base_ref == 'master') ||
@@ -358,6 +359,7 @@ jobs:
 
       - name: Record dependency coverage
         env:
+          GH_TOKEN: ${{ github.token }}
           AUDIT_POLICY: ${{ steps.runtime_audit.outputs.policy }}
           AUDIT_OUTCOME: ${{ steps.runtime_audit.outcome }}
         run: |
