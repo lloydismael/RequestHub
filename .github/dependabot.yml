@@ -15,6 +15,9 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    groups:
+      weekly-actions:
+        patterns: ['*']
     schedule:
       interval: weekly
     labels:
@@ -23,6 +26,9 @@ updates:
 
   - package-ecosystem: pip
     directory: /
+    groups:
+      weekly-python:
+        patterns: ['*']
     schedule:
       interval: weekly
     labels:

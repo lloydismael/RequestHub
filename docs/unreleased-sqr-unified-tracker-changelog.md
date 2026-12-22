@@ -39,6 +39,12 @@ Feature changes implemented; final acceptance and conditional release verificati
 - Session preferences store filters only, never records or permissions. URL filters override saved filters; canonical keys win aliases, legacy Mine/Health are migrated conservatively, and malformed or retired values show a notice. Assessment choices are validated per indicator. Browser storage failure is nonfatal and visible.
 - Excel export is explicitly **All records**: it exports all authorized records, independent of screen filters. Shared client filtering does not change server-side authorization or opt-in legacy endpoint pagination.
 
+## Quotation identification
+
+The Tracker editor now shows the selected SQR ID before the account name so users can distinguish quotations for the same customer. The linked request code remains a separate action.
+
+[Before: account only](screenshots/sqr-header/before.webp) · [After: SQR ID first](screenshots/sqr-header/after.webp). These 935 px Chromium component captures compare `43d7d83` with the working change using synthetic data and no optional actions. Authenticated page review and Notifications → Changelogs verification remain pending release.
+
 ## List and Table presentation
 
 - The unified SQR Tracker provides List and Table using the same authorized record pool, applied filters, sort order, selection and result slice. Table includes project/reference, Customer, PM/SSE, Stage, Delivery Status, Progress and the three recorded assessments. Native sortable headers expose scope and sort state; accessible Open controls follow each record's existing editor permissions.
