@@ -306,6 +306,41 @@ class EvidenceSyncTests(TestCase):
 
 
 class ReleaseRecoveryTests(TestCase):
+    def test_sqr_header_repairs_existing_v620_draft_and_serves_both_images(self):
+        from django.urls import reverse
+        from accounts.models import User
+        from hub.release_changelog import ASSET_DIR, curated_manifests
+
+        Changelog.objects.all().delete()
+        release = next(data for data in curated_manifests() if data['version'] == 'v62.0')
+        self.assertEqual(release['revision'], '4ebf05943ac72877a9834f15fac0190b887b0882')
+        item, = release['commits']
+        draft = sync_release({**release, 'commits': [{**item, 'comparisons': [], 'capture_error': 'No observable change'}]})
+        self.assertFalse(draft.is_published)
+        self.client.force_login(User.objects.create_user(
+            username='sqr-reader', role=User.Roles.ENGINEER, must_change_password=False,
+        ))
+        with tempfile.TemporaryDirectory() as directory:
+            for _ in range(2):
+                call_command('sync_release_changelog', manifest=str(Path(directory) / 'missing.json'), stdout=StringIO())
+        draft.refresh_from_db()
+        self.assertTrue(draft.is_published)
+        self.assertEqual(Changelog.objects.count(), 1)
+        repaired, = draft.changes['commits']
+        self.assertNotIn('capture_error', repaired)
+        pair, = repaired['comparisons']
+        with mock.patch('hub.changelog_views.timezone.localdate', return_value=draft.release_date):
+            response = self.client.get(reverse('hub:notifications'), {'tab': 'changelogs'})
+            for side in ('before', 'after'):
+                key = f'{side}_image'
+                url = reverse('accounts:media', kwargs={'name': pair[key]})
+                self.assertContains(response, url)
+                self.assertContains(response, f'alt="{side.title()}: SQR editor header')
+                image = self.client.get(url)
+                self.assertEqual(image.status_code, 200)
+                expected = ASSET_DIR / item['comparisons'][0][key]
+                self.assertEqual(b''.join(image) if image.streaming else image.content, expected.read_bytes())
+
     def test_device_location_draft_becomes_visible_with_packaged_screens(self):
         from django.urls import reverse
         from accounts.models import User

@@ -1,0 +1,30 @@
+{
+  "version": "v62.0",
+  "revision": "4ebf05943ac72877a9834f15fac0190b887b0882",
+  "generated_at": "2026-12-22T12:39:20.983092+00:00",
+  "commits": [
+    {
+      "sha": "57109527a39c03faee68f86d7f4f56653c55c71c",
+      "parent_sha": "43d7d83ab354afdc56cf797d424e741cab10c227",
+      "title": "Show SQR ID in tracker editor header",
+      "type": "new",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "SQR editor header",
+          "before_text": "The editor heading showed only the account name.",
+          "after_text": "The editor heading shows the SQR ID before the account name.",
+          "evidence_kind": "ui",
+          "before_image": "v62.0/01-01-before.webp",
+          "after_image": "v62.0/01-01-after.webp",
+          "before_revision": "43d7d83ab354afdc56cf797d424e741cab10c227",
+          "after_revision": "57109527a39c03faee68f86d7f4f56653c55c71c",
+          "capture_note": "Packaged ui capture, recipe sqr-editor-header. Exact Git snapshots; synthetic fixtures; external traffic blocked. Historical SQR scripts opened the same synthetic record in the editor."
+        }
+      ],
+      "before_text": "The editor heading showed only the account name.",
+      "after_text": "The editor heading shows the SQR ID before the account name."
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

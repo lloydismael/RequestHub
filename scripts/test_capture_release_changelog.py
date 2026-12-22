@@ -604,6 +604,35 @@ class HistoricalSceneTests(unittest.TestCase):
                 documents.append(_render(snapshot, recipe["scenes"][0]))
         return documents
 
+    def test_sqr_header_recipe_opens_editor_at_both_revisions(self):
+        from playwright.sync_api import sync_playwright
+        from capture_release_changelog import _open_sqr_editor
+
+        vendor = Path(os.environ.get('CHANGELOG_CAPTURE_VENDOR_DIR') or ROOT / '.changelog-capture-vendor')
+        if not vendor.is_dir():
+            self.skipTest('Prepare offline vendor assets with capture_release_changelog.py --prepare-assets.')
+        sha = '57109527a39c03faee68f86d7f4f56653c55c71c'
+        parent = git(ROOT, 'rev-parse', f'{sha}^')
+        recipes = load_recipes(ROOT / 'hub' / 'changelog_capture_recipes.json')
+        scene, = _select_recipe(ROOT, {'sha': sha, 'parent_sha': parent}, recipes)['scenes']
+        self.assertEqual(scene['fixture'], 'sqr_editor')
+        headings = []
+
+        def observe(page, snapshot):
+            _open_sqr_editor(page, snapshot)
+            headings.append(page.locator('.sqr-proto__ed-title').text_content())
+
+        with tempfile.TemporaryDirectory() as tmp, sync_playwright() as playwright:
+            with playwright.chromium.launch() as browser, patch('capture_release_changelog._open_sqr_editor', observe):
+                for revision in (parent, sha):
+                    snapshot = Path(tmp) / revision
+                    snapshot.mkdir()
+                    _snapshot(ROOT, revision, snapshot)
+                    _screenshot(browser, snapshot, scene, snapshot.with_suffix('.png'), vendor)
+            self.assertEqual(headings, ['Demo customer', 'SQR-DEMO-1 Demo customer'])
+            with Image.open(Path(tmp) / f'{parent}.png') as before, Image.open(Path(tmp) / f'{sha}.png') as after:
+                self.assertIsNotNone(ImageChops.difference(before.convert('RGB'), after.convert('RGB')).getbbox())
+
     def test_device_location_release_shows_offer_only_after_sign_in_change(self):
         before, after = self.historical_documents("45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0")
         self.assertNotIn('id="device-location-offer"', before)

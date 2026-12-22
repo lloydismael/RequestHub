@@ -43,7 +43,7 @@ Feature changes implemented; final acceptance and conditional release verificati
 
 The Tracker editor now shows the selected SQR ID before the account name so users can distinguish quotations for the same customer. The linked request code remains a separate action.
 
-[Before: account only](screenshots/sqr-header/before.webp) · [After: SQR ID first](screenshots/sqr-header/after.webp). These 935 px Chromium component captures compare `43d7d83` with the working change using synthetic data and no optional actions. Authenticated page review and Notifications → Changelogs verification remain pending release.
+[Before: account only](screenshots/sqr-header/before.webp) · [After: SQR ID first](screenshots/sqr-header/after.webp). These 935 px Chromium component captures compare `43d7d83` with the working change using synthetic data and no optional actions. The [v62.0 recovery](cd-workflow-testing.md#changelog-recovery-v620-production-release-126) uses both committed revisions. Local Notifications tests served both images byte-for-byte. Live verification remains pending.
 
 ## List and Table presentation
 

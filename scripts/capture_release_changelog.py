@@ -110,7 +110,7 @@ def load_recipes(path):
                 "login", "seasonal_login", "sign_in_observation", "device_location_offer",
                 "profile", "profile_avatar_shortcut", "admin_profile", "changelog",
                 "changelog_editor", "changelog_history", "changelog_feed", "management_accounts", "management_monitoring",
-                "sqr_tracker", "sqr_performance", "request_progress", "christmas_canopy", "christmas_toggle_toast",
+                "sqr_tracker", "sqr_editor", "sqr_performance", "request_progress", "christmas_canopy", "christmas_toggle_toast",
             } if scene["kind"] == "ui" else {"changelog_contract", "repository_change"}):
                 raise CaptureError("Unsupported synthetic capture fixture.")
             if scene.get("fixture") == "repository_change" and {"paths", "omitted_files", "revision"} & scene.keys():
@@ -428,6 +428,26 @@ def _exercise_christmas_toggle(page, document, snapshot):
         raise CaptureError("The Christmas sign-in did not switch to dark mode after five flips.")
 
 
+def _open_sqr_editor(page, snapshot):
+    scripts = snapshot / "static" / "js"
+    page.evaluate("""() => {
+        const data = {
+            viewer: {pk: 1, is_pm: true, is_engineer: false}, options: {},
+            schema: {fields: [], tabs: [], stages: [['opportunity', 'Opportunity']]},
+            records: [{pk: 1, ref: 'SQR-DEMO-1', account: 'Demo customer', service: 'Synthetic project',
+                stage: 'opportunity', attention: [], status: 'reviewed', created_at: '2026-01-01',
+                next_step: {title: 'Await customer feedback', tone: 'info'},
+                total: '100', values: {proposal_status: 'pending'}, editable: [], perms: {}, urls: {}}]
+        };
+        document.querySelector('#sqr-proto').hidden = false;
+        window.fetch = async () => Response.json(data);
+    }""")
+    for name in ("sqr-filter-core.js", "sqr-filter-controls.js", "sqr-tracker-prototype.js"):
+        page.evaluate((scripts / name).read_text(encoding="utf-8"))
+    page.locator("#sqr-proto .sqr-proto__card").click(timeout=5000)
+    page.locator(".sqr-proto__ed-title", has_text="Demo customer").wait_for(state="visible", timeout=5000)
+
+
 def _screenshot(browser, snapshot, scene, output, vendor_dir):
     document = _render(snapshot, scene) + (
         "<style>*,*::before,*::after{animation:none!important;transition:none!important}"
@@ -444,7 +464,9 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         viewport=scene.get("viewport", {"width": 1200, "height": 900}),
         # Chromium won't composite scripted canvases with JS disabled. The CSP
         # below still blocks page scripts; only the selected renderers are evaluated.
-        java_script_enabled=fixture in {"profile_avatar_shortcut", "christmas_canopy", "seasonal_login", "christmas_toggle_toast"},
+        java_script_enabled=fixture in {
+            "profile_avatar_shortcut", "christmas_canopy", "seasonal_login", "christmas_toggle_toast", "sqr_editor",
+        },
         reduced_motion="no-preference" if fixture == "christmas_canopy" else "reduce",
         service_workers="block",
     )
@@ -491,6 +513,8 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         context.route("**/*", serve)
         page = context.new_page()
         page.goto(ORIGIN, wait_until="networkidle", timeout=15000)
+        if fixture == "sqr_editor" and not failed_resources:
+            _open_sqr_editor(page, snapshot)
         if fixture == "seasonal_login" and not failed_resources:
             _enhance_seasonal_login(page, snapshot, scene.get("appearance", "dark"))
         if failed_resources:
@@ -521,7 +545,7 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
             "admin_profile": ".settings-admin-wrap",
             "changelog": ".cl-entry", "changelog_editor": ".cl-editor",
             "changelog_history": ".cl-history-entry", "changelog_feed": ".cl-technical-evidence",
-            "management_monitoring": "main", "sqr_tracker": "#sqr-proto",
+            "management_monitoring": "main", "sqr_tracker": "#sqr-proto", "sqr_editor": ".sqr-proto__ed-head",
             "sqr_performance": "#sqr-performance-dashboard", "request_progress": ".rmf-progress-card",
         }.get(fixture, "body")
         component = page.locator(selector)
@@ -547,6 +571,8 @@ def _capture_note(recipe, scene):
                  " where the snowfall advanced past its first frame."
                  if scene.get("appearance") == "light"
                  else " Only the seasonal decoration scripts rendered a fixed dark-mode frame.")
+    elif fixture == "sqr_editor":
+        note += " Historical SQR scripts opened the same synthetic record in the editor."
     elif fixture == "sign_in_observation":
         note += " Simulated F5 observer configuration with page scripts disabled. No IP lookup was performed."
     elif fixture == "device_location_offer":
