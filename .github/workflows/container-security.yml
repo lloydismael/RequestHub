@@ -357,7 +357,8 @@ jobs:
 
       - name: Record Pillow risk acceptance
         if: steps.runtime_audit.outputs.policy == 'exception'
-        run: echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted for PR #187 until 2026-12-25 16:50 UTC.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted for PR #187 until 2026-12-25 16:50 UTC.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record dependency coverage
         env:
