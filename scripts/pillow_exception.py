@@ -1,4 +1,4 @@
-"""One-day risk acceptance for RequestHub #185, not a patched dependency."""
+"""One-day risk acceptance for RequestHub #187, not a patched dependency."""
 
 import hashlib
 import json
@@ -12,7 +12,7 @@ from urllib.request import urlopen
 CVE = 'CVE-2026-137940'
 GHSA = 'GHSA-rr9w-vmjp-9cg9'
 LOCK_SHA = '16126dfca816da95c2dd2c746cb92c946091c6ec406b1f175523a84252ee52a2'
-EXPIRES = datetime(2026, 12, 23, 10, 31, tzinfo=timezone.utc)
+EXPIRES = datetime(2026, 12, 25, 16, 50, tzinfo=timezone.utc)
 
 
 def check_advisories():
@@ -57,5 +57,5 @@ if __name__ == '__main__':
                            stdout=subprocess.PIPE)
     result = evaluate(json.loads(audit.stdout), audit.returncode, hashlib.sha256(lock.read_bytes()).hexdigest())
     if result == 'exception' and os.environ.get('ACCEPT_PILLOW') != 'true':
-        sys.exit('Pillow exception is restricted to PR #185 and its master merge')
+        sys.exit('Pillow exception is restricted to PR #187 and its master merge')
     print(f'policy={result}')

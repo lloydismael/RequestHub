@@ -92,7 +92,11 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
 
-### Security release note: temporary Pillow risk acceptance (#185)
+### Security release note: temporary Pillow risk acceptance (#187)
+
+Audit #620 rejected the v62.0 evidence repair because #185 was out of scope. A separate approval covers only the same-repository dev-to-master PR #187 and its master merge from `4ebf059`, until 2026-12-25 16:50 UTC. The workflow and policy now record this deadline. The reviewed lock, single-finding and advisory checks below remain mandatory. This is accepted risk, not a fix.
+
+### Historical security release note: temporary Pillow risk acceptance (#185)
 
 Previously the runtime audit blocked the release on CVE-2026-137940. Until 2026-12-23 10:31 UTC, the exact reviewed lock may ship with this single unpatched Pillow 13.0.0 finding. The audit still runs; CI and the release bundle label the exception. Other findings, skipped packages, advisory lookup failures, a fix announcement or expiry block acceptance. Release verification rechecks the exception. Expiry does not patch or roll back deployed images. Upgrade Pillow, refresh the runtime and evidence locks and remove the exception after a fix ships.
 
