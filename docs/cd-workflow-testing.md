@@ -447,6 +447,12 @@ The [capture metadata](../hub/changelog_assets/pending-frontend-performance/capt
 
 [Before report](../hub/changelog_assets/pending-performance-review-fixes/report-before.png) · [After report](../hub/changelog_assets/pending-performance-review-fixes/report-after.png) · [Measurements and checksums](../hub/changelog_assets/pending-performance-review-fixes/capture.json). Counts are from identical synthetic fixtures, not production timings. The reports compare local patch snapshots; trusted release CI must capture exact first-parent evidence once revisions exist.
 
+### Changelog recovery: v62.0 (Production Release #126)
+
+[Release #126](https://github.com/lloydismael/RequestHub/actions/runs/51040436885) deployed successfully but the changelog check failed. The empty tracker shell did not show the editor change in `57109527a39c`. The new recipe runs each revision's tracker scripts offline and opens the same synthetic record. Compare [account only](../hub/changelog_assets/v62.0/01-01-before.webp) with [SQR ID and account](../hub/changelog_assets/v62.0/01-01-after.webp).
+
+Local replay of the upstream evidence for the 21 changes since v61.8 found one missing comparison before recovery and none afterward. The [partial manifest](../hub/changelog_assets/v62.0/manifest.json) enriches only an existing matching draft on startup. It cannot recreate a missing release or override a publication hold. Rerunning the old checkout won't deliver these assets. After deployment, verify both images under Notifications > Changelogs for v62.0.
+
 ### Changelog recovery: v61.8 (Production Release #124)
 
 The production image update succeeded, but all three capture attempts missed `45e4f2fe13e6`: no UI recipe covered the location offer. The commit-specific fixture simulates an eligible sign-in without requesting coordinates. Compare the [original profile](../hub/changelog_assets/v61.8/01-01-before.webp) with the [optional prompt](../hub/changelog_assets/v61.8/01-01-after.webp). The [packaged manifest](../hub/changelog_assets/v61.8/manifest.json) lets startup repair the draft or restore the verified missing release under the existing history checks. Manual publication holds still apply.

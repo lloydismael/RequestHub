@@ -143,7 +143,8 @@ def _ui(snapshot, fixture):
         SECRET_KEY="disposable-capture-fixture-not-for-deployment",
         DEBUG=False, ALLOWED_HOSTS=["changelog.capture.invalid"], ROOT_URLCONF="request_hub.urls",
         INSTALLED_APPS=["django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
-                        "django.contrib.messages", "django.contrib.staticfiles", "accounts.apps.AccountsConfig", "hub"],
+                        "django.contrib.messages", "django.contrib.staticfiles", "django.contrib.humanize",
+                        "accounts.apps.AccountsConfig", "hub"],
         AUTH_USER_MODEL="accounts.User", DATABASES={"default": {"ENGINE": "django.db.backends.dummy"}},
         TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [str(snapshot / "templates")],
                     "APP_DIRS": True, "OPTIONS": {"context_processors": []}}],
@@ -254,6 +255,10 @@ def _ui(snapshot, fixture):
         }, request=request)
         return document.replace('class="bg-light request-manager-page',
                                 'class="bg-light dark-mode request-manager-page', 1)
+    if fixture == "sqr_editor":
+        # The editor runtime also binds toolbar controls outside the tracker partial.
+        context.update(active_sqr_view="prototype", show_classic_sqr_tracker=False)
+        return render_to_string("hub/sqr.html", context, request=request)
     if fixture == "sqr_tracker":
         context["capture_component"] = render_to_string("hub/partials/sqr_prototype.html", {"sqr_active_view": "prototype"})
         template = engines["django"].from_string(

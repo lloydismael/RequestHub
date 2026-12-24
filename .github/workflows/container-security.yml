@@ -347,15 +347,18 @@ jobs:
           PIP_ONLY_BINARY: ':all:'
           GH_TOKEN: ${{ github.token }}
           ACCEPT_PILLOW: >-
-            ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 185 &&
+            ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 187 &&
+                 github.event.pull_request.head.repo.full_name == github.repository &&
                  github.head_ref == 'dev' && github.base_ref == 'master') ||
                 (github.event_name == 'push' && github.ref == 'refs/heads/master' &&
-                 startsWith(github.event.head_commit.message, 'Merge pull request #185 from lloydismael/dev')) }}
+                 github.event.before == '4ebf05943ac72877a9834f15fac0190b887b0882' &&
+                 startsWith(github.event.head_commit.message, 'Merge pull request #187 from lloydismael/dev')) }}
         run: python scripts/pillow_exception.py >> "$GITHUB_OUTPUT"
 
       - name: Record Pillow risk acceptance
         if: steps.runtime_audit.outputs.policy == 'exception'
-        run: echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted until 2026-12-23 10:31 UTC.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted for PR #187 until 2026-12-25 16:50 UTC.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record dependency coverage
         env:

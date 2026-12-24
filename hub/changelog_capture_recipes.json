@@ -263,6 +263,16 @@
       ]
     },
     {
+      "id": "sqr-editor-header",
+      "commit": "57109527a39c03faee68f86d7f4f56653c55c71c",
+      "scenes": [{
+        "kind": "ui", "fixture": "sqr_editor", "title": "SQR editor header",
+        "before_text": "The editor heading showed only the account name.",
+        "after_text": "The editor heading shows the SQR ID before the account name.",
+        "viewport": {"width": 1440, "height": 900}
+      }]
+    },
+    {
       "id": "sqr-tracker-shell",
       "paths": ["templates/hub/partials/sqr_prototype.html", "static/css/sqr-tracker-prototype.css"],
       "scenes": [{
