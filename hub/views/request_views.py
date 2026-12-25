@@ -138,6 +138,7 @@ class RequestAdminUpdateView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, Upda
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
+        kwargs["service_sqrs"] = _sqr_queryset_for_user(self.request.user)
         kwargs["allow_capacity_override"] = self.request.method == "POST" and self.request.POST.get("override_capacity") == "1"
         return kwargs
 
@@ -453,7 +454,10 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
 
     def _details_form(self, request_obj, data=None):
         user = self.request.user
-        return RequestForm(data, instance=request_obj, actor_role=user.role, actor_user=user, collaborative_edit=True)
+        return RequestForm(
+            data, instance=request_obj, actor_role=user.role, actor_user=user, collaborative_edit=True,
+            service_sqrs=_sqr_queryset_for_user(user) if user.role in SQR_ACCESS_ROLES else SqrSubmission.objects.none(),
+        )
 
     def get_context_data(
         self,

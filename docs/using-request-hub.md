@@ -19,6 +19,12 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 3. **Deliver.** On **Manage Request**, check **Current stage** and **Next action**. A request can have **Ongoing** status while its stage is still **Assigned**. The primary owner selects **Acknowledge request**, then sends the email from the draft that opens. Managers can use **Follow up** to start an update or **Reassign** to open the assignment field. Review and select **Post update** or **Save changes** to apply it. Open **Edit details** for the full form or **Related Activity Logs** to review hours. Engineers and admins with edit access can select **Add Activity Logs** in the header without expanding the logs.
 4. **Close and review.** The primary engineer or an authorized management role marks the request complete. A request may have multiple linked Service Quotation Requests (SQRs). Linking a request is optional when filing an SQR.
 
+### Reference Service Name
+
+In **Manage Request → Edit details**, search beside **Account**. Suggestions include saved service names and Service Descriptions from SQRs you can access. Each description appears once with a recent SQR number for context. Select a suggestion, or type a new name and choose **Create new service**. **Save changes** stores the name on this request and makes new names available to other request editors. Clear the field and save to remove the reference from this request only.
+
+The field is optional. Selecting a name does not create or link a quotation. Later changes to an SQR do not rename the saved reference.
+
 ### Updates and mentions
 
 Type `@` or select **Mention** in Updates. Eligible recipients are the requestor, current primary and backup engineers, and active Admin or PM-ESG users. Use the arrow keys to select a name, Enter to insert it, and Escape to dismiss the list. Repeating the same mention does not send duplicate alerts.

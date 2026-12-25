@@ -4284,7 +4284,15 @@ body:not(.dark-mode) .request-activity-table tbody td {
 .rmf-info-item { display: flex; flex-direction: column; gap: 0.15rem; }
 .rmf-info-item__label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
 .rmf-info-item__value { font-size: 0.9rem; font-weight: 600; color: #0f172a; }
-.rmf-info-item--editable { grid-column: 1 / -1; }
+.rmf-info-strip > .rmf-info-item { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+    .rmf-info-strip { grid-template-columns: minmax(0, 1fr); }
+}
+.acct-dropdown--service .acct-dropdown__item .acct-dropdown__label,
+.acct-dropdown--service .acct-dropdown__item--create {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 .rmf-info-item__control .form-control,
 .rmf-info-item__control .form-select {
     max-width: 28rem;

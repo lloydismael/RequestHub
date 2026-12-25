@@ -18,7 +18,7 @@ from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, OperationalError, connection, transaction
 from django.db.migrations import exceptions as migration_errors
 from django.db.migrations.executor import MigrationExecutor
 from django.utils.autoreload import DJANGO_AUTORELOAD_ENV
@@ -163,6 +163,23 @@ def database_environment(path: Path) -> dict[str, str]:
     }
 
 
+def connect_live() -> None:
+    connection.settings_dict["OPTIONS"]["connect_timeout"] = 15
+    for attempt in range(2):
+        try:
+            connection.ensure_connection()
+            return
+        except OperationalError as error:
+            if not any(text in str(error).lower() for text in ("timeout expired", "timed out")):
+                raise
+            if attempt:
+                raise LiveDebugError(
+                    "PostgreSQL connection timed out twice. Check VPN, network routing and Azure firewall access. "
+                    "The schema check did not run."
+                ) from None
+            print("Live Azure: PostgreSQL connection timed out. Retrying once...", flush=True)
+
+
 def check_schema(historical_migrations: frozenset[tuple[str, str]] = frozenset()) -> None:
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
@@ -230,6 +247,7 @@ def main() -> None:
         preview = pinned_release and enable_management_preview(os.environ["APP_REVISION"])
         django.setup()
         try:
+            connect_live()
             check_schema(historical_migrations)
         finally:
             connection.close()

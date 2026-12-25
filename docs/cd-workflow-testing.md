@@ -133,6 +133,12 @@ Images are stored alongside each versioned manifest, not in the Git-ignored `hub
 
 `sync_release_changelog` enriches matching existing entries from these packaged manifests without relogging commits. System drafts publish when evidence is complete. Legacy/admin-held drafts still require an explicit publication choice; the v57.1 legacy draft was explicitly opted into publication during this authorized recovery. Existing release titles, summaries, dates and previous-version links are preserved.
 
+### Unreleased: Local-first F5 debugging
+
+- **Before:** The first Windows debug profile required Azure. A PostgreSQL timeout produced a generic preflight error, and no local server was listening on port 55432.
+- **After:** [Local F5](local-development.md#default-f5-local-postgresql) uses a tracked VS Code prelaunch task for the dedicated native cluster, isolates loopback settings and keeps Django in one process. Live Azure is explicit, allows 15 seconds per connection and retries a timeout once without bypassing TLS or read-only schema checks.
+- **Evidence:** Cold startup, a debugpy breakpoint in `readyz`, HTTP 200 on the local home page and `ready: true` were verified. All 18 launcher tests passed. One longer Azure probe passed, but subsequent connection attempts timed out. Two isolated Notifications tests verified draft hiding and published technical report visibility with development static storage. The release pipeline generates the committed comparison; nothing was published live.
+
 ### Unreleased: Branded README overview
 
 - **Before:** The project README combined the user introduction with long setup and technical references.

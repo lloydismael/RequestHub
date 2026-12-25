@@ -17,6 +17,7 @@ from .models import (
     Account,
     EngineerActivityLog,
     Request,
+    ServiceName,
     SqrProjectPerformance,
     SqrSubmission,
     StatusLog,
@@ -124,7 +125,64 @@ def _engineer_access_queryset():
     return User.objects.filter(role__in=User.ENGINEER_ACCESS_ROLES).order_by("first_name", "last_name")
 
 
-class RequestForm(forms.ModelForm):
+class RequestDetailsForm(forms.ModelForm):
+    def __init__(self, *args, service_sqrs=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.service_sqrs = service_sqrs
+        if service_sqrs is None:
+            self.fields.pop("reference_service_name", None)
+            return
+        field = self.fields["reference_service_name"]
+        field.widget.attrs.update({
+            "class": "form-control", "placeholder": "Search or create a service…",
+            "list": "service-name-options", "data-service-autocomplete": "true",
+        })
+        if self.is_bound and self.add_prefix("reference_service_name") not in self.data:
+            field.disabled = True
+
+    @cached_property
+    def _detail_suggestions(self):
+        """Fetch both dropdowns in one round trip, preferring the newest visible SQR."""
+        if self.service_sqrs is None or self.fields["reference_service_name"].disabled:
+            return _used_account_name_suggestions(), {}
+        accounts = Account.used_queryset().order_by().annotate(
+            source=Value("account"), code=Value(""), rank=Value(0),
+        ).values_list("name", "source", "code", "rank")
+        sqrs = self.service_sqrs.order_by().values_list("project_title", Value("sqr"), "reference_code", "pk")
+        saved = ServiceName.objects.values_list("name", Value("saved"), Value(""), Value(0))
+        rows = accounts.union(sqrs, saved, all=True).order_by("-rank", "name")
+        account_names = []
+        options = {}
+        for title, source, code, _ in rows.iterator():
+            name = title.strip()
+            if not name:
+                continue
+            if source == "account":
+                account_names.append(name)
+            else:
+                options.setdefault(name.casefold(), (name, code or ""))
+        return tuple(account_names), options
+
+    @property
+    def service_options(self):
+        return self._detail_suggestions[1]
+
+    def service_suggestions(self):
+        return self.service_options.values()
+
+    def save(self, commit=True):
+        name = self.cleaned_data.get("reference_service_name")
+        if name and name != self.initial.get("reference_service_name"):
+            key = name.casefold()
+            if key in self.service_options:
+                self.instance.reference_service_name = self.service_options[key][0]
+            elif commit:
+                service, _ = ServiceName.objects.get_or_create(normalized_name=key, defaults={"name": name})
+                self.instance.reference_service_name = service.name
+        return super().save(commit=commit)
+
+
+class RequestForm(RequestDetailsForm):
     PROJECT_MANAGER_DISPLAY_NAMES = (
         "Jeram C. Zamora",
         "Marfelie B. Barcenas",
@@ -199,6 +257,7 @@ class RequestForm(forms.ModelForm):
         model = Request
         fields: ClassVar[list[str]] = [
             "account_name",
+            "reference_service_name",
             "needed_by",
             "product_category",
             "engagement_type",
@@ -379,7 +438,7 @@ class RequestForm(forms.ModelForm):
     @cached_property
     def account_name_suggestions(self) -> tuple[str, ...]:
         """Read account suggestions only when the form is presented."""
-        return _used_account_name_suggestions()
+        return self._detail_suggestions[0]
 
     @cached_property
     def project_manager_ids(self) -> set[int]:
@@ -513,7 +572,7 @@ class RequestForm(forms.ModelForm):
         return super().save(commit=commit)
 
 
-class RequestAdminForm(forms.ModelForm):
+class RequestAdminForm(RequestDetailsForm):
     account_name = forms.CharField(
         label="Account",
         required=True,
@@ -563,6 +622,7 @@ class RequestAdminForm(forms.ModelForm):
         model = Request
         fields: ClassVar[list[str]] = [
             "account_name",
+            "reference_service_name",
             "request_date",
             "requestor",
             "product_category",
@@ -636,7 +696,7 @@ class RequestAdminForm(forms.ModelForm):
     @cached_property
     def account_name_suggestions(self) -> tuple[str, ...]:
         """Retain the current account even when it is not a regular suggestion."""
-        suggestions = _used_account_name_suggestions()
+        suggestions = self._detail_suggestions[0]
         if self._current_account_name and self._current_account_name not in suggestions:
             return (self._current_account_name, *suggestions)
         return suggestions
