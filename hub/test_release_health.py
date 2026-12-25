@@ -7,6 +7,8 @@ from unittest.mock import patch
 from django.db import DatabaseError
 from django.test import SimpleTestCase, override_settings
 
+from request_hub import local_debug
+
 
 class DebugLaunchVersionTests(SimpleTestCase):
     def test_launch_versions_use_default_or_explicit_environment(self):
@@ -20,6 +22,12 @@ class DebugLaunchVersionTests(SimpleTestCase):
                         environment["APP_VERSION"] = explicit_version
                     environment.update(config.get("env", {}))
                     with patch.dict(os.environ, environment, clear=True), patch("dotenv.load_dotenv"):
+                        if config["program"].endswith("local_debug.py"):
+                            local = {"DB_HOST": "127.0.0.1", "DB_PORT": "55432", "DB_NAME": "local",
+                                     "DB_USER": "dev", "DB_PASSWORD": "test", "DJANGO_SECRET_KEY": "test"}
+                            with patch.object(local_debug, "dotenv_values", return_value=local):
+                                local_debug.configure_local(root / ".env.local")
+                            self.assertEqual(os.environ["DJANGO_DEBUG"], "True")
                         loaded = runpy.run_path(str(root / "request_hub" / "settings.py"))
                     with override_settings(APP_VERSION=loaded["APP_VERSION"], SECURE_SSL_REDIRECT=False):
                         response = self.client.get("/release/")

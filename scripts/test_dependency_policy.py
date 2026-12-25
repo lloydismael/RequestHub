@@ -1,37 +1,44 @@
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
-from datetime import timedelta
 from unittest.mock import patch
 
-import pillow_exception as waiver
-
 import dependency_policy as policy
+import pr_preflight
 from split_capture_lock import blocks, split_capture
 
 
 class DependencyEvidenceTests(unittest.TestCase):
-    def test_only_unfixed_single_finding_before_deadline(self):
-        vuln = {'id': waiver.CVE, 'fix_versions': []}
-        dep = {'name': 'pillow', 'version': '13.0.0', 'vulns': [vuln]}
-        report = {'dependencies': [dep]}
-        with patch.object(waiver, 'datetime') as clock, patch.object(waiver, 'check_advisories') as check:
-            clock.now.return_value = waiver.EXPIRES - timedelta(seconds=1)
-            self.assertEqual(waiver.evaluate(report, 1, waiver.LOCK_SHA), 'exception')
-            check.assert_called_once()
-            for other in [dict(dep, version='13.0.1'), dict(dep, vulns=[vuln, vuln]),
-                          dict(dep, vulns=[dict(vuln, fix_versions=['13.0.1'])]), dict(dep, name='other')]:
-                with self.assertRaises(ValueError):
-                    waiver.evaluate({'dependencies': [other]}, 1, waiver.LOCK_SHA)
-            with self.assertRaises(ValueError):
-                waiver.evaluate(report, 1, 'changed')
-            check.side_effect = TimeoutError
-            with self.assertRaises(TimeoutError):
-                waiver.evaluate(report, 1, waiver.LOCK_SHA)
-            clock.now.return_value = waiver.EXPIRES
-            with self.assertRaises(ValueError):
-                waiver.evaluate(report, 1, waiver.LOCK_SHA)
-            self.assertEqual(waiver.evaluate({'dependencies': [dict(dep, vulns=[])]}, 0, 'new'), 'passed')
+    @patch.dict('os.environ', GITHUB_ACTIONS='false')
+    @patch('sys.stderr', new_callable=io.StringIO)
+    @patch('pr_preflight.subprocess.run')
+    def test_strict_audit_distinguishes_findings_from_incomplete_scans(self, run, errors):
+        dep = {'name': 'pillow', 'version': '13.0.0', 'vulns': []}
+        run.return_value.returncode = 0
+        run.return_value.stdout = json.dumps({'dependencies': [dep]})
+        self.assertEqual(pr_preflight.audit(), 0)
+        run.return_value.returncode = 1
+        self.assertNotEqual(pr_preflight.audit(), 0)
+        for fixes in ([], ['13.0.1']):
+            finding = dict(dep, vulns=[{'id': 'CVE-2026-137940', 'fix_versions': fixes}])
+            run.return_value.stdout = json.dumps({'dependencies': [finding]})
+            self.assertNotEqual(pr_preflight.audit(), 0)
+            self.assertIn('pillow 13.0.0: CVE-2026-137940', errors.getvalue())
+        self.assertIn('no fix listed', errors.getvalue())
+        self.assertIn('13.0.1', errors.getvalue())
+        run.return_value.returncode = 0
+        for report in ('', '{"dependencies": []}', '{"dependencies": [{"skip_reason": "offline"}]}'):
+            run.return_value.stdout = report
+            self.assertNotEqual(pr_preflight.audit(), 0)
+        self.assertIn('Runtime audit incomplete', errors.getvalue())
+
+    def test_combined_preflight_reports_both_checks_and_preserves_failure(self):
+        with patch('sys.argv', ['pr_preflight.py']), patch.object(pr_preflight, 'django_checks', return_value=1), \
+                patch.object(pr_preflight, 'audit', return_value=0) as audit:
+            self.assertNotEqual(pr_preflight.main(), 0)
+            audit.assert_called_once()
 
     def test_capture_environment_includes_all_runtime_pins(self):
         root = Path(__file__).resolve().parents[1]
@@ -70,6 +77,8 @@ class DependencyEvidenceTests(unittest.TestCase):
             for outcome in ('failure', 'skipped', 'cancelled', None):
                 with self.assertRaises(ValueError):
                     policy.coverage(root, outcome)
+            with self.assertRaises(ValueError):
+                policy.coverage(root, 'success', 'exception')
             evidence = policy.coverage(root, 'success')
             self.assertEqual(evidence['runtime']['status'], 'passed')
             self.assertEqual(evidence['tooling']['status'], 'pending')
@@ -89,13 +98,10 @@ class DependencyEvidenceTests(unittest.TestCase):
         page = {'jobs': jobs, 'total_count': len(jobs)}
         with self.assertRaises(ValueError):
             policy.verify_jobs(page, 32, 2, 'a' * 40)
-        marker = {'name': 'Record Pillow risk acceptance', 'conclusion': 'skipped'}
-        jobs[3]['steps'].append(marker)
+        jobs[3]['steps'] = [{'name': 'Audit locked dependencies (strict)', 'conclusion': 'success'}]
         self.assertEqual(policy.verify_jobs(page, 32, 2, 'a' * 40), 'passed')
-        marker['conclusion'] = 'success'
-        self.assertEqual(policy.verify_jobs(page, 32, 2, 'a' * 40), 'exception')
         for field, value in [('conclusion', 'skipped'), ('run_attempt', 1), ('head_sha', 'b' * 40),
-                             ('steps', [{'name': 'Audit locked dependencies', 'conclusion': 'failure'}])]:
+                             ('steps', [{'name': 'Audit locked dependencies (strict)', 'conclusion': 'failure'}])]:
             with self.subTest(field=field):
                 bad = jobs.copy()
                 bad[3] = dict(jobs[3], **{field: value})

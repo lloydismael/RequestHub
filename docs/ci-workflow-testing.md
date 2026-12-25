@@ -16,6 +16,21 @@ There are no path filters. Application, template, and documentation changes all 
 
 CI builds and scans a Docker image but does not push it to a registry or deploy the application. No production secrets are needed. PostgreSQL is disposable and uses CI-only credentials. The canonical public URL supports email-format assertions; it does not enable real email delivery or connect the database to production.
 
+## Before opening a PR
+
+Run **Tasks: Run Task → Request Hub: PR preflight** in VS Code on Windows. The app environment runs two database-free checks: every hub model must have a recovery policy and both launch profiles must preserve the release version. The audit runs independently, even if Django fails. This is an early warning, not a replacement for the full PostgreSQL suite, container checks or GitHub's merge-ref validation.
+
+With the app installed in `.venv`, set up the isolated audit interpreter once (repeat the install when the tooling lock changes). Use Python 3.12 like CI; the locked database driver does not provide a Python 3.14 wheel.
+
+```powershell
+python3.12 -m venv .venv\pr-audit
+.\.venv\pr-audit\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-tooling.txt -r requirements-windows.txt
+.\.venv\pr-audit\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe scripts\pr_preflight.py --audit-python .\.venv\pr-audit\Scripts\python.exe
+```
+
+For a single check, run `python scripts/pr_preflight.py --django` in the app environment or `python scripts/pr_preflight.py --audit` in the tooling environment. Windows includes the additional Windows pins; Linux CI audits the runtime lock. The job summary distinguishes an incomplete scan from package findings and lists available fixes. A missing fix is still a failure.
+
 ## Workflow visualization
 
 ```mermaid
@@ -92,15 +107,9 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --no-emit-trusted-host --output-file requirements-windows.txt requirements-windows.in
 ```
 
-### Security release note: temporary Pillow risk acceptance (#187)
+### Security release note: strict runtime audit
 
-Audit #620 rejected the v62.0 evidence repair because #185 was out of scope. A separate approval covers only the same-repository dev-to-master PR #187 and its master merge from `4ebf059`, until 2026-12-25 16:50 UTC. The workflow and policy now record this deadline. The reviewed lock, single-finding and advisory checks below remain mandatory. This is accepted risk, not a fix.
-
-### Historical security release note: temporary Pillow risk acceptance (#185)
-
-Previously the runtime audit blocked the release on CVE-2026-137940. Until 2026-12-23 10:31 UTC, the exact reviewed lock may ship with this single unpatched Pillow 13.0.0 finding. The audit still runs; CI and the release bundle label the exception. Other findings, skipped packages, advisory lookup failures, a fix announcement or expiry block acceptance. Release verification rechecks the exception. Expiry does not patch or roll back deployed images. Upgrade Pillow, refresh the runtime and evidence locks and remove the exception after a fix ships.
-
-CI and release evidence checks use the runner's authenticated GitHub CLI quota instead of a shared anonymous quota. A failed advisory query still blocks the exception.
+The temporary Pillow exceptions for #185 and #187 are retired. They never patched CVE-2026-137940. No PR number, merge message or deadline can waive a finding. The required **Python dependency audit** job must pass, and production evidence requires exactly one successful **Audit locked dependencies (strict)** step for the same revision and attempt. Historical exception evidence is not accepted. When a patched Pillow release is available, update the runtime and decoder pins, regenerate affected hash locks and rerun the audit and CI. Do not change the workflow for the next PR.
 
 ### Maintenance release note: dependency integration on dev
 

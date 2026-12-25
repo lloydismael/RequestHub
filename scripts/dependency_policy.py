@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 
 from analyze_actions_runs import HEAVY_CHECKS
-import pillow_exception
 
 LOCKS = {
     'runtime': 'requirements-lock.txt', 'tests': 'requirements-ci.txt', 'tooling': 'requirements-tooling.txt',
@@ -29,12 +28,8 @@ def coverage(root, audit_outcome, policy='passed'):
         status = 'development-only' if name in ('windows', 'preview') else 'pending'
         result[name] = {'file': filename, 'sha256': hashlib.sha256(content).hexdigest(),
                         'status': 'passed' if name == 'runtime' else status}
-    if policy == 'exception':
-        pillow_exception.require_active(result['runtime']['sha256'])
-        result['runtime'].update(status='exception', advisory=pillow_exception.CVE,
-                                 expires=pillow_exception.EXPIRES.isoformat(), package='pillow==13.0.0')
-    elif policy != 'passed':
-        raise ValueError('Missing runtime audit decision')
+    if policy != 'passed':
+        raise ValueError('Runtime audit must pass without exceptions')
     return result
 
 
@@ -51,13 +46,11 @@ def verify_jobs(page, run_id, attempt, revision):
                 or job['status'] != 'completed' or job['conclusion'] != 'success'):
             raise ValueError(f'No successful {name} job for this revision and attempt')
         if name == 'Python dependency audit':
-            outcomes = [step['conclusion'] for step in job['steps'] if step['name'] == 'Audit locked dependencies']
+            outcomes = [step['conclusion'] for step in job['steps']
+                        if step['name'] == 'Audit locked dependencies (strict)']
             if outcomes != ['success']:
-                raise ValueError('Missing successful runtime audit step')
-            markers = [step['conclusion'] for step in job['steps'] if step['name'] == 'Record Pillow risk acceptance']
-            if markers not in (['success'], ['skipped']):
-                raise ValueError('Missing or invalid risk acceptance record')
-    return 'exception' if markers == ['success'] else 'passed'
+                raise ValueError('Missing successful strict runtime audit step')
+    return 'passed'
 
 
 def main():
