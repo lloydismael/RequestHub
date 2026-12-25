@@ -68,6 +68,15 @@ jobs:
             echo 'No image will be published or deployed. See docs/cd-workflow-testing.md for setup.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Check out production settings validator
+        if: steps.check.outputs.eligible == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/validate_production_settings.py
+          sparse-checkout-cone-mode: false
+
       - name: Validate required configuration without exposing values
         id: configuration
         if: steps.check.outputs.eligible == 'true'
@@ -98,32 +107,7 @@ jobs:
             echo 'No image will be published. Configure Azure variables in the production environment and Docker Hub secrets at repository scope.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          if [[ ! "$PRODUCTION_URL" =~ ^https://[^/]+$ ]]; then
-            echo '::error::PRODUCTION_URL must be an HTTPS origin without a trailing slash.'
-            exit 1
-          fi
-          python3 - <<'PY'
-          import os
-          values = {}
-          for line in os.environ['MIGRATION_ENV_FILE'].splitlines():
-              if line.strip() and not line.lstrip().startswith('#'):
-                  key, separator, value = line.partition('=')
-                  if not separator:
-                      raise SystemExit('Migration secret must use KEY=value lines')
-                  values[key.strip()] = value
-          required = ['DJANGO_SECRET_KEY', 'DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_PORT']
-          missing = [key for key in required if not values.get(key)]
-          if missing:
-              raise SystemExit('Missing migration settings: ' + ', '.join(missing))
-          if values.get('DJANGO_DEBUG', '').lower() != 'false':
-              raise SystemExit('Migration settings require DJANGO_DEBUG=False')
-          if values.get('DB_SSLMODE') not in ('require', 'verify-ca', 'verify-full'):
-              raise SystemExit('Migration settings must require database TLS')
-          if values.get('DB_SSLROOTCERT'):
-              raise SystemExit('Certificate mounts are not configured; do not use container-inaccessible paths')
-          if values.get('DJANGO_DEFAULT_USER_PASSWORD'):
-              raise SystemExit('Removed default-password setting is not permitted')
-          PY
+          python3 -I scripts/validate_production_settings.py
           echo 'Required settings are present. Azure permissions and backup restoration readiness still require independent verification.' >> "$GITHUB_STEP_SUMMARY"
           echo 'ready=true' >> "$GITHUB_OUTPUT"
 
@@ -140,7 +124,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       digest: ${{ steps.push.outputs.digest }}
       binding: ${{ steps.bind.outputs.binding }}
-      missing_changes: ${{ steps.changelog_status.outputs.missing_changes }}
       revision: ${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Reject superseded release
@@ -240,7 +223,6 @@ jobs:
           python scripts/release_evidence.py import --bundle "$RUNNER_TEMP/release-evidence" --run-id "$UPSTREAM_RUN_ID" --run-attempt "$UPSTREAM_RUN_ATTEMPT"
 
       - name: Check imported changelog evidence
-        id: changelog_status
         continue-on-error: true
         run: |
           python - <<'PY'
@@ -251,8 +233,10 @@ jobs:
           manifest = validate_manifest(json.loads(MANIFEST_PATH.read_text(encoding="utf-8")))
           pending = [item["sha"][:12] for item in capture_window(manifest)
                      if missing_comparisons([item], require_all=True)]
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              print(f"missing_changes={len(pending)}", file=output)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print(f"### Changelog evidence\n{len(pending)} changes need evidence. See **Changelog Publication** after deployment.", file=summary)
+              for sha in pending:
+                  print(f"- `{sha}`", file=summary)
           if pending:
               print("::warning::Missing imported changelog evidence: " + ", ".join(pending))
           PY
@@ -380,27 +364,10 @@ jobs:
       - name: Retain verified release bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}
+          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.bind.outputs.binding }}
           path: ${{ runner.temp }}/release-bundle/
           if-no-files-found: error
           retention-days: 30
-
-  changelog-publication:
-    name: Check changelog publication readiness
-    needs: release-image
-    runs-on: ubuntu-24.04
-    permissions: {}
-    timeout-minutes: 2
-    steps:
-      - name: Report exhausted changelog retries
-        env:
-          MISSING_CHANGES: ${{ needs.release-image.outputs.missing_changes }}
-          RELEASE_VERSION: ${{ needs.release-image.outputs.version }}
-        run: |
-          if [ "$MISSING_CHANGES" != 0 ]; then
-            echo "::error::$RELEASE_VERSION: ${MISSING_CHANGES:-unknown} changes still need evidence. Inspect the import and upstream capture logs. Incomplete notes remain drafts; deployment continues."
-            exit 1
-          fi
 
   deploy-production:
     name: Migrate and update production image
@@ -441,7 +408,7 @@ jobs:
       - name: Download verified release bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}
+          name: verified-release-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.release-image.outputs.binding }}
           path: ${{ runner.temp }}/release-bundle/
 
       - name: Verify release evidence
@@ -458,6 +425,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          python3 -I scripts/validate_production_settings.py
           export PRODUCTION_ENV_FILE="$RUNNER_TEMP/request-hub-production.env"
           echo "PRODUCTION_ENV_FILE=$PRODUCTION_ENV_FILE" >> "$GITHUB_ENV"
           printf '%s\n' "$MIGRATION_ENV_FILE" > "$PRODUCTION_ENV_FILE"

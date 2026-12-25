@@ -15,4 +15,6 @@ gunicorn>=27.0.1,<28
 whitenoise>=6.9.0,<7
 openpyxl>=3.1.5,<4
 azure-monitor-opentelemetry-exporter>=1.0.0b59,<1.0.1
+# Exporter 1.0.0b61 still requires this API minor; review together with the SDK.
+opentelemetry-api~=1.45.2
 opentelemetry-sdk>=1.45.2,<2

@@ -1,25 +1,19 @@
-# Unreleased: Reference Service Name in Request Details
+# Unreleased: Reference Service Name on REQ management
 
-**Before:** The Account row had no service lookup. [Before screenshot](../hub/changelog_assets/pending-service-reference/before.png)
+**Before:** The working-tree **Request Details** form showed Account without a service lookup. [Before screenshot](../hub/changelog_assets/pending-req-service-links/before.png)
 
-**After:** Editors can search beside Account, select a visible SQR Service Description or save a new reusable name. A recent SQR number distinguishes matches. The optional field stacks below Account on narrow screens. [After screenshot](../hub/changelog_assets/pending-service-reference/after.png) · [User guide](using-request-hub.md#reference-service-name)
+**After:** In **Manage Request → Edit details**, editors can search beside Account by SQR project title (`project_title`). Each nonblank title appears once for the current account, limited to quotations the editor can view. Selecting a title saves its text and links the request to every matching SQR ID at selection time. Later renames do not rewrite the saved text or refresh the selection.
 
-Migration `hub.0075` adds a blank request snapshot and a shared list for newly entered names. Existing SQR descriptions are not imported into the shared list. Matching ignores case and surrounding spaces. Request updates record changes without creating or modifying quotations, changing links or synchronizing later renames.
+The field is optional. Create a name for this REQ only, or clear the field and save to remove its service links. These actions never write to SQRs or the shared name list. [After screenshot](../hub/changelog_assets/pending-req-service-links/after.png) · [User guide](using-request-hub.md#reference-service-name)
 
-## Recovery and PR checks
+## Migration and recovery
 
-**Before:** The new catalog was unclassified, blocking backup and restore. The launch test bypassed local configuration. The previous Pillow exception applied only to one PR and its merge.
+Migration `hub.0077_request_service_sources` adds a unique request–SQR pair for each selected source. It reuses `Request.reference_service_name` without inferring links from existing names. Backups include the source pairs. Recovery accepts older backups without that table only when restoring them would not discard existing source links.
 
-**After:** Backups include reusable names and each request's independent reference. Older backups default missing references to blank and are rejected if restoring would erase a populated catalog. The launch test uses synthetic local settings. The [VS Code preflight and CI checks](ci-workflow-testing.md#before-opening-a-pr) catch missing model policies and launch regressions early. The strict dependency audit reports findings separately from tooling failures. CI and production evidence no longer accept per-PR exceptions.
+## Verification
 
-**Regression evidence:** The affected Django modules passed on disposable PostgreSQL after collecting static files. Notifications → Changelogs hid the draft and served both pictured files byte-for-byte with `no-store` after test publication. Audit and release tests reject incomplete or waived results. The original audit blocked Pillow 13.0.0 (CVE-2026-137940); no patch was listed. No production release was made.
+Twelve isolated Django tests passed, covering account and access filtering, grouped titles, saved links and text after renames, explicit reselection, account reassignment, REQ-only creation, clearing, query budgets, source restoration and legacy backup compatibility. Migration 0077 was exercised separately on SQLite. Chromium verified save and reload, tracker navigation, REQ-only creation and clearing at mobile width using synthetic records and a test-only SQLite rounding adapter.
 
-**Verification:** 14 focused Django tests passed, including editor permissions, reuse, clearing, snapshot persistence and unchanged page query counts. Chromium captures use synthetic data and the previous and current management templates. Checked keyboard selection, pointer creation and 375 px layout. In disposable SQLite with expression indexes disabled and a test-only JSON containment adapter, Notifications → Changelogs hid the draft and showed the test publication. Both images matched the saved files and returned `no-store`. No live release was published.
+Chromium captures show the working-tree manager template with synthetic data, not historical release builds. Keyboard selection of **Network rollout** displayed links to both SQR-101 and SQR-102. Creating a REQ-only name removed those links. The options fit a 375 px viewport without horizontal scrolling.
 
-## Image processing and dependency warnings
-
-**Before:** Every PR rechecked the same affected Pillow lock. New advisories could first become visible at merge time. The seasonal sign-in capture could time out before the first software-rendered desktop frame stabilized.
-
-**Verification:** The strict audit found no known vulnerabilities. All 201 affected tests passed on fresh PostgreSQL, including profile cleanup with existing media and Notifications draft/published visibility. Both 702×420 service screenshots decoded with distinct pixels. Release and browser tests passed across targeted runs after allowing up to 60 seconds for the seasonal component. CI also tests PNG, JPEG and WebP inside the built image before scanning it.
-
-**After:** Runtime and evidence locks use imagesize for header checks. ImageMagick decodes uploads, normalizes avatars, renders offline maps and checks release screenshots. The container and Ubuntu runners install native dependencies; local setup now lists codecs and fonts. `accounts.0039` and `hub.0076` preserve storage paths and existing files while moving image checks to explicit validation. Tests use native fixtures and check decoded pixels, quarantine order and invalid inputs. A separate daily/manual Actions check reports dependency failures without granting release approval.
+Three isolated Notifications checks passed, including a comparison using these screenshots. **Notifications → Changelogs** hid the draft and denied readers both images. After test publication, the comparison appeared and both images matched the saved files byte-for-byte with `no-store`. The in-memory SQLite run disabled expression indexes and used a test-only JSON containment adapter. No live release was published.

@@ -1,6 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
+operation=migrate
+if (( $# )); then
+    [[ $# == 1 && $1 == --changelog-only ]] || { echo 'Unexpected database operation' >&2; exit 1; }
+    operation=publish
+    [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]$ && "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+    [[ "$RELEASE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ && "$PRODUCTION_URL" == https://* ]] || exit 1
+    MIGRATION_IMAGE="lloydismael12/request-hub@$RELEASE_DIGEST"
+fi
+
 for required in AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP AZURE_POSTGRES_SERVER PRODUCTION_ENV_FILE MIGRATION_IMAGE GITHUB_RUN_ID GITHUB_RUN_ATTEMPT; do
     test -n "${!required}" || { echo "Missing $required" >&2; exit 1; }
 done
@@ -11,6 +20,16 @@ rule="github-cd-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 server_args=(--subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$AZURE_RESOURCE_GROUP" --server-name "$AZURE_POSTGRES_SERVER")
 owned=false
 defer_cleanup="${MIGRATION_DEFER_FIREWALL_CLEANUP:-false}"
+if [[ "$operation" == publish ]]; then
+    defer_cleanup=false
+    tag="lloydismael12/request-hub:$RELEASE_VERSION"
+    container="/subscriptions/$AZURE_SUBSCRIPTION_ID/resourceGroups/$AZURE_RESOURCE_GROUP/providers/Microsoft.Web/sites/${AZURE_WEBAPP_NAME:?}/sitecontainers/${AZURE_MAIN_CONTAINER:?}"
+    test "$(az resource show --ids "$container" --api-version 2025-03-01 --query 'properties.isMain && properties.image' -o tsv)" = "$tag" || { echo '::error::Release is not the active main container'; exit 1; }
+    docker pull "$tag"
+    docker image inspect "$tag" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fx "$MIGRATION_IMAGE" >/dev/null
+    test "$(docker image inspect "$MIGRATION_IMAGE" --format '{{.Id}}')" = "${TESTED_IMAGE_ID:?}"
+    test "$(docker image inspect "$MIGRATION_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$RELEASE_SHA"
+fi
 phase_start=$SECONDS
 timing() {
     printf '[timing] %s: %ss\n' "$1" "$((SECONDS - phase_start))"
@@ -108,6 +127,17 @@ except Exception as error:
 done
 "$connected" || { echo 'TLS database connectivity did not become available' >&2; exit 1; }
 timing 'Database connectivity probe'
+if [[ "$operation" == publish ]]; then
+    curl --fail --silent --show-error --max-time 15 "${PRODUCTION_URL%/}/release/" | python3 -c '
+import json, os, sys
+live = json.load(sys.stdin)
+if live["revision"] != os.environ["RELEASE_SHA"] or live["version"] != os.environ["RELEASE_VERSION"]:
+    raise SystemExit("Release has been superseded; refusing changelog sync")
+'
+    docker run --rm --env-file "$PRODUCTION_ENV_FILE" -e DJANGO_SETTINGS_MODULE=request_hub.settings --entrypoint python "$MIGRATION_IMAGE" \
+        manage.py sync_release_changelog --require-published "$RELEASE_VERSION" "$RELEASE_SHA"
+    exit 0
+fi
 docker run --rm --env-file "$PRODUCTION_ENV_FILE" --entrypoint python "$MIGRATION_IMAGE" manage.py check --deploy --fail-level WARNING
 docker run --rm --env-file "$PRODUCTION_ENV_FILE" --entrypoint python "$MIGRATION_IMAGE" manage.py migrate --noinput
 timing 'Deploy check and migrate'

@@ -55,7 +55,7 @@ def _already_synced(revision: str) -> bool:
     return Changelog.objects.filter(release_sha=revision).exists()
 
 
-def _logged_shas() -> set[str]:
+def logged_shas() -> set[str]:
     logged = set()
     for changes in Changelog.objects.exclude(release_sha__isnull=True).values_list("changes", flat=True):
         commits = changes.get("commits") if isinstance(changes, dict) else None
@@ -208,16 +208,17 @@ def _enrich_previous_releases(manifest: dict):
             _enrich_release({**manifest, "version": entry.new_version, "revision": entry.release_sha, "commits": matches})
 
 
-def sync_release(manifest: dict, *, previous_version: str | None = None) -> Changelog | None:
+def sync_release(manifest: dict, *, previous_version: str | None = None, enrich_history: bool = True) -> Changelog | None:
     manifest = validate_manifest(manifest)
     revision = manifest["revision"]
     inserting = False
     try:
         with transaction.atomic():
-            _enrich_previous_releases(manifest)
+            if enrich_history:
+                _enrich_previous_releases(manifest)
             if _already_synced(revision):
                 return _enrich_release(manifest)
-            seen = _logged_shas()
+            seen = logged_shas()
             fresh = []
             for item in manifest["commits"]:
                 if item["sha"] not in seen:

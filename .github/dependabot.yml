@@ -27,8 +27,13 @@ updates:
   - package-ecosystem: pip
     directory: /
     groups:
+      weekly-telemetry:
+        applies-to: version-updates
+        patterns: ['azure-monitor-opentelemetry-exporter', 'opentelemetry-*']
       weekly-python:
+        applies-to: version-updates
         patterns: ['*']
+        exclude-patterns: ['azure-monitor-opentelemetry-exporter', 'opentelemetry-*']
     schedule:
       interval: weekly
     labels:

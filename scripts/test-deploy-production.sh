@@ -71,6 +71,7 @@ az() {
             if [[ "$SCENARIO" != missing-backup ]]; then echo 2026-10-14T00:00:00Z; fi ;;
         *properties.linuxFxVersion*)
             if [[ "$SCENARIO" == classic ]]; then echo 'DOCKER|old'; else echo sitecontainers; fi ;;
+        *'properties.isMain && properties.image'*) cat "$MOCK_IMAGE" ;;
         *properties.isMain*) echo true ;;
         *properties.targetPort*) echo 8000 ;;
         *appsettings*) echo false ;;
@@ -94,6 +95,8 @@ docker() {
         *'range .RepoDigests'*)
             if [[ "$SCENARIO" == tag-mismatch ]]; then echo "$OLD_IMAGE"; else echo "lloydismael12/request-hub@$RELEASE_DIGEST"; fi ;;
         *RepoDigests*) echo "$OLD_IMAGE" ;;
+        *'{{.Id}}'*) echo "$TESTED_IMAGE_ID" ;;
+        *'manage.py sync_release_changelog'*) [[ "$SCENARIO" != draft ]] ;;
         *'manage.py migrate'*) [[ "$SCENARIO" != migration-failure ]] ;;
     esac
 }
@@ -111,6 +114,11 @@ python3() {
 curl() {
     echo "curl $*" >> "$MOCK_LOG"
     if [[ "$*" == *api.ipify.org* ]]; then echo 203.0.113.10; return 0; fi
+    if [[ "$*" == *'/release/'* ]]; then
+        local revision=$RELEASE_SHA
+        if [[ "$SCENARIO" == superseded ]]; then revision=$PREVIOUS_SHA; fi
+        printf '{"version":"%s","revision":"%s"}\n' "$RELEASE_VERSION" "$revision"
+    fi
     [[ "$SCENARIO" != rollback-unhealthy ]]
 }
 
@@ -205,4 +213,30 @@ for scenario in success integer-port no-migrations unknown-revision diverged sta
         test ! -e "$PRODUCTION_ENV_FILE.firewall"
     fi
     printf 'PASS: %s\n' "$scenario"
+done
+
+export TESTED_IMAGE_ID="sha256:$(printf 'd%.0s' {1..64})"
+for scenario in published draft superseded wrong-container tag-mismatch invalid-operation; do
+    export SCENARIO="$scenario"
+    : > "$MOCK_LOG"
+    printf 'lloydismael12/request-hub:%s' "$RELEASE_VERSION" > "$MOCK_IMAGE"
+    if [[ $scenario == wrong-container ]]; then printf '%s' "$OLD_IMAGE" > "$MOCK_IMAGE"; fi
+    operation=--changelog-only
+    if [[ $scenario == invalid-operation ]]; then operation=--invalid; fi
+    status=0
+    bash "$script_dir/migrate-production.sh" "$operation" > "$workspace/output" 2>&1 || status=$?
+    if [[ $scenario == published ]]; then
+        if (( status != 0 )); then cat "$workspace/output"; exit 1; fi
+    else
+        test "$status" != 0
+    fi
+    if grep -Eq 'manage.py migrate|az resource update|restart|docker push' "$MOCK_LOG"; then exit 1; fi
+    if [[ $scenario == published || $scenario == draft ]]; then
+        grep -Fq "@$RELEASE_DIGEST manage.py sync_release_changelog --require-published $RELEASE_VERSION $RELEASE_SHA" "$MOCK_LOG"
+    elif grep -q 'sync_release_changelog' "$MOCK_LOG"; then exit 1; fi
+    if [[ $scenario == published || $scenario == draft || $scenario == superseded ]]; then
+        grep -q 'firewall-rule delete' "$MOCK_LOG"
+    elif grep -q 'firewall-rule create' "$MOCK_LOG"; then exit 1; fi
+    test ! -e "$PRODUCTION_ENV_FILE.firewall"
+    printf 'PASS: publication %s\n' "$scenario"
 done

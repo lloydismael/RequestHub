@@ -1,5 +1,6 @@
 import json
 import tempfile
+from datetime import date
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
@@ -55,6 +57,64 @@ class AutomaticEvidenceTests(TestCase):
         patch = mock.patch("hub.changelog_sync.ASSET_DIR", self.assets)
         patch.start()
         self.addCleanup(patch.stop)
+
+    def verify_publication(self, data=None):
+        path = self.assets / 'release.json'
+        if data is not None:
+            path.write_text(json.dumps(data), encoding='utf-8')
+        output = StringIO()
+        with mock.patch('hub.management.commands.sync_release_changelog.timezone.localdate',
+                        return_value=date(2026, 11, 7)):
+            call_command('sync_release_changelog', '--require-published', 'v1', '3' * 40,
+                         manifest=str(path), stdout=output)
+        return output.getvalue()
+
+    def test_publication_rejects_wrong_identity_or_policy_before_sync(self):
+        for data in (None, dict(release(), version='v2'), dict(release(), revision='4' * 40),
+                     {key: value for key, value in release().items() if key != 'evidence_policy'}):
+            with self.subTest(data=data), self.assertRaisesRegex(CommandError, 'Missing or mismatched'):
+                self.verify_publication(data)
+        self.assertFalse(Changelog.objects.exists())
+
+    def test_publication_checks_saved_state_across_draft_repair_and_retry(self):
+        with self.assertRaisesRegex(CommandError, 'missing evidence for 111111111111'):
+            self.verify_publication(release())
+        self.assertFalse(Changelog.objects.get().is_published)
+        self.assertIn('Verified publication', self.verify_publication(release(evidence=True)))
+        self.assertIn('Verified publication', self.verify_publication(release()))
+        self.assertTrue(Changelog.objects.get().is_published)
+
+    def test_publication_retry_requires_full_inventory_without_rewriting_older_releases(self):
+        current = release(evidence=True)
+        previous = dict(release()['commits'][0], sha='4' * 40, title='Previous change')
+        sync_release(release())
+        current['commits'].append(previous)
+        with self.assertRaisesRegex(CommandError, 'unlogged release changes: 444444444444'):
+            self.verify_publication(current)
+        self.assertFalse(Changelog.objects.get().is_published)
+        older = sync_release(dict(release(), version='v0', revision='5' * 40, commits=[previous]))
+        previous['capture_error'] = 'Missing screenshot'
+        self.assertIn('Verified publication', self.verify_publication(current))
+        older.refresh_from_db()
+        self.assertNotIn('capture_error', older.changes['commits'][0])
+
+    def test_publication_detects_missing_stored_image(self):
+        entry = sync_release(release(evidence=True))
+        pair = entry.changes['commits'][0]['comparisons'][0]
+        Changelog._meta.get_field('before_image').storage.delete(pair['after_image'])
+        with self.assertRaisesRegex(CommandError, 'missing evidence for 111111111111'):
+            self.verify_publication(release())
+
+    def test_publication_respects_hold_and_rejects_unknown_result(self):
+        with mock.patch('hub.management.commands.sync_release_changelog.sync_release', return_value=None):
+            with self.assertRaisesRegex(CommandError, 'no matching'):
+                self.verify_publication(release())
+        entry = sync_release(release())
+        entry.publish_when_ready = False
+        entry.save(update_fields=['changes'])
+        with self.assertRaisesRegex(CommandError, 'held or scheduled'):
+            self.verify_publication(release(evidence=True))
+        self.assertFalse(Changelog.objects.get().is_published)
 
     def test_nonvisual_change_waits_for_screenshots_and_remembers_auto_publication(self):
         entry = sync_release(release(error="No capture recipe configured."))

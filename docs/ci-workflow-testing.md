@@ -6,11 +6,13 @@ The workflow is `.github/workflows/container-security.yml`, displayed as **Conta
 
 | Trigger | Result |
 | --- | --- |
-| Push to `master` | Run all three validation jobs after event classification |
-| Push to `dev` without a matching open master PR | Run all three validation jobs |
-| Push to `dev` with a same-repository master PR at the exact pushed SHA | Lightweight classification; the three heavy jobs are skipped in this branch run |
+| Push to `master` | Full validation plus nonblocking screenshot preparation |
+| Push to `dev` without a matching open master PR | Full validation |
+| Push to `dev` with a same-repository master PR at the exact pushed SHA | Classification only; inspect the PR merge checks |
 | Open, update, reopen, or edit a PR targeting `dev` or `master` | Run validation against the PR merge ref, including draft PRs; edits remain enabled for base-branch retargeting |
-| Run workflow manually | Run all three jobs on the selected branch |
+| Run workflow manually | Full validation on the selected branch |
+
+Full validation includes **Classify CI event**, **Workflow and shell validation** (Actionlint, individual `bash -n` checks and ShellCheck), and the three heavy jobs: **Django Validation**, **Python dependency audit**, and **Build, scan, and publish SBOM**. Production Release verifies all five for the triggering master attempt.
 
 There are no path filters. Application, template, and documentation changes all trigger CI on these branches. Runs for the same workflow/ref cancel superseded runs; a dev branch run cannot cancel its PR merge run. The read-only classifier checks open state, exact head/base repository and branch, and head SHA. An unavailable or malformed PR lookup falls back to full validation. If the classifier itself fails, the heavy jobs still attempt validation and the workflow remains failed rather than hiding that error. A lightweight successful dev routing run is **not** a passing PR validation signal; always inspect the PR's own checks. Master CI never skips heavy validation.
 
@@ -41,12 +43,14 @@ flowchart TD
 	PR["Open or update PR targeting dev or master"] --> START
 	MANUAL["Manual run on selected branch"] --> START
 	START --> ROUTE["Read-only event classification"]
+	ROUTE -->|Full validation| WORKFLOW["Actionlint, Bash syntax and ShellCheck"]
+	WORKFLOW --> RESULT
 	ROUTE -->|Full validation| DJANGO["Django Validation<br/>Python 3.12 + disposable PostgreSQL 16"]
 	ROUTE -->|Full validation| AUDIT["Python dependency audit<br/>pip-audit"]
 	ROUTE -->|Full validation| BUILD["Build Docker image<br/>No registry push"]
 	ROUTE -->|Dev push with matching master PR| PRCHECKS["Heavy branch jobs skipped<br/>Inspect separate PR merge checks"]
 
-	DJANGO --> CONFIG["Install dependencies and pip check<br/>Django and production-security checks"]
+	DJANGO --> CONFIG["Resolve hashed wheels, install and pip check<br/>Django and production-security checks"]
 	CONFIG --> MIGRATIONS["Check for missing migrations"]
 	MIGRATIONS -->|Pass| STATIC["Collect static files"]
 	STATIC --> TESTS["Run full PostgreSQL test suite"]
@@ -123,7 +127,11 @@ Previously, separate Python and GitHub Actions PRs accumulated and runtime updat
 
 The additional **Workflow and shell validation** job uses digest-pinned Actionlint and ShellCheck containers. Both image jobs now run `bash scripts/smoke-container.sh IMAGE FULL_REVISION` against uniquely named, disposable PostgreSQL/container/network resources. The helper checks production configuration, applies migrations to that disposable database, and verifies actual Gunicorn startup, revision, liveness, readiness, login, and image-packaged static assets. Only the loopback port is published; no production settings or database are used. Cleanup removes only resources created by that invocation and failures fail image validation.
 
-Trusted master pushes checkpoint screenshot evidence and retry missing changes up to three times in a non-blocking job; see [the exact-run handoff](cd-workflow-testing.md#preparing-screenshot-evidence). A separate release job fails for incomplete imported evidence without blocking deployment. The dependency policy tests require the runtime include (including `maxminddb`) and reject duplicate runtime pins. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
+Dev pushes and PRs receiving full validation run `python scripts/capture_release_changelog.py --check-coverage BASE_SHA` against the previous push or PR base through `HEAD`. Use a full commit SHA and full checkout. This browser-free advisory check writes no manifest. Resolve missing UI recipes or supply exact before/after evidence before promotion. A warning is not proof that Chromium can render the screen.
+
+Trusted master pushes checkpoint evidence and retry transient failures up to three times. Exit `3` means only missing UI recipes remain; repeating the same capture cannot fix them. Missing evidence leaves notes in draft, not a failed deployment. See [the independent publication and retry procedure](cd-workflow-testing.md#preparing-screenshot-evidence).
+
+The dependency policy tests require the runtime include (including `maxminddb`) and reject duplicate runtime pins. `ready_for_review` no longer repeats tests already run for a draft PR. `edited` stays enabled for base-branch retargeting: do not skip required jobs on edits in a way that can replace a failed merge check with a skipped-success signal.
 
 ## 1. Publish the correct workflow version
 
@@ -172,7 +180,7 @@ Re-running an old failed run tests that run's original commit, not your latest l
 ## 4. Test the pull-request trigger
 
 1. Open a pull request with **base: master** and **compare: dev** after publishing your changes.
-2. Check the PR's **Checks** tab for the three jobs and confirm the event is **pull_request**.
+2. Check the PR's **Checks** tab for all five validation jobs and confirm the event is **pull_request**.
 3. Push an additional reviewed change to `dev` if you need to verify that PR updates rerun checks. Both a lightweight branch run and a full PR run are expected when the lookup matches. A lookup failure or stale PR SHA intentionally runs full CI twice rather than risking missing coverage.
 4. Do not merge until required checks and review requirements pass. You do not need to merge simply to test the PR trigger.
 
@@ -309,12 +317,20 @@ Use Python 3.12+ in the project environment. On PowerShell versions that automat
 
 ## Completion checklist
 
-- A standalone `dev` push runs all three validation jobs on the expected commit.
-- A matching open-PR `dev` push skips heavy branch jobs while its separate PR merge run executes all three jobs.
+- A standalone `dev` push runs full validation on the expected commit.
+- A matching open-PR `dev` push runs classification only while its separate PR merge run executes full validation.
 - API failure, malformed lookup, and stale PR head SHA fall back to full branch validation.
-- A PR targeting `dev` or `master` runs all three jobs. After retargeting, verify a fresh PR run against the new base rather than relying on previous checks.
+- A PR targeting `dev` or `master` runs full validation. After retargeting, verify a fresh PR run against the new base rather than relying on previous checks.
 - Manual execution works when the default branch exposes the trigger.
 - Configuration, migration, static-file, and PostgreSQL test gates pass.
 - Dependency audit and Docker security scan pass; expected artifacts are present.
 - No image is published and no production resource is changed.
-- After successful runs, a repository administrator configures `master` protection to require the three job checks and PR review. The YAML does not enable branch protection automatically.
+- Confirm the three heavy checks and review are required by `master` protection. The release gate also verifies successful **Classify CI event** and **Workflow and shell validation** jobs for that exact master CI attempt. The YAML does not configure branch protection.
+
+## Dependency PR resolution before installation
+
+Run `python scripts/pr_preflight.py --resolve` on fresh Linux Python 3.12 with pip, before installing application or tooling packages. It checks each direct requirement in `requirements.txt` and `requirements-ci.in` against its own hash-pinned lock, then runs one wheel-only pip dry run of both locks with `--require-hashes --ignore-installed`. On Windows it also checks `requirements-windows.in` and includes its lock. This can download wheels but installs nothing. It does not replace the Django tests or strict runtime audit.
+
+Dependabot groups the Azure Monitor exporter and `opentelemetry-*` separately from other weekly Python version updates. Security updates remain eligible independently. Exporter `1.0.0b61` requires `opentelemetry-api~=1.45.2`, which excludes `1.46.2`. Keep the API constraint until a compatible exporter is available; review the exporter, API, SDK and semantic conventions together. Grouping alone does not guarantee compatibility.
+
+If resolution fails, check the reported input/pin mismatch or pip conflict, wheel, hash or index diagnostics. Regenerate affected locks on Linux Python 3.12 using the commands above; do not remove hashes or disable dependency resolution. Rerun `--resolve` and `python -m unittest discover -s scripts -p test_dependency_policy.py`.

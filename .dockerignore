@@ -62,6 +62,7 @@ requirements-changelog-capture.in
 scripts/release_evidence.py
 scripts/dependency_policy.py
 scripts/image_evidence.py
+scripts/validate_production_settings.py
 scripts/check_container_smoke.py
 scripts/smoke-container.sh
 scripts/test_*.py

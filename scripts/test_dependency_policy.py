@@ -10,6 +10,70 @@ import pr_preflight
 from split_capture_lock import blocks, split_capture
 
 
+@patch.dict('os.environ', GITHUB_ACTIONS='false')
+class DependencyResolutionTests(unittest.TestCase):
+    def setUp(self):
+        self.digest = '--hash=sha256:' + 'a' * 64
+        self.files = {
+            'requirements.txt': 'Azure_Monitor.Opentelemetry-Exporter>=1.0.0b59,<1.0.1\nopentelemetry-api~=1.45.2',
+            'requirements-lock.txt': f'azure-monitor-opentelemetry-exporter==1.0.0b61 \\\n    {self.digest}\n'
+                                     f'opentelemetry-api==1.45.2 {self.digest}',
+            'requirements-ci.in': '# Tests\ntblib==3.2.2',
+            'requirements-ci.txt': f'tblib==3.2.2 {self.digest}',
+            'requirements-windows.in': 'tzdata==2026.6',
+            'requirements-windows.txt': f'tzdata==2026.6 {self.digest}',
+        }
+        self.enterContext(patch.object(Path, 'read_text', autospec=True,
+                                       side_effect=lambda path, **kwargs: self.files[path.name]))
+        self.run_pip = self.enterContext(patch('pr_preflight.subprocess.run'))
+        self.run_pip.return_value.returncode = 0
+        self.errors = self.enterContext(patch('sys.stderr', new_callable=io.StringIO))
+
+    def test_resolve_only_checks_combined_hashed_wheels_for_current_platform(self):
+        for platform in ('linux', 'win32'):
+            with self.subTest(platform=platform), patch('sys.platform', platform), \
+                    patch('sys.argv', ['pr_preflight.py', '--resolve']):
+                self.run_pip.reset_mock()
+                self.assertEqual(pr_preflight.main(), 0)
+                self.run_pip.assert_called_once()
+                command = self.run_pip.call_args.args[0]
+                self.assertEqual(command[:4], [pr_preflight.sys.executable, '-m', 'pip', 'install'])
+                for option in ('--dry-run', '--ignore-installed', '--require-hashes', '--only-binary=:all:'):
+                    self.assertIn(option, command)
+                self.assertNotIn('--no-deps', command)
+                locks = [command[i + 1] for i, arg in enumerate(command) if arg == '-r']
+                expected = ['requirements-lock.txt', 'requirements-ci.txt']
+                if platform == 'win32':
+                    expected.append('requirements-windows.txt')
+                self.assertEqual(locks, expected)
+
+    def test_bad_inputs_and_unsafe_locks_fail_before_pip(self):
+        for filename, content, detail in (
+                ('requirements-lock.txt', self.files['requirements-lock.txt'].replace('1.45.2', '1.46.2'),
+                 'opentelemetry-api'),
+                ('requirements-ci.in', 'tblib==3.3.0', 'tblib'),
+                ('requirements-ci.in', 'opentelemetry-api>=1', 'opentelemetry-api'),
+                ('requirements-ci.in', '-r other.txt', 'requirements-ci.in'),
+                ('requirements-ci.in', 'tblib @ https://example.invalid/wheel', 'requirements-ci.in'),
+                ('requirements-ci.in', 'tblib==3.2.2; python_version < "3.11"', 'requirements-ci.in'),
+                ('requirements-ci.txt', '--no-binary :all:\n' + self.files['requirements-ci.txt'], 'requirements-ci.txt'),
+                ('requirements-ci.txt', self.files['requirements-ci.txt'] + f'\nTblib==3.2.2 {self.digest}', 'duplicate'),
+                ('requirements-ci.txt', 'tblib==3.2.2', 'requirements-ci.txt'),
+                ('requirements-ci.txt', '', 'requirements-ci.txt')):
+            with self.subTest(filename=filename, content=content), patch.dict(self.files, {filename: content}):
+                self.errors.seek(0)
+                self.errors.truncate()
+                self.assertEqual(pr_preflight.resolve(), 1)
+                self.assertIn(detail, self.errors.getvalue())
+                self.run_pip.assert_not_called()
+
+    def test_resolver_failure_blocks_and_explains_recovery(self):
+        self.run_pip.return_value.returncode = 1
+        self.assertEqual(pr_preflight.resolve(), 1)
+        self.assertIn('requirements-lock.txt', self.errors.getvalue())
+        self.assertIn('python scripts/pr_preflight.py --resolve', self.errors.getvalue())
+
+
 class DependencyEvidenceTests(unittest.TestCase):
     @patch.dict('os.environ', GITHUB_ACTIONS='false')
     @patch('sys.stderr', new_callable=io.StringIO)

@@ -30,6 +30,7 @@ from hub.release_changelog import (
     MAX_COMPARISONS,
     SHA_RE,
     TEXT_MAX,
+    build_manifest,
     missing_comparisons,
     repository_report_only,
     validate_manifest,
@@ -55,6 +56,27 @@ VENDOR_HASHES = {
 
 class CaptureError(ValueError):
     pass
+
+
+class MissingUIRecipe(CaptureError):
+    pass
+
+
+class CaptureFailures(list):
+    def __init__(self):
+        super().__init__()
+        self.shas = set()
+        self.retryable = False
+
+    def record(self, item, error):
+        item.pop("comparisons", None)
+        item["capture_error"] = str(error)
+        if not isinstance(error, MissingUIRecipe):
+            self.retryable = True
+        if item["sha"] not in self.shas:
+            self.append(f"{item['sha'][:12]}: {error}")
+            self.shas.add(item["sha"])
+        LOGGER.error("Capture failed for %s: %s", item["sha"], error)
 
 
 def safe_relative(value):
@@ -248,7 +270,10 @@ def _select_recipe(repo, item, recipes):
                all(any(fnmatchcase(name, pattern) for pattern in recipe["paths"]) for name in changed)]
     if not matches:
         if any(name.startswith(("templates/", "static/css/", "static/js/", "static/hub/")) for name in changed):
-            raise CaptureError("No UI capture recipe covers the changed screens. Add a recipe or supply actual before/after screenshots.")
+            raise MissingUIRecipe(
+                "No UI capture recipe covers the changed screens. Add a recipe in "
+                "hub/changelog_capture_recipes.json or supply actual before/after screenshots."
+            )
         return _with_report_paths({
             "id": "repository-change",
             "scenes": [{
@@ -661,26 +686,50 @@ def _write_manifest(path, data):
     temporary.replace(path)
 
 
+def _capture_assets(repo):
+    assets = repo / "hub" / "changelog_assets"
+    if not assets.resolve().is_relative_to(repo):
+        raise CaptureError("Capture assets must stay inside the repository.")
+    return assets
+
+
+def _pending_recipe(repo, item, recipes, assets):
+    cached = _cached(item, assets)
+    if cached and not repository_report_only(item):
+        return None
+    try:
+        recipe = _select_recipe(repo, item, recipes)
+    except CaptureError:
+        if cached:  # Keep a verified packaged report when no replacement can be selected.
+            return None
+        raise
+    return None if _cached(item, assets, recipe) else recipe
+
+
+def check_coverage(repo, recipes_path, base):
+    if not SHA_RE.fullmatch(base):
+        raise CaptureError("Coverage requires a full base commit SHA.")
+    repo = Path(repo).resolve()
+    assets = _capture_assets(repo)
+    recipes = load_recipes(recipes_path)
+    manifest = build_manifest("next", "HEAD", repo, baseline=base)
+    for item in manifest["commits"]:
+        try:
+            _pending_recipe(repo, item, recipes, assets)
+        except CaptureError as error:
+            print(f"::warning::{item['sha'][:12]}: {error}")
+    print(f"Checked UI capture recipe coverage for {len(manifest['commits'])} change(s).")
+
+
 def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=None, save=None):
     result = deepcopy(validate_manifest(manifest))
     if result.get("evidence_policy") != EVIDENCE_POLICY:
         raise CaptureError("Generate a current all-changes manifest before capturing evidence.")
     repo = Path(repo).resolve()
-    assets = repo / "hub" / "changelog_assets"
-    if not assets.resolve().is_relative_to(repo):
-        raise CaptureError("Capture assets must stay inside the repository.")
+    assets = _capture_assets(repo)
     vendor_dir = Path(vendor_dir) if vendor_dir else repo / ".changelog-capture-vendor"
-    failures = []
-    failed_shas = set()
+    failures = CaptureFailures()
     pending = []
-
-    def failed(item, message):
-        item.pop("comparisons", None)
-        item["capture_error"] = message
-        if item["sha"] not in failed_shas:
-            failures.append(f"{item['sha'][:12]}: {message}")
-            failed_shas.add(item["sha"])
-        LOGGER.error("Capture failed for %s: %s", item["sha"], message)
 
     try:
         if failure:
@@ -690,21 +739,16 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
         LOGGER.exception("Capture setup or configuration is unavailable.")
         for item in result["commits"]:
             if not _cached(item, assets):
-                failed(item, str(error))
+                failures.record(item, error)
         return validate_manifest(result), failures
 
     for item in result["commits"]:
-        cached = _cached(item, assets)
-        packaged_report = cached and repository_report_only(item)
-        if cached and not packaged_report:
-            continue
         try:
-            recipe = _select_recipe(repo, item, recipes)
-            if not _cached(item, assets, recipe):
+            recipe = _pending_recipe(repo, item, recipes, assets)
+            if recipe is not None:
                 pending.append((item, recipe))
         except CaptureError as error:
-            if not packaged_report:
-                failed(item, str(error))
+            failures.record(item, error)
     if not pending:
         return validate_manifest(result), failures
     try:
@@ -713,7 +757,7 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
     except ImportError:
         LOGGER.exception("Playwright capture dependency is unavailable.")
         for item, _ in pending:
-            failed(item, "Capture dependency unavailable; install requirements-changelog-capture.txt.")
+            failures.record(item, "Capture dependency unavailable; install requirements-changelog-capture.txt.")
         return validate_manifest(result), failures
     needs_webgl = any(scene.get("fixture") in {"christmas_canopy", "seasonal_login"}
                       for _, recipe in pending for scene in recipe["scenes"])
@@ -728,7 +772,7 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
                         _capture_change(browser, repo, item, recipe, assets, vendor_dir)
                     except (CaptureError, OSError, subprocess.SubprocessError, BrowserError, ValueError) as error:
                         LOGGER.exception("Historical capture failed for %s.", item["sha"])
-                        failed(item, str(error) if isinstance(error, CaptureError) else "Historical capture failed; see capture logs.")
+                        failures.record(item, str(error) if isinstance(error, CaptureError) else "Historical capture failed; see capture logs.")
                     else:
                         if save is not None:
                             save(result)
@@ -737,8 +781,8 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
     except (OSError, BrowserError):
         LOGGER.exception("Capture browser is unavailable.")
         for item, recipe in pending:
-            if item["sha"] not in failed_shas and not _cached(item, assets, recipe):
-                failed(item, "Capture browser unavailable; install the Playwright Chromium browser.")
+            if item["sha"] not in failures.shas and not _cached(item, assets, recipe):
+                failures.record(item, "Capture browser unavailable; install the Playwright Chromium browser.")
     return validate_manifest(result), failures
 
 
@@ -759,15 +803,30 @@ def prepare_assets(directory):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Capture exits 3 only when all remaining failures are missing UI recipes; retry other capture failures.",
+    )
     parser.add_argument("--manifest", default=str(MANIFEST_PATH))
     parser.add_argument("--repo", default=str(ROOT))
     parser.add_argument("--recipes", default=str(RECIPES_PATH))
     parser.add_argument("--vendor-dir", default=str(ROOT / ".changelog-capture-vendor"))
-    parser.add_argument("--prepare-assets", action="store_true")
-    parser.add_argument("--failure", help="Record a capture setup failure without launching the browser.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepare-assets", action="store_true")
+    mode.add_argument("--failure", help="Record a capture setup failure without launching the browser.")
+    mode.add_argument(
+        "--check-coverage", metavar="BASE_SHA",
+        help="Warn about missing UI recipes in BASE_SHA..HEAD without capturing or writing a manifest.",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
+    if args.check_coverage is not None:
+        try:
+            check_coverage(args.repo, args.recipes, args.check_coverage)
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
+            LOGGER.warning("UI recipe coverage check failed: %r", error)
+            print("::warning::Could not check UI recipe coverage. Verify the base SHA, Git history and recipe configuration.")
+        return 0
     try:
         if args.prepare_assets:
             prepare_assets(args.vendor_dir)
@@ -780,7 +839,9 @@ def main(argv=None):
         )
         _write_manifest(path, result)
         print(f"Captured {len(result['commits']) - len(failures)} of {len(result['commits'])} change(s); {len(failures)} need evidence.")
-        return 1 if failures else 0
+        if not failures:
+            return 0
+        return 1 if failures.retryable else 3
     except (CaptureError, OSError, ValueError, urllib.error.URLError):
         LOGGER.exception("Changelog capture could not complete; the generated manifest remains unpublished without evidence.")
         return 1

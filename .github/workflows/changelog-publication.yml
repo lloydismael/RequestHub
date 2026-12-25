@@ -1,0 +1,119 @@
+name: Changelog Publication
+
+on:
+  workflow_run:
+    workflows: [Production Release]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  IMAGE_NAME: lloydismael12/request-hub
+  RELEASE_RUN: ${{ github.event.workflow_run.id }}
+  RELEASE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  deployment:
+    name: Identify completed deployment
+    if: >-
+      vars.CD_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.path == '.github/workflows/production-release.yml' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      binding: ${{ steps.source.outputs.binding }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Check exact deployment attempt and artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN"
+          gh api "$run/attempts/$RELEASE_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          gh api "$run/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          python3 scripts/image_evidence.py deployment "$RUNNER_TEMP" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Sync and verify deployed changelog
+    needs: deployment
+    if: needs.deployment.outputs.binding != ''
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      EXPECTED_BINDING: ${{ needs.deployment.outputs.binding }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+      AZURE_MAIN_CONTAINER: ${{ vars.AZURE_MAIN_CONTAINER }}
+      AZURE_POSTGRES_SERVER: ${{ vars.AZURE_POSTGRES_SERVER }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: verified-release-${{ env.RELEASE_RUN }}-${{ env.RELEASE_ATTEMPT }}-${{ env.EXPECTED_BINDING }}
+          path: ${{ runner.temp }}/release-bundle/
+      - name: Verify deployed release bundle
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          python3 scripts/image_evidence.py publication "$RUNNER_TEMP/release-bundle" >> "$GITHUB_ENV"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sync changelog only
+        env:
+          MIGRATION_ENV_FILE: ${{ secrets.MIGRATION_ENV_FILE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I scripts/validate_production_settings.py
+          export PRODUCTION_ENV_FILE="$RUNNER_TEMP/request-hub-publication.env"
+          printf '%s\n' "$MIGRATION_ENV_FILE" > "$PRODUCTION_ENV_FILE"
+          unset MIGRATION_ENV_FILE
+          bash scripts/migrate-production.sh --changelog-only
+          echo "Published changelog verified for $RELEASE_VERSION ($RELEASE_SHA)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove publication settings and any remaining firewall rule
+        if: always()
+        run: |
+          set -euo pipefail
+          PRODUCTION_ENV_FILE="$RUNNER_TEMP/request-hub-publication.env"
+          rm -f "$PRODUCTION_ENV_FILE"
+          if [ -f "$PRODUCTION_ENV_FILE.firewall" ]; then
+            rule="github-cd-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            az postgres flexible-server firewall-rule delete --subscription "$AZURE_SUBSCRIPTION_ID" --resource-group "$AZURE_RESOURCE_GROUP" --server-name "$AZURE_POSTGRES_SERVER" --name "$rule" --yes --output none
+            rm -f "$PRODUCTION_ENV_FILE.firewall"
+          fi
+      - name: Explain independent retry
+        if: failure()
+        run: |
+          echo 'Publication not verified. Review the failed step and Management > Changelogs. Re-run Changelog Publication only, not Production Release.' >> "$GITHUB_STEP_SUMMARY"

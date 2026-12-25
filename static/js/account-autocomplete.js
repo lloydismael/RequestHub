@@ -72,11 +72,6 @@
     if (!input || input.dataset.acctAutocompleteReady === "1") return;
     input.dataset.acctAutocompleteReady = "1";
 
-    var isService = input.dataset.serviceAutocomplete === "true";
-    var references = new Map();
-    if (isService && input.list) {
-      for (var option of input.list.options) references.set(option.value, option.label);
-    }
     var allOptions = Array.isArray(options) ? options.slice() : readOptionsFromInput(input);
     if (input.hasAttribute("list")) {
       input.removeAttribute("list");
@@ -88,7 +83,7 @@
     input.setAttribute("autocomplete", "off");
 
     var dropdown = document.createElement("div");
-    dropdown.className = isService ? "acct-dropdown acct-dropdown--service" : "acct-dropdown";
+    dropdown.className = "acct-dropdown";
     dropdown.setAttribute("role", "listbox");
     dropdown.id = (input.id || "account-name") + "-acct-listbox";
     dropdown.style.display = "none";
@@ -100,13 +95,9 @@
 
     function positionDropdown() {
       var rect = input.getBoundingClientRect();
-      var below = window.innerHeight - rect.bottom - 6;
-      var above = isService && below < 220 && rect.top > below;
-      dropdown.style.top = above ? "auto" : rect.bottom + 3 + "px";
-      dropdown.style.bottom = above ? window.innerHeight - rect.top + 3 + "px" : "auto";
-      if (isService) dropdown.style.maxHeight = Math.min(220, above ? rect.top - 6 : below) + "px";
+      dropdown.style.top = rect.bottom + 3 + "px";
       dropdown.style.left = rect.left + "px";
-      dropdown.style.width = (isService ? rect.width : Math.max(rect.width, 220)) + "px";
+      dropdown.style.width = Math.max(rect.width, 220) + "px";
     }
 
     function closeDropdown() {
@@ -115,7 +106,6 @@
       activeIndex = -1;
       isOpen = false;
       input.setAttribute("aria-expanded", "false");
-      input.removeAttribute("aria-activedescendant");
     }
 
     function setActive(index) {
@@ -132,9 +122,7 @@
         if (on) el.setAttribute("aria-selected", "true");
         else el.removeAttribute("aria-selected");
       });
-      items[index].id = dropdown.id + "-" + index;
-      input.setAttribute("aria-activedescendant", items[index].id);
-      items[index].scrollIntoView({ block: "nearest" });
+      if (items[index]) items[index].scrollIntoView({ block: "nearest" });
       activeIndex = index;
     }
 
@@ -166,9 +154,7 @@
           escapeAttr(name) +
           '"><span class="acct-dropdown__label">' +
           highlightMatch(name, trimmed) +
-          "</span>" +
-          (references.has(name) ? '<span class="acct-dropdown__hint">' + escapeHtml(references.get(name)) + '</span>' : '') +
-          "</div>";
+          "</span></div>";
       });
 
       if (showCreate) {
@@ -178,7 +164,7 @@
           '">' +
           '<span class="acct-dropdown__create-label">' +
           '<i class="bi bi-plus-circle me-1" aria-hidden="true"></i>' +
-          (isService ? "Create new service" : "Create new account") + " <strong>“" +
+          "Create new account <strong>“" +
           escapeHtml(trimmed) +
           "”</strong>" +
           "</span>" +
@@ -186,7 +172,6 @@
           "</div>";
       }
 
-      input.removeAttribute("aria-activedescendant");
       dropdown.innerHTML = html;
       activeIndex = -1;
       positionDropdown();
@@ -269,7 +254,7 @@
     var scope = root || document;
     scope
       .querySelectorAll(
-        '#id_account_name, [data-account-autocomplete="true"], input[list="account-name-options"], input[data-service-autocomplete="true"]:enabled'
+        '#id_account_name, [data-account-autocomplete="true"], input[list="account-name-options"]'
       )
       .forEach(function (el) {
         initAccountAutocomplete(el);

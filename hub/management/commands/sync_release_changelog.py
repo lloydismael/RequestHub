@@ -1,8 +1,9 @@
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
-from hub.changelog_sync import load_manifest, sync_release
+from hub.changelog_sync import load_manifest, logged_shas, sync_release
 from hub.models import Changelog
 from hub.release_changelog import (
     ASSET_DIR,
@@ -31,12 +32,25 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--manifest", default=str(MANIFEST_PATH), help="Path to the release manifest JSON.")
+        parser.add_argument("--require-published", nargs=2, metavar=("VERSION", "REVISION"),
+                            help="Require the exact deployed release to be visible in Notifications after sync.")
 
     def handle(self, *args, **options):
         path = Path(options["manifest"])
         try:
             manifest = load_manifest(path)
-            packaged = curated_manifests(ASSET_DIR)
+            expected = options["require_published"]
+            if expected and (not manifest or [manifest["version"], manifest["revision"]] != list(expected)
+                             or manifest.get("evidence_policy") != EVIDENCE_POLICY or not manifest["commits"]):
+                raise CommandError("Missing or mismatched all-changes manifest for the deployed release.")
+            # Recover history before first insertion, but don't rewrite earlier releases on a retry.
+            retry = bool(expected and Changelog.objects.filter(release_sha=manifest['revision']).exists())
+            if retry:
+                unlogged = {item['sha'] for item in manifest['commits']} - logged_shas()
+                if unlogged:
+                    missing = ', '.join(sorted(sha[:12] for sha in unlogged))
+                    raise CommandError(f"{manifest['version']}: unlogged release changes: {missing}.")
+            packaged = [] if retry else curated_manifests(ASSET_DIR)
             history = {(item["sha"], item.get("parent_sha")) for item in manifest["commits"]} if manifest else set()
             for notes in packaged:
                 version = notes["version"]
@@ -60,7 +74,7 @@ class Command(BaseCommand):
             return
         try:
             existed = Changelog.objects.filter(release_sha=manifest["revision"]).exists()
-            entry = sync_release(manifest)
+            entry = sync_release(manifest, enrich_history=not retry)
         except ManifestError as exc:
             raise CommandError(f"Invalid release manifest: {exc}") from None
         if entry is None:
@@ -75,3 +89,28 @@ class Command(BaseCommand):
                     f"Saved as draft: {len(entry.missing_comparisons)} change(s) need before/after screenshots; {intent}. "
                     "Review capture errors or add evidence in Management > Changelogs."
                 )
+        if expected:
+            self.require_publication(manifest)
+
+    def require_publication(self, manifest):
+        version, revision = manifest['version'], manifest['revision']
+        # An idempotent sync returns None. Check the saved release, including any manual repairs or holds.
+        entry = Changelog.objects.filter(release_sha=revision, new_version=version).first()
+        if not entry or not entry.requires_all_evidence:
+            raise CommandError(f"{version}: no matching all-changes release found.")
+        commits = entry.changes.get("commits")
+        parents = {item['sha']: item.get('parent_sha') for item in manifest['commits']}
+        if not isinstance(commits, list) or not commits or not all(
+            isinstance(item, dict) and item.get('sha') in parents and item.get('parent_sha') == parents[item['sha']]
+            for item in commits
+        ):
+            raise CommandError(f"{version}: invalid saved release changes.")
+        storage = Changelog._meta.get_field('before_image').storage
+        pending = [item['sha'][:12] for item in commits if missing_comparisons([item], require_all=True) or any(
+            not storage.exists(pair[field]) for pair in item['comparisons'] for field in ('before_image', 'after_image')
+        )]
+        if pending:
+            raise CommandError(f"{version}: missing evidence for {', '.join(pending)}. Repair in Management > Changelogs.")
+        if not entry.is_published or entry.release_date > timezone.localdate():
+            raise CommandError(f"{version}: publication is held or scheduled. Review Management > Changelogs.")
+        self.stdout.write(f"Verified publication of {version} ({revision}).")

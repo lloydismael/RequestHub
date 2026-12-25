@@ -85,15 +85,12 @@ class CaptureWorkflowTests(unittest.TestCase):
         self.assertEqual(len(calls.splitlines()), 4)
         self.assertEqual(calls.count("--prepare-assets"), 1)
 
-    def test_only_the_reporting_job_fails_for_missing_or_unknown_evidence(self):
-        script = read_run_block("production-release.yml", "Report exhausted changelog retries")
-        for count, expected in (("", 1), ("2", 1), ("0", 0)):
-            with self.subTest(count=count):
-                result = subprocess.run([BASH, "-e", "-c", script], capture_output=True, text=True,
-                                        env={**os.environ, "MISSING_CHANGES": count, "RELEASE_VERSION": "v62.0"})
-                self.assertEqual(result.returncode, expected, result.stderr)
-                if expected:
-                    self.assertIn("deployment continues", result.stdout)
+    def test_missing_recipe_stops_identical_retries_and_preserves_draft(self):
+        result, _, summary, calls = self.run_capture_step(capture_status=3)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(len(calls.splitlines()), 2)
+        self.assertIn('Missing capture recipes', result.stdout)
+        self.assertIn('1 need evidence', summary)
 
     def test_complete_evidence_remains_publishable(self):
         result, manifest, summary, _ = self.run_capture_step(complete=True)

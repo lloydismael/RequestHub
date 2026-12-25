@@ -67,10 +67,10 @@ class Changelog(models.Model):
     summary = models.TextField()
     before_text = models.TextField(blank=True)
     after_text = models.TextField(blank=True)
-    before_image = models.FileField(
+    before_image = models.ImageField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
-    after_image = models.FileField(
+    after_image = models.ImageField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
     is_published = models.BooleanField(default=False)
@@ -191,7 +191,7 @@ class Account(models.Model):
 
 
 class ServiceName(models.Model):
-    """Reusable names created in Request Details, independent of private SQR descriptions."""
+    """Legacy catalog retained for backup compatibility, not used for REQ lookup."""
 
     name = models.CharField(max_length=255)
     normalized_name = models.CharField(max_length=765, unique=True, editable=False)
@@ -551,6 +551,14 @@ class Request(models.Model):
         if account_name:
             return f"{reference} · {account_name}"
         return reference
+
+
+class RequestServiceSource(models.Model):
+    request = models.ForeignKey(Request, on_delete=models.CASCADE, related_name="service_sources")
+    sqr = models.ForeignKey("SqrSubmission", on_delete=models.CASCADE, related_name="service_references")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("request", "sqr"), name="unique_req_service_source")]
 
 
 class RequestLifecycleEvent(models.Model):

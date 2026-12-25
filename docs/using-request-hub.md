@@ -21,9 +21,9 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 ### Reference Service Name
 
-In **Manage Request → Edit details**, search beside **Account**. Suggestions include saved service names and Service Descriptions from SQRs you can access. Each description appears once with a recent SQR number for context. Select a suggestion, or type a new name and choose **Create new service**. **Save changes** stores the name on this request and makes new names available to other request editors. Clear the field and save to remove the reference from this request only.
+In **Manage Request → Edit details**, use the optional **Reference Service Name** beside **Account**. Search for a project title. Each title appears once, even if several SQRs you can view for that account share it. Choose a title and select **Save changes** to reference all matching SQRs at that time. If an SQR is renamed later, the request keeps the original text.
 
-The field is optional. Selecting a name does not create or link a quotation. Later changes to an SQR do not rename the saved reference.
+To use a name without an SQR, create a new name and save it on this request only. Clear the field and save to remove the reference and its service links. Neither action edits an SQR or a shared service name.
 
 ### Updates and mentions
 

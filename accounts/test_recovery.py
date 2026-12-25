@@ -122,13 +122,27 @@ class RecoveryCenterTests(TransactionTestCase):
             account_manager="Manager", product_category="Azure", engagement_type="support",
             reference_service_name="Original description",
         )
+        from hub.models import SqrSubmission
+
+        sqr = SqrSubmission.objects.create(
+            engineer=self.user, pm_esg_reviewer=self.user, customer_name="Customer", project_title="Renamed",
+        )
+        previous = recovery.build_payload()
+        previous["models"].remove("hub.requestservicesource")
+        previous["checksum"] = recovery.checksum(previous)
+        recovery.validate_payload(previous)
+        request.service_sources.create(sqr=sqr)
+        with self.assertRaisesMessage(recovery.RecoveryError, "excludes existing hub.requestservicesource"):
+            recovery.validate_payload(previous)
         payload = recovery.build_payload()
+        request.service_sources.all().delete()
         ServiceName.objects.all().delete()
         Request.objects.filter(pk=request.pk).update(reference_service_name="Changed")
         preview, _ = recovery.create_preview(self.user, payload)
         recovery.restore_preview(self.user, preview.token)
         request.refresh_from_db()
         self.assertEqual(request.reference_service_name, "Original description")
+        self.assertEqual(request.service_sources.get().sqr_id, sqr.pk)
         self.assertEqual(ServiceName.objects.get(normalized_name="consulting").name, "Consulting")
 
     def test_old_snapshot_defaults_reference_without_erasing_new_catalog(self):
@@ -145,6 +159,7 @@ class RecoveryCenterTests(TransactionTestCase):
         payload["checksum"] = recovery.checksum(payload)
         with self.assertRaisesMessage(recovery.RecoveryError, "Missing required fields"):
             recovery.validate_payload(payload)
+        payload["models"].remove("hub.requestservicesource")
         payload["models"].remove("hub.servicename")
         payload["checksum"] = recovery.checksum(payload)
         Request.objects.filter(pk=request.pk).update(reference_service_name="Changed")

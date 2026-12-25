@@ -4,7 +4,9 @@ from typing import Any, ClassVar
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Case, Q, QuerySet, Value, When
+from django.db.models.functions import Trim
 from django.forms import BaseModelFormSet
 from django.forms.models import ModelChoiceIterator
 from django.utils import timezone
@@ -17,7 +19,7 @@ from .models import (
     Account,
     EngineerActivityLog,
     Request,
-    ServiceName,
+    RequestServiceSource,
     SqrProjectPerformance,
     SqrSubmission,
     StatusLog,
@@ -129,57 +131,96 @@ class RequestDetailsForm(forms.ModelForm):
     def __init__(self, *args, service_sqrs=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.service_sqrs = service_sqrs
+        self.original_account_id = self.instance.account_id
         if service_sqrs is None:
             self.fields.pop("reference_service_name", None)
             return
         field = self.fields["reference_service_name"]
+        field.label = "Reference Service Name"
         field.widget.attrs.update({
-            "class": "form-control", "placeholder": "Search or create a service…",
-            "list": "service-name-options", "data-service-autocomplete": "true",
+            "class": "form-control", "autocomplete": "off", "placeholder": "Search or create a service",
+            "role": "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
+            "aria-controls": "service-options", "aria-describedby": "service-hint",
         })
         if self.is_bound and self.add_prefix("reference_service_name") not in self.data:
             field.disabled = True
 
+    def _account_sqrs(self):
+        return self.service_sqrs.alias(customer=Trim("customer_name")).filter(
+            customer__iexact=self.instance.account.name.strip(),
+        ).order_by()
+
+    @staticmethod
+    def _group_services(rows):
+        groups = {}
+        for title, code, pk in rows:
+            name = " ".join(title.split())
+            if name:
+                group = groups.setdefault(name.casefold(), {"name": name, "sources": []})
+                group["sources"].append({"pk": pk, "reference_code": code})
+        return groups
+
     @cached_property
     def _detail_suggestions(self):
-        """Fetch both dropdowns in one round trip, preferring the newest visible SQR."""
-        if self.service_sqrs is None or self.fields["reference_service_name"].disabled:
-            return _used_account_name_suggestions(), {}
-        accounts = Account.used_queryset().order_by().annotate(
-            source=Value("account"), code=Value(""), rank=Value(0),
-        ).values_list("name", "source", "code", "rank")
-        sqrs = self.service_sqrs.order_by().values_list("project_title", Value("sqr"), "reference_code", "pk")
-        saved = ServiceName.objects.values_list("name", Value("saved"), Value(""), Value(0))
-        rows = accounts.union(sqrs, saved, all=True).order_by("-rank", "name")
-        account_names = []
-        options = {}
-        for title, source, code, _ in rows.iterator():
-            name = title.strip()
-            if not name:
-                continue
-            if source == "account":
-                account_names.append(name)
+        """Load accounts, eligible services and saved links in one management-page query."""
+        if self.service_sqrs is None:
+            return _used_account_name_suggestions(), [], []
+        accounts = Account.used_queryset().order_by().values_list("name", Value(""), "pk", Value("account"))
+        sources = self.service_sqrs.filter(service_references__request=self.instance).order_by().values_list(
+            Value(""), "reference_code", "pk", Value("source"),
+        )
+        if self.fields["reference_service_name"].disabled:
+            rows = accounts.union(sources, all=True)
+        else:
+            options = self._account_sqrs().values_list("project_title", "reference_code", "pk", Value("option"))
+            rows = accounts.union(sources, options, all=True)
+        names, selected, candidates = [], [], []
+        for title, code, pk, kind in rows.order_by("name", "pk"):
+            if kind == "account":
+                if title.strip():
+                    names.append(title.strip())
+            elif kind == "source":
+                selected.append({"pk": pk, "reference_code": code})
             else:
-                options.setdefault(name.casefold(), (name, code or ""))
-        return tuple(account_names), options
+                candidates.append((title, code, pk))
+        candidates.sort(key=lambda row: row[2])
+        groups = self._group_services(candidates)
+        return tuple(names), [groups[key] for key in sorted(groups)], selected
 
     @property
     def service_options(self):
         return self._detail_suggestions[1]
 
-    def service_suggestions(self):
-        return self.service_options.values()
+    @property
+    def selected_sources(self):
+        return self._detail_suggestions[2]
 
+    @transaction.atomic
     def save(self, commit=True):
-        name = self.cleaned_data.get("reference_service_name")
-        if name and name != self.initial.get("reference_service_name"):
-            key = name.casefold()
-            if key in self.service_options:
-                self.instance.reference_service_name = self.service_options[key][0]
-            elif commit:
-                service, _ = ServiceName.objects.get_or_create(normalized_name=key, defaults={"name": name})
-                self.instance.reference_service_name = service.name
+        self.source_ids = None
+        if self.service_sqrs is not None:
+            name = self.instance.reference_service_name
+            changed_account = self.instance.account_id != self.original_account_id
+            reselected = self.data.get("service_reselect") == "1" and "reference_service_name" in self.data
+            if changed_account or reselected or name != self.initial.get("reference_service_name", ""):
+                self.source_ids = []
+                if changed_account and name == self.initial.get("reference_service_name"):
+                    name = ""
+                name = " ".join(name.split())
+                rows = self._account_sqrs().order_by("pk").values_list("project_title", "reference_code", "pk")
+                group = self._group_services(rows).get(name.casefold()) if name else None
+                self.instance.reference_service_name = group["name"] if group else name
+                if group:
+                    self.source_ids = [row["pk"] for row in group["sources"]]
         return super().save(commit=commit)
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        if self.source_ids is not None:
+            self.instance.service_sources.all().delete()
+            RequestServiceSource.objects.bulk_create([
+                RequestServiceSource(request=self.instance, sqr_id=pk) for pk in self.source_ids
+            ])
 
 
 class RequestForm(RequestDetailsForm):
