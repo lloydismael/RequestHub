@@ -1,4 +1,3 @@
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
@@ -13,11 +12,12 @@ from django.test import Client, TransactionTestCase, override_settings
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import include, path, reverse
 from django.utils import timezone
-from PIL import Image
 
 from hub.models import QuarantinedUpload
 from hub.quarantine import State, Verdict
 from hub.quarantine_lifecycle import process_quarantine
+from hub.raster import convert, inspect_image
+from hub.raster_fixtures import png
 from hub.test_quarantine_worker import SyntheticScanner
 from hub.views.quarantine import upload_status_view
 
@@ -30,9 +30,7 @@ from .profile_quarantine import ProfilePhotoWorker, profile_photo_request
 
 
 def image_bytes(color='green'):
-    data = BytesIO()
-    Image.new('RGB', (900, 600), color).save(data, format='PNG')
-    return data.getvalue()
+    return png(900, 600, color)
 
 
 class PhotoFixture(TransactionTestCase):
@@ -105,7 +103,7 @@ class ProfileQuarantineTests(PhotoFixture):
     def test_outage_replacement_and_scanned_output_only(self):
         old = self.old_photo()
         old_url = self.owner.profile_photo_url
-        with patch('PIL.Image.open', side_effect=AssertionError('premature decode')):
+        with patch('hub.raster.inspect_image', side_effect=AssertionError('premature decode')):
             first = self.submit(image_bytes('red'))
             self.scanner.verdict = Verdict.UNAVAILABLE
             self.assertFalse(self.worker.scan(first.receipt()))
@@ -135,8 +133,10 @@ class ProfileQuarantineTests(PhotoFixture):
         self.assertEqual(media.content_type, 'image/jpeg')
         self.assertNotIn('private', media.original_name)
         self.assertEqual(bytes(media.data), self.scanner.scanned[-1])
-        with Image.open(BytesIO(media.data)) as result:
-            self.assertEqual((result.format, result.mode, result.size), ('JPEG', 'RGB', (512, 512)))
+        result = inspect_image(bytes(media.data))
+        self.assertEqual((result.format, result.size), ('JPEG', (512, 512)))
+        colorspace = convert(result.data, 'JPEG:-', '-format', '%[colorspace]', 'info:-')
+        self.assertIn(colorspace, (b'sRGB', b'RGB'))
         self.assertContains(self.client.get(reverse('check', args=[row.pk])), 'Completed')
         process_quarantine(apply=True, clock=lambda: self.now)
         self.assertFalse(list(self.root.iterdir()))
@@ -213,7 +213,7 @@ class ProfileQuarantineTests(PhotoFixture):
         url = reverse('accounts:update')
         version = self.client.get(url).context['form'].initial['_form_version']
         fields = {'first_name': 'New', 'banner_gradient': 'default', '_form_version': version}
-        with patch('PIL.Image.open', side_effect=AssertionError('old avatar must not be decoded')):
+        with patch('hub.raster.inspect_image', side_effect=AssertionError('old avatar must not be decoded')):
             self.assertEqual(self.client.post(url, fields).status_code, 302)
         self.owner.refresh_from_db()
         self.assertEqual((self.owner.first_name, self.owner.profile_photo.name), ('New', old))
@@ -388,6 +388,7 @@ class AdminPhotoTests(PhotoFixture):
         self.assertFalse(StoredFile.objects.exists())
 
     def test_admin_clear_supersedes_pending_pair_and_preserves_account_fields(self):
+        initial_files = set(StoredFile.objects.values_list('name', flat=True))
         self.old_photo()
         row = self.submit()
         output = self.normalize(row)
@@ -398,7 +399,7 @@ class AdminPhotoTests(PhotoFixture):
         self.assertTrue(self.owner.profile_completed)
         self.assertTrue(self.owner.must_complete_profile())
         self.assertFalse(self.owner.profile_photo)
-        self.assertFalse(StoredFile.objects.exists())
+        self.assertSetEqual(set(StoredFile.objects.values_list('name', flat=True)), initial_files)
         self.assertEqual(QuarantinedUpload.objects.filter(state=State.CANCELLED).count(), 2)
 
     def test_self_service_and_admin_replacements_share_one_revision(self):
@@ -426,7 +427,7 @@ class AdminPhotoTests(PhotoFixture):
                 'date_joined_0': '2026-01-01', 'date_joined_1': '12:00:00', 'is_active': 'on',
                 'profile_completed': 'on', 'profile_photo-clear': 'on',
                 'profile_photo': SimpleUploadedFile('inline.png', image_bytes('red'))}
-        with patch('PIL.Image.open', side_effect=AssertionError('unexpected inline decoding')):
+        with patch('hub.raster.inspect_image', side_effect=AssertionError('unexpected inline decoding')):
             response = self.client.post(self.edit, data)
         self.assertEqual(response.status_code, 302)
         self.owner.refresh_from_db()

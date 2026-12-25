@@ -18,6 +18,8 @@ CI builds and scans a Docker image but does not push it to a registry or deploy 
 
 ## Before opening a PR
 
+**Actions > Dependency early warning** runs the strict audit daily at 05:17 UTC on the default branch. Run it manually against `dev` to check upcoming changes. Enable Actions failure notifications to receive warnings between PRs. This read-only workflow never publishes release evidence or triggers deployment. New advisories can still block an unchanged lock after an earlier successful run.
+
 Run **Tasks: Run Task → Request Hub: PR preflight** in VS Code on Windows. The app environment runs two database-free checks: every hub model must have a recovery policy and both launch profiles must preserve the release version. The audit runs independently, even if Django fails. This is an early warning, not a replacement for the full PostgreSQL suite, container checks or GitHub's merge-ref validation.
 
 With the app installed in `.venv`, set up the isolated audit interpreter once (repeat the install when the tooling lock changes). Use Python 3.12 like CI; the locked database driver does not provide a Python 3.14 wheel.
@@ -90,7 +92,7 @@ Both workflows use full upstream action commits with the prior tags in comments.
 
 ## Reproducible dependencies and added validation
 
-Runtime dependencies in `requirements-lock.txt` now include the complete transitive dependency set and hashes. The Docker build, Django CI, and audit enforce those hashes. `requirements-ci.txt` is generated from `requirements-ci.in`; `requirements-tooling.txt` from `requirements-tooling.in` pins audit and lock-generation tools. The capture lock includes the runtime lock plus Playwright, so capture and runtime use consistent dependency versions. `requirements-evidence.txt` pins only the Pillow decoder needed by release import. On Windows, also install `requirements-windows.txt` with the runtime/test or capture locks: it hash-pins the Windows-only `tzdata` and `colorama` transitive dependencies omitted by a Linux resolver. Use Python 3.12 for supported local reproduction. For Windows Node-based test subprocesses, set `$env:PYTHONUTF8='1'` so stdin uses the same UTF-8 encoding as Linux CI. Never install tooling or Playwright in the production image.
+Runtime dependencies in `requirements-lock.txt` now include the complete transitive dependency set and hashes. The Docker build, Django CI, and audit enforce those hashes. `requirements-ci.txt` is generated from `requirements-ci.in`; `requirements-tooling.txt` from `requirements-tooling.in` pins audit and lock-generation tools. The capture lock includes the runtime lock plus Playwright, so capture and runtime use consistent dependency versions. `requirements-evidence.txt` pins only the imagesize header reader needed by release import. On Windows, also install `requirements-windows.txt` with the runtime/test or capture locks: it hash-pins the Windows-only `tzdata` and `colorama` transitive dependencies omitted by a Linux resolver. Use Python 3.12 for supported local reproduction. For Windows Node-based test subprocesses, set `$env:PYTHONUTF8='1'` so stdin uses the same UTF-8 encoding as Linux CI. Never install tooling or Playwright in the production image.
 
 Keep the runtime lock named `requirements-lock.txt`. Dependabot collects `.txt` and `.in` pip manifests for the root dependency graph. Both the capture input (`-r`) and the evidence constraint (`-c`) need the lock in that collection.
 
@@ -109,7 +111,7 @@ python -m piptools compile --generate-hashes --allow-unsafe --strip-extras --no-
 
 ### Security release note: strict runtime audit
 
-The temporary Pillow exceptions for #185 and #187 are retired. They never patched CVE-2026-137940. No PR number, merge message or deadline can waive a finding. The required **Python dependency audit** job must pass, and production evidence requires exactly one successful **Audit locked dependencies (strict)** step for the same revision and attempt. Historical exception evidence is not accepted. When a patched Pillow release is available, update the runtime and decoder pins, regenerate affected hash locks and rerun the audit and CI. Do not change the workflow for the next PR.
+The temporary Pillow exceptions for #185 and #187 are retired. They never patched CVE-2026-137940. No PR number, merge message or deadline can waive a finding. The required **Python dependency audit** job must pass, and production evidence requires exactly one successful **Audit locked dependencies (strict)** step for the same revision and attempt. Historical exception evidence is not accepted. Pillow is no longer installed. ImageMagick handles decoding and is covered by OS updates and container scans, not pip-audit. Regenerate affected locks and rerun CI when Python dependencies change.
 
 ### Maintenance release note: dependency integration on dev
 

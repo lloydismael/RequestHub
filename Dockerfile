@@ -33,7 +33,7 @@ RUN python -m pip install --require-hashes --only-binary=:all: -r requirements-l
 ARG APK_REFRESH=manual
 RUN echo "Refreshing OS packages (${APK_REFRESH})" \
     && apk upgrade --no-cache \
-    && apk add --no-cache ca-certificates tini
+    && apk add --no-cache ca-certificates tini imagemagick imagemagick-jpeg imagemagick-webp font-dejavu
 
 RUN addgroup -S -g "${APP_GID}" app \
     && adduser -S -D -u "${APP_UID}" -G app -h /app app \

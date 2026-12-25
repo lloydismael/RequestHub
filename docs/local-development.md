@@ -1,5 +1,8 @@
 # Local development
 
+Install ImageMagick before running the app or screenshot tests. On Windows install ImageMagick 7 with `magick.exe` on PATH (restart VS Code). On Ubuntu install `imagemagick fonts-dejavu-core` with apt. Check `magick -list format` (ImageMagick 6: `convert -list format`) for JPEG, PNG, GIF and WebP support. Reinstall the Python locks in a fresh environment to remove obsolete Pillow packages.
+
+
 Use **Python 3.12**. VS Code runs Django directly on Windows; Docker is optional and only used for one local PostgreSQL setup. Run these commands from the repository root.
 
 ## Install dependencies

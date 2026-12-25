@@ -49,11 +49,11 @@ import math
 import os
 import sqlite3
 from contextlib import closing
-from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
-from PIL import Image, ImageDraw, ImageFont
+
+from .raster import convert, inspect_image
 
 SCHEMA_VERSION = "sign-in-places/1"
 
@@ -502,7 +502,7 @@ def _compose_map(connection, latitude, longitude, accuracy, zoom, min_zoom):
         raise _PackError("map area requires too many tiles")
 
     tile_count = 2 ** zoom
-    canvas = Image.new("RGBA", MAP_SIZE, MAP_BACKGROUND)
+    canvas = bytearray(bytes(MAP_BACKGROUND) * (width * height))
     world_clipped = False
     missing = False
     invalid = False
@@ -520,7 +520,13 @@ def _compose_map(connection, latitude, longitude, accuracy, zoom, min_zoom):
             if tile is False:
                 invalid = True
                 continue
-            canvas.alpha_composite(tile, (tile_x * TILE_SIZE - left, tile_y * TILE_SIZE - top))
+            x, y = tile_x * TILE_SIZE - left, tile_y * TILE_SIZE - top
+            start, end = max(0, -x), min(TILE_SIZE, width - x)
+            for row in range(max(0, -y), min(TILE_SIZE, height - y)):
+                src = (row * TILE_SIZE + start) * 4
+                dst = ((row + y) * width + x + start) * 4
+                count = (end - start) * 4
+                canvas[dst:dst + count] = tile[src:src + count]
 
     if missing or invalid:
         raise _TileUnavailable("tiles are incomplete")
@@ -529,8 +535,8 @@ def _compose_map(connection, latitude, longitude, accuracy, zoom, min_zoom):
     if accuracy is not None and accuracy > 0:
         radius_pixels = accuracy / metres_per_pixel(latitude, zoom)
 
-    overlay = Image.new('RGBA', MAP_SIZE)
-    drawing = ImageDraw.Draw(overlay)
+    drawing = ['-size', f'{width}x{height}', '-depth', '8', 'RGBA:-',
+               '-background', _colour(MAP_BACKGROUND), '-alpha', 'remove', '-alpha', 'off']
     center = (center_x - left, center_y - top)
     circle_clipped = False
 
@@ -541,23 +547,13 @@ def _compose_map(connection, latitude, longitude, accuracy, zoom, min_zoom):
             or center[1] - radius_pixels < 0
             or center[1] + radius_pixels > height
         )
-        # Never pass an unbounded device-supplied radius to Pillow.
         if radius_pixels > math.hypot(width, height) / 2 + 2:
-            drawing.rectangle((0, 0, width, height), fill=CIRCLE_FILL)
+            drawing.extend(['-fill', _colour(CIRCLE_FILL), '-draw', f'rectangle 0,0 {width},{height}'])
         else:
-            drawing.ellipse(
-                (center[0] - radius_pixels, center[1] - radius_pixels,
-                 center[0] + radius_pixels, center[1] + radius_pixels),
-                fill=CIRCLE_FILL, outline=CIRCLE_OUTLINE, width=2,
-            )
+            _circle(drawing, center, radius_pixels, CIRCLE_FILL, CIRCLE_OUTLINE)
         _draw_accuracy_label(drawing, center, radius_pixels, accuracy)
 
-    drawing.ellipse(
-        (center[0] - 6, center[1] - 6, center[0] + 6, center[1] + 6),
-        fill=PIN_COLOUR,
-        outline=PIN_RING,
-        width=2,
-    )
+    _circle(drawing, center, 6, PIN_COLOUR, PIN_RING)
 
     notes = []
     if radius_pixels > 0 and radius_pixels > min(MAP_SIZE) * FIT_RADIUS_FRACTION and zoom == min_zoom:
@@ -567,10 +563,17 @@ def _compose_map(connection, latitude, longitude, accuracy, zoom, min_zoom):
     if world_clipped:
         notes.append(NOTE_WORLD_CLIPPED)
 
-    buffer = BytesIO()
-    canvas.alpha_composite(overlay)
-    canvas.save(buffer, format="PNG")
-    return buffer.getvalue(), " ".join(notes)
+    return convert(bytes(canvas), *drawing, '-strip', 'PNG:-'), " ".join(notes)
+
+
+def _colour(rgba):
+    return '#' + bytes(rgba).hex()
+
+
+def _circle(drawing, center, radius, fill, outline):
+    x, y = center
+    drawing.extend(['-fill', _colour(fill), '-stroke', _colour(outline), '-strokewidth', '2',
+                    '-draw', f'circle {x},{y} {x + radius},{y}', '-stroke', 'none'])
 
 
 def _read_tile(connection, zoom, column, row):
@@ -592,31 +595,23 @@ def _read_tile(connection, zoom, column, row):
     if not raw or len(raw) > MAX_TILE_BYTES or not raw.startswith(PNG_SIGNATURE):
         return False
     try:
-        with Image.open(BytesIO(raw)) as image:
-            if image.size != (TILE_SIZE, TILE_SIZE):
-                return False
-            image.load()
-            return image.convert("RGBA")
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        image = inspect_image(raw, ('PNG',), TILE_SIZE ** 2)
+        return image.pixels('RGBA') if image.size == (TILE_SIZE, TILE_SIZE) else False
+    except (OSError, ValueError):
         return False
 
 
 def _draw_accuracy_label(drawing, center, radius_pixels, accuracy):
     text = f"{_format_distance(accuracy)} radius"
-    try:
-        font = ImageFont.load_default(size=14)
-    except TypeError:
-        font = ImageFont.load_default()
-    bounds = drawing.textbbox((0, 0), text, font=font)
-    text_width = bounds[2] - bounds[0]
-    text_height = bounds[3] - bounds[1]
-    label_x = min(max(4, center[0] - text_width / 2), MAP_SIZE[0] - text_width - 8)
-    label_y = min(max(4, center[1] - radius_pixels - text_height - 12), MAP_SIZE[1] - text_height - 8)
-    drawing.rectangle(
-        (label_x - 4, label_y - 3, label_x + text_width + 4, label_y + text_height + 5),
-        fill=LABEL_FILL,
-    )
-    drawing.text((label_x, label_y), text, fill=LABEL_TEXT, font=font)
+    half_width = min(len(text) * 5, MAP_SIZE[0] // 2 - 4)
+    x = round(min(max(half_width + 4, center[0]), MAP_SIZE[0] - half_width - 4))
+    y = round(min(max(16, center[1] - radius_pixels - 16), MAP_SIZE[1] - 16))
+    drawing.extend([
+        '-fill', _colour(LABEL_FILL), '-draw', f'rectangle {x-half_width},{y-12} {x+half_width},{y+12}',
+        '-font', 'Arial' if os.name == 'nt' else 'DejaVu-Sans', '-pointsize', '14',
+        '-fill', _colour(LABEL_TEXT), '-gravity', 'center', '-annotate',
+        f'{x - MAP_SIZE[0] // 2:+d}{y - MAP_SIZE[1] // 2:+d}', text,
+    ])
 
 
 def _format_distance(metres):

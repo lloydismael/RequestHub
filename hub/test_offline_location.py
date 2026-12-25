@@ -9,11 +9,13 @@ import math
 import sqlite3
 import tempfile
 from contextlib import redirect_stderr, redirect_stdout
-from io import BytesIO, StringIO
+from io import StringIO
 from pathlib import Path
 
 from django.test import SimpleTestCase, override_settings
-from PIL import Image
+
+from hub.raster import inspect_image
+from hub.raster_fixtures import png, rgb_at
 
 from . import offline_location
 
@@ -162,19 +164,8 @@ def build_place_database(
     return Path(path)
 
 
-_TILE_CACHE = {}
-
-
 def solid_png(colour=(255, 255, 255)):
-    """Opaque 256-pixel PNG tile bytes, cached per colour."""
-    key = tuple(colour)
-    cached = _TILE_CACHE.get(key)
-    if cached is None:
-        buffer = BytesIO()
-        Image.new("RGB", (TILE_SIZE, TILE_SIZE), key).save(buffer, format="PNG")
-        cached = buffer.getvalue()
-        _TILE_CACHE[key] = cached
-    return cached
+    return png(TILE_SIZE, TILE_SIZE, tuple(colour))
 
 
 def build_mbtiles(path, tiles, metadata=None):
@@ -425,12 +416,13 @@ class MapCompositionTests(OfflineLocationTestCase):
         map_db = self.map_pack(tiles, metadata)
         result = self.detail(map_db=map_db, latitude=0.0, longitude=0.0, accuracy=1000)
         self.assertIsNotNone(result["map_png"])
-        image = Image.open(BytesIO(result["map_png"])).convert("RGB")
+        image = inspect_image(result["map_png"])
+        pixels = image.pixels()
         self.assertEqual(image.size, offline_location.MAP_SIZE)
-        self.assertEqual(image.getpixel((10, 10)), (255, 0, 0))
-        self.assertEqual(image.getpixel((470, 10)), (0, 128, 0))
-        self.assertEqual(image.getpixel((10, 310)), (0, 0, 255))
-        self.assertEqual(image.getpixel((470, 310)), (255, 255, 0))
+        self.assertEqual(rgb_at(pixels, image.width, 10, 10), (255, 0, 0))
+        self.assertEqual(rgb_at(pixels, image.width, 470, 10), (0, 128, 0))
+        self.assertEqual(rgb_at(pixels, image.width, 10, 310), (0, 0, 255))
+        self.assertEqual(rgb_at(pixels, image.width, 470, 310), (255, 255, 0))
 
     def test_missing_tile_returns_no_image_and_a_note(self):
         tiles = {(2, 1, 2): solid_png()}
@@ -489,7 +481,8 @@ class MapCompositionTests(OfflineLocationTestCase):
         accuracy = 4000
         result = self.detail(map_db=map_db, latitude=0.0, longitude=0.0, accuracy=accuracy)
         self.assertIsNotNone(result["map_png"])
-        image = Image.open(BytesIO(result["map_png"])).convert("RGB")
+        image = inspect_image(result["map_png"])
+        pixels = image.pixels()
         center_x, center_y = world_pixel(0.0, 0.0, 10)
         left = math.floor(center_x - offline_location.MAP_SIZE[0] / 2)
         top = math.floor(center_y - offline_location.MAP_SIZE[1] / 2)
@@ -497,7 +490,7 @@ class MapCompositionTests(OfflineLocationTestCase):
         pixel_y = round(center_y - top)
         expected_x = round(center_x - left - radius)
         samples = [
-            image.getpixel((x, pixel_y))
+            rgb_at(pixels, image.width, x, pixel_y)
             for x in range(expected_x - 3, expected_x + 4)
             if 0 <= x < image.width
         ]

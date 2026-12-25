@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models.fields.files import FieldFile
 
+from .raster import inspect_image
 from .models import Changelog, changelog_image_upload_to
 from .release_changelog import (
     COMPARISON_FIELDS,
@@ -18,13 +19,22 @@ from .release_changelog import (
 )
 
 
-class ScreenshotField(forms.ImageField):
+class ScreenshotField(forms.FileField):
     def to_python(self, data):
         if data and data.size > 5 * 1024 * 1024:
             raise ValidationError("Screenshots must be 5 MB or smaller.")
         image = super().to_python(data)
-        if image and image.image.format not in {"PNG", "JPEG", "WEBP"}:
-            raise ValidationError("Upload a PNG, JPEG or WebP screenshot.")
+        if image:
+            try:
+                image.seek(0)
+                raster = inspect_image(image.read())
+                raster.verify()
+                image.image_format = raster.format
+                image.content_type = 'image/' + raster.format.lower()
+            except (OSError, ValueError) as error:
+                raise ValidationError("Upload a PNG, JPEG or WebP screenshot.") from error
+            finally:
+                image.seek(0)
         return image
 
 

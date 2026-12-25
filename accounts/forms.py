@@ -1,4 +1,3 @@
-from io import BytesIO
 from typing import ClassVar
 
 from django import forms
@@ -194,43 +193,27 @@ class ProfileForm(forms.ModelForm):
 
     @staticmethod
     def normalize_photo(photo, *, formats=None):
-        from PIL import Image, UnidentifiedImageError
+        from hub.raster import SCREENSHOTS, TooLarge, inspect_image
 
         try:
             photo.seek(0)
-            with Image.open(photo, formats=formats) as source:
-                width, height = source.size
-                if width * height > AVATAR_MAX_PIXELS:
-                    raise ValidationError(
-                        f"Please upload an image with no more than {AVATAR_MAX_PIXELS:,} pixels.",
-                        code="image_too_large",
-                    )
-                image = source.convert("RGB")
-                edge = min(width, height)
-                if edge < 1:
-                    raise ValidationError("That image file appears to be empty.")
-                left = (width - edge) // 2
-                top = (height - edge) // 2
-                square = image.crop((left, top, left + edge, top + edge))
-                if square.width > AVATAR_MAX_EDGE:
-                    square = square.resize(
-                        (AVATAR_MAX_EDGE, AVATAR_MAX_EDGE), Image.LANCZOS
-                    )
-                buffer = BytesIO()
-                square.save(buffer, format="JPEG", quality=90, optimize=True)
-        except ValidationError:
-            raise
-        except Image.DecompressionBombError:
-            raise ValidationError(
-                "That image is too large. Please choose a smaller image.",
-                code="image_too_large",
+            source = inspect_image(photo.read(), formats or (*SCREENSHOTS, 'GIF'), AVATAR_MAX_PIXELS)
+            edge = min(source.size)
+            jpeg = source.render(
+                '-alpha', 'off', '-gravity', 'center', '-crop', f'{edge}x{edge}+0+0', '+repage',
+                '-filter', 'Lanczos', '-resize', f'{AVATAR_MAX_EDGE}x{AVATAR_MAX_EDGE}>',
+                '-type', 'TrueColor', '-quality', '90', 'JPEG:-',
             )
-        except (UnidentifiedImageError, OSError, ValueError):
-            raise ValidationError("Please upload a valid image file (JPG, PNG or GIF).")
-        buffer.seek(0)
+        except TooLarge as error:
+            raise ValidationError(
+                f"Please upload an image with no more than {AVATAR_MAX_PIXELS:,} pixels.",
+                code="image_too_large",
+            ) from error
+        except (OSError, ValueError) as error:
+            raise ValidationError("Please upload a valid image file (JPG, PNG or GIF).") from error
         name = photo.name or "profile.jpg"
         stem = name.rsplit("/", 1)[-1].rsplit(".", 1)[0] or "profile"
-        return ContentFile(buffer.read(), name=f"{stem}.jpg")
+        return ContentFile(jpeg, name=f"{stem}.jpg")
 
     field_order: ClassVar[list[str]] = [
         "first_name",

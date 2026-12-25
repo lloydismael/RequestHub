@@ -5,7 +5,6 @@ import json
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
-from io import BytesIO
 from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -16,7 +15,6 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
-from PIL import Image
 
 from accounts.models import User
 
@@ -166,13 +164,8 @@ def _valid_screenshot(data):
     try:
         upload = _image(data)
         ScreenshotField().clean(upload)
-        # ImageField verifies headers but does not necessarily decode the pixels.
-        with Image.open(BytesIO(data)) as image:
-            if image.width * image.height > 16_000_000 or getattr(image, 'is_animated', False):
-                return False
-            image.load()
         return True
-    except (ValidationError, OSError, ValueError, Image.DecompressionBombError):
+    except (ValidationError, OSError, ValueError):
         return False
 
 

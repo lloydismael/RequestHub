@@ -5,7 +5,6 @@ import shutil
 import struct
 import subprocess
 import zlib
-from io import BytesIO
 from pathlib import Path
 from typing import ClassVar
 from unittest import skipUnless
@@ -14,7 +13,9 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
-from PIL import Image
+
+from hub.raster import TooLarge, convert, inspect_image
+from hub.raster_fixtures import png, rgb_at
 
 from .forms import AVATAR_MAX_EDGE, ProfileForm
 
@@ -286,13 +287,11 @@ class ProfilePhotoNormalizationTests(SimpleTestCase):
 
     @staticmethod
     def upload_for(image, name="upload.png"):
-        buffer = BytesIO()
-        image.save(buffer, format=image.format or "PNG")
-        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+        return SimpleUploadedFile(name, image, content_type="image/png")
 
     def upload_with_dimensions(self, width, height):
         # Rewrite valid PNG metadata without allocating a large decoded image.
-        data = bytearray(self.upload_for(Image.new("RGB", (1, 1))).read())
+        data = bytearray(png(1, 1))
         data[16:24] = struct.pack(">II", width, height)
         data[29:33] = struct.pack(">I", zlib.crc32(data[12:29]))
         return SimpleUploadedFile("large.png", bytes(data), content_type="image/png")
@@ -308,62 +307,60 @@ class ProfilePhotoNormalizationTests(SimpleTestCase):
     def test_decompression_bomb_becomes_a_validation_error(self):
         try:
             photo, error = self.clean(self.upload_with_dimensions(20_000, 20_000))
-        except Image.DecompressionBombError:
+        except TooLarge:
             self.fail("Oversized uploads must produce a form validation error.")
         self.assertIsNone(photo)
         self.assertIsInstance(error, ValidationError)
         self.assertEqual(error.code, "image_too_large")
 
     def test_wide_image_is_center_cropped_to_a_square(self):
-        source = Image.new("RGB", (1000, 500))
-        # Red on the left half, blue on the right, so the crop origin is provable.
-        source.paste((254, 0, 0), (0, 0, 500, 500))
-        source.paste((0, 0, 254), (500, 0, 1000, 500))
+        source = convert(None, "-size", "500x500", "xc:#fe0000", "xc:#0000fe", "+append", "PNG24:-")
         photo, error = self.clean(self.upload_for(source, "wide.png"))
         self.assertIsNone(error)
         self.assertEqual(photo.name, "wide.jpg")
-        with Image.open(photo) as result:
-            # The square is bounded by the shorter axis and never up-scaled.
-            self.assertEqual(result.size, (500, 500))
-            self.assertEqual(result.format, "JPEG")
-            # The kept band is the horizontal middle (x=250..750), so the result
-            # starts red and ends blue: the crop is centred, not left-anchored.
-            self.assertEqual(result.getpixel((0, 10)), (254, 0, 0))
-            self.assertEqual(result.getpixel((499, 10)), (0, 0, 254))
+        result = inspect_image(photo.read())
+        # The square is bounded by the shorter axis and never up-scaled.
+        self.assertEqual(result.size, (500, 500))
+        self.assertEqual(result.format, "JPEG")
+        # The kept band is the horizontal middle (x=250..750), so the result
+        # starts red and ends blue: the crop is centred, not left-anchored.
+        pixels = result.pixels()
+        self.assertEqual(rgb_at(pixels, result.width, 0, 10), (254, 0, 0))
+        self.assertEqual(rgb_at(pixels, result.width, 499, 10), (0, 0, 254))
 
     def test_small_image_is_not_upscaled(self):
-        photo, error = self.clean(self.upload_for(Image.new("RGB", (40, 40)), "tiny.png"))
+        photo, error = self.clean(self.upload_for(png(40, 40), "tiny.png"))
         self.assertIsNone(error)
-        with Image.open(photo) as result:
-            self.assertEqual(result.size, (40, 40))
+        result = inspect_image(photo.read())
+        self.assertEqual(result.size, (40, 40))
 
     def test_tall_image_is_center_cropped_to_a_square(self):
-        photo, error = self.clean(self.upload_for(Image.new("RGB", (600, 1400)), "tall.png"))
+        photo, error = self.clean(self.upload_for(png(600, 1400), "tall.png"))
         self.assertIsNone(error)
-        with Image.open(photo) as result:
-            # The square comes from the shorter (width) axis, then the 600px edge
-            # is bounded down to the maximum avatar edge.
-            self.assertEqual(result.size, (AVATAR_MAX_EDGE, AVATAR_MAX_EDGE))
+        result = inspect_image(photo.read())
+        # The square comes from the shorter (width) axis, then the 600px edge
+        # is bounded down to the maximum avatar edge.
+        self.assertEqual(result.size, (AVATAR_MAX_EDGE, AVATAR_MAX_EDGE))
 
     def test_smaller_square_is_left_at_its_own_size(self):
-        photo, error = self.clean(self.upload_for(Image.new("RGB", (480, 640)), "mid.png"))
+        photo, error = self.clean(self.upload_for(png(480, 640), "mid.png"))
         self.assertIsNone(error)
-        with Image.open(photo) as result:
-            self.assertEqual(result.size, (480, 480))
+        result = inspect_image(photo.read())
+        self.assertEqual(result.size, (480, 480))
 
     def test_photo_extension_is_normalized_to_jpeg(self):
         for name in ("shot.png", "photo.jpeg", "weird.webp", "already.jpg"):
             with self.subTest(name=name):
-                photo, error = self.clean(self.upload_for(Image.new("RGB", (80, 80)), name))
+                photo, error = self.clean(self.upload_for(png(80, 80), name))
                 self.assertIsNone(error)
                 self.assertTrue(photo.name.endswith(".jpg"))
                 self.assertFalse(photo.name.endswith(".jpeg"))
 
     def test_oversized_image_is_bounded_to_the_max_edge(self):
-        photo, error = self.clean(self.upload_for(Image.new("RGB", (2000, 2000)), "big.png"))
+        photo, error = self.clean(self.upload_for(png(2000, 2000), "big.png"))
         self.assertIsNone(error)
-        with Image.open(photo) as result:
-            self.assertEqual(result.size, (AVATAR_MAX_EDGE, AVATAR_MAX_EDGE))
+        result = inspect_image(photo.read())
+        self.assertEqual(result.size, (AVATAR_MAX_EDGE, AVATAR_MAX_EDGE))
 
     def test_non_image_upload_is_rejected(self):
         upload = SimpleUploadedFile("notes.txt", b"not an image", content_type="text/plain")

@@ -7,9 +7,9 @@ from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from PIL import Image
 
 from accounts.models import User
+from hub.raster import inspect_image
 
 FULL_PROFILE_ASSETS = (
     "css/liquid-glass-dashboard.css", "css/account-themes.css", "hub/form_runtime.css",
@@ -109,14 +109,16 @@ class LoginImageFileTests(SimpleTestCase):
             filename = finders.find(name)
             self.assertIsNotNone(filename, name)
             total += Path(filename).stat().st_size
-            with Image.open(filename) as image:
-                self.assertEqual(image.size, (width, width // 2))
+            image = inspect_image(Path(filename).read_bytes())
+            self.assertEqual(image.size, (width, width // 2))
         self.assertLessEqual(total, 200_000)
 
     def test_favicon_is_small_and_preserves_transparency(self):
         filename = finders.find("images/request-hub-favicon-32.png")
         self.assertIsNotNone(filename)
         self.assertLessEqual(Path(filename).stat().st_size, 10_000)
-        with Image.open(filename) as image:
-            self.assertEqual(image.size, (32, 32))
-            self.assertIn(image.mode, ("RGBA", "LA", "P"))
+        image = inspect_image(Path(filename).read_bytes())
+        self.assertEqual(image.size, (32, 32))
+        self.assertEqual(image.format, "PNG")
+        # PNG IHDR color types: indexed, grayscale with alpha, or RGBA.
+        self.assertIn(image.data[25], (3, 4, 6))
