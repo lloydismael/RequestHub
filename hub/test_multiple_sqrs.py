@@ -261,6 +261,54 @@ class MultipleSqrTests(MultipleSqrFixtures, TestCase):
         self.assertIn("linked_request", response.context["sqr_form"].errors)
         self.assertEqual(SqrSubmission.objects.filter(linked_request=self.rq).count(), 2)
 
+    def test_service_suggestions_use_distinct_visible_descriptions_only(self):
+        first = self.create_sqr()
+        latest = self.create_sqr()
+        private = self.create_sqr(engineer=self.other)
+        SqrSubmission.objects.filter(pk=private.pk).update(project_title="Other team only")
+        url = reverse("hub:request-manage-collab", args=[self.rq.pk])
+        self.client.force_login(self.engineer)
+        response = self.client.get(url)
+        self.assertContains(response, 'name="reference_service_name"', count=1)
+        self.assertContains(response, f'value="{first.project_title}" label="{latest.reference_code}"')
+        self.assertNotContains(response, f'label="{first.reference_code}"')
+        self.assertNotContains(response, "Other team only")
+        self.client.force_login(self.requestor)
+        self.assertNotContains(self.client.get(url), first.project_title)
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(url), 'id="service-name-options"')
+        self.assertEqual(self.client.post(url, {"reference_service_name": "Blocked"}).status_code, 403)
+
+    def test_service_name_is_a_snapshot_and_new_names_survive_clearing(self):
+        sqr = self.create_sqr()
+        self.client.force_login(self.engineer)
+        url = reverse("hub:request-manage-collab", args=[self.rq.pk])
+        data = {
+            "product_category": self.rq.product_category, "engagement_type": self.rq.engagement_type,
+            "priority": self.rq.priority, "description": "Service lookup", "engineer": self.engineer.pk,
+        }
+
+        def save(expected, **changes):
+            response = self.client.post(url, {**data, **changes})
+            self.assertEqual(response.status_code, 302)
+            self.rq.refresh_from_db()
+            self.assertEqual(self.rq.reference_service_name, expected)
+
+        save(sqr.project_title, reference_service_name=" independent PROJECT ")
+        SqrSubmission.objects.filter(pk=sqr.pk).update(project_title="Renamed")
+        save("Independent project")
+        self.client.force_login(self.requestor)
+        self.assertNotContains(self.client.get(url), 'value="Independent project" label=')
+        self.client.force_login(self.engineer)
+        save("Fiber rollout", reference_service_name=" Fiber rollout ")
+        save("", reference_service_name="")
+        save("Fiber rollout", reference_service_name="FIBER ROLLOUT")
+        save("", reference_service_name="")
+        self.assertContains(self.client.get(url), 'value="Fiber rollout" label="Saved service"', count=1)
+        self.assertEqual(
+            list(SqrSubmission.objects.values_list("linked_request_id", "project_title")), [(self.rq.pk, "Renamed")],
+        )
+
     def test_request_management_shows_all_authorized_siblings(self):
         first, second = self.create_sqr(), self.create_sqr()
         hidden = self.create_sqr(engineer=self.other)

@@ -210,6 +210,8 @@ jobs:
       - name: Install pinned evidence decoder
         continue-on-error: true
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core
           python -m pip install --require-hashes --only-binary=:all: -r requirements-evidence.txt
           python -m pip check
 

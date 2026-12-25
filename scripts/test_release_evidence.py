@@ -32,15 +32,12 @@ class ReleaseEvidenceTests(unittest.TestCase):
                                           "before_revision": self.parent, "after_revision": self.sha,
                                           "capture_note": "Exact historical report."}]}],
         }
-        from io import BytesIO
+        from hub.raster_fixtures import png
 
-        from PIL import Image
         directory = self.assets / "automatic" / "test"
         directory.mkdir(parents=True)
         for name, color in (("before.png", "red"), ("after.png", "blue")):
-            image = BytesIO()
-            Image.new("RGB", (160, 80), color).save(image, "PNG")
-            (directory / name).write_bytes(image.getvalue())
+            (directory / name).write_bytes(png(160, 80, color))
         self.manifest.write_text(json.dumps(self.data), encoding="utf-8")
 
     def export(self):

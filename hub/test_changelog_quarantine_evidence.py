@@ -1,11 +1,9 @@
 """Synthetic integration coverage for per-change changelog evidence replacement (Q9)."""
 
 from copy import deepcopy
-from io import BytesIO
-
-from PIL import Image
 
 from accounts.models import StoredFile
+from hub.raster import inspect_image
 from hub.release_changelog import EVIDENCE_POLICY, capture_metadata, comparison_kind
 from hub.test_changelog_quarantine import ComparisonFixture, screenshot
 
@@ -140,8 +138,8 @@ class ComparisonReplacementTests(ComparisonFixture):
             self.assertNotEqual(replaced[field], original[field])
             media = StoredFile.objects.get(name=replaced[field])
             self.assertEqual(bytes(media.data), screenshot("blue" if field == "before_image" else "green"))
-            with Image.open(BytesIO(media.data)) as image:
-                image.verify()
+            image = inspect_image(bytes(media.data))
+            image.verify()
         self.assertNotEqual(replaced["before_image"], replaced["after_image"])
         self.assertEqual(StoredFile.objects.count(), stored + 2)
         self.assertTrue(self.entry.is_published)

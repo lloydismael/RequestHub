@@ -12,12 +12,12 @@ from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
-from PIL import Image
 
 from accounts.models import User
 from hub.changelog_forms import ChangelogForm
 from hub.changelog_sync import sync_release
 from hub.models import Changelog
+from hub.raster_fixtures import png
 
 
 def release(*, evidence=False, error=None):
@@ -51,7 +51,7 @@ class AutomaticEvidenceTests(TestCase):
         folder = self.assets / "v1"
         folder.mkdir()
         for name, color in (("before.png", "white"), ("after.png", "green")):
-            Image.new("RGB", (30, 20), color).save(folder / name)
+            (folder / name).write_bytes(png(30, 20, color))
         patch = mock.patch("hub.changelog_sync.ASSET_DIR", self.assets)
         patch.start()
         self.addCleanup(patch.stop)

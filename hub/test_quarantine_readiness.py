@@ -78,7 +78,8 @@ class QuarantineReadinessTests(TransactionTestCase):
         self.outage = DrillWorkers(self.clock, Verdict.UNAVAILABLE)
         with (
             self.routes(self.outage),
-            patch('PIL.Image.open', side_effect=AssertionError('intake decode')),
+            patch('hub.raster.inspect_image', side_effect=AssertionError('intake decode')),
+            patch('hub.changelog_forms.inspect_image', side_effect=AssertionError('intake decode')),
             patch('zipfile.ZipFile.__init__', side_effect=AssertionError('intake workbook')),
             patch.object(recovery, 'read_upload', side_effect=AssertionError('intake preview')),
         ):
@@ -149,7 +150,8 @@ class QuarantineReadinessTests(TransactionTestCase):
 
     def test_outage_pause_restart_and_authorized_completion(self):
         with (
-            patch('PIL.Image.open', side_effect=AssertionError('early decode')),
+            patch('hub.raster.inspect_image', side_effect=AssertionError('early decode')),
+            patch('hub.changelog_forms.inspect_image', side_effect=AssertionError('early decode')),
             patch('zipfile.ZipFile.__init__', side_effect=AssertionError('early workbook')),
             patch.object(recovery, 'read_upload', side_effect=AssertionError('early preview')),
         ):

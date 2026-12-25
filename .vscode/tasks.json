@@ -1,0 +1,33 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Request Hub: PR preflight",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": [
+                "${workspaceFolder}\\scripts\\pr_preflight.py",
+                "--audit-python", "${workspaceFolder}\\.venv\\pr-audit\\Scripts\\python.exe"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "Request Hub: Start local PostgreSQL",
+            "type": "process",
+            "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+            "args": ["${workspaceFolder}\\request_hub\\local_debug.py", "--start-postgres"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Request Hub: Auto-reload",
+            "type": "shell",
+            "command": ".\\.venv\\Scripts\\python.exe .\\request_hub\\live_debug.py",
+            "detail": "Runs Django with auto-reload against live Azure PostgreSQL, without the debugger.",
+            "inAgents": true,
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        }
+    ]
+}

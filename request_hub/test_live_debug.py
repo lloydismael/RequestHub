@@ -9,7 +9,40 @@ from unittest.mock import MagicMock, patch
 
 from django.db import OperationalError
 
-from request_hub import live_debug
+from request_hub import live_debug, local_debug
+
+
+class LocalDebugTests(TestCase):
+    def test_local_environment_rejects_remote_and_overrides_inherited_routing(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, PGHOSTADDR="192.0.2.1", PGSERVICE="remote"):
+            path = Path(directory) / ".env.local"
+            config = "DB_NAME=local\nDB_PORT=55432\nDB_USER=dev\nDB_PASSWORD=test\nDJANGO_SECRET_KEY=test\n"
+            path.write_text(config + "DB_HOST=example.postgres.database.azure.com\n")
+            with self.assertRaises(SystemExit):
+                local_debug.configure_local(path)
+            path.write_text(config + "DB_HOST=127.0.0.1\n")
+            local_debug.configure_local(path)
+            self.assertEqual(os.environ["PGHOSTADDR"], "127.0.0.1")
+            self.assertNotIn("PGSERVICE", os.environ)
+            self.assertEqual(os.environ["PYTHON_DOTENV_DISABLED"], "1")
+
+    def test_only_starts_stopped_managed_cluster(self):
+        with TemporaryDirectory() as directory, patch.dict(os.environ, DB_PORT="55432"), patch.object(
+            local_debug.subprocess, "run"
+        ) as run:
+            root = Path(directory)
+            local_debug.start_postgres(root)
+            run.assert_not_called()
+            for name in ("data/PG_VERSION", "pgsql/bin/pg_ctl.exe"):
+                path = root / name
+                path.parent.mkdir(parents=True)
+                path.touch()
+            run.return_value.returncode = 0
+            local_debug.start_postgres(root)
+            self.assertEqual(run.call_count, 1)
+            run.side_effect = [SimpleNamespace(returncode=3), SimpleNamespace(returncode=0)]
+            local_debug.start_postgres(root)
+            self.assertIn("-h 127.0.0.1 -p 55432", run.call_args.args[0])
 
 
 class LiveDebugTests(TestCase):
@@ -255,6 +288,24 @@ class LiveDebugTests(TestCase):
             cursor.fetchall.return_value = []
             with self.assertRaisesRegex(self.launcher.LiveDebugError, r"hub_request\.id"):
                 self.launcher.check_schema(frozenset({historic}))
+
+    def test_only_connection_timeouts_retry_once(self):
+        with patch.object(live_debug, "connection", MagicMock()) as db, patch("builtins.print"):
+            timeout = OperationalError("sensitive connection detail: timeout expired")
+            db.ensure_connection.side_effect = [timeout, None]
+            live_debug.connect_live()
+            self.assertEqual(db.ensure_connection.call_count, 2)
+            db.ensure_connection.reset_mock()
+            db.ensure_connection.side_effect = timeout
+            with self.assertRaisesRegex(live_debug.LiveDebugError, "timed out twice") as error:
+                live_debug.connect_live()
+            self.assertNotIn("sensitive", str(error.exception))
+            self.assertEqual(db.ensure_connection.call_count, 2)
+            db.ensure_connection.reset_mock()
+            db.ensure_connection.side_effect = OperationalError("certificate verification failed")
+            with self.assertRaises(OperationalError):
+                live_debug.connect_live()
+            db.ensure_connection.assert_called_once()
 
     def test_database_failure_does_not_print_credentials(self):
         with (

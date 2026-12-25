@@ -2,17 +2,18 @@ import json
 import subprocess
 import tempfile
 from datetime import date
-from io import BytesIO, StringIO
+from io import StringIO
 from pathlib import Path
 from unittest import mock
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
-from PIL import Image
 
 from accounts.models import StoredFile
 from hub.changelog_sync import sync_release
 from hub.models import Changelog
+from hub.raster import inspect_image
+from hub.raster_fixtures import png
 from hub.release_changelog import ManifestError, build_manifest, validate_manifest
 from hub.test_changelog_sync import commit, manifest
 from hub.test_release_changelog import RepoMixin, git, valid_manifest
@@ -127,9 +128,7 @@ class EvidenceSyncTests(TestCase):
         folder = self.assets / "v56.4"
         folder.mkdir()
         for name, color in (("composer-before.png", "white"), ("composer-after.png", "green")):
-            buffer = BytesIO()
-            Image.new("RGB", (20, 10), color).save(buffer, "PNG")
-            folder.joinpath(name).write_bytes(buffer.getvalue())
+            folder.joinpath(name).write_bytes(png(20, 10, color))
         patch = mock.patch("hub.changelog_sync.ASSET_DIR", self.assets, create=True)
         patch.start()
         self.addCleanup(patch.stop)
@@ -151,7 +150,7 @@ class EvidenceSyncTests(TestCase):
             self.assertTrue(pair.get(field, "").startswith("changelogs/"))
             saved = StoredFile.objects.get(name=pair[field])
             self.assertEqual(saved.content_type, "image/png")
-            Image.open(BytesIO(saved.data)).verify()
+            inspect_image(bytes(saved.data)).verify()
         before_count = StoredFile.objects.count()
         self.assertIsNone(sync_release(data))
         self.assertEqual(StoredFile.objects.count(), before_count)
@@ -446,9 +445,9 @@ class PackagedV564EvidenceTests(SimpleTestCase):
                 for path in paths:
                     with self.subTest(image=path.name):
                         self.assertLessEqual(path.stat().st_size, 5 * 1024 * 1024)
-                        with Image.open(path) as image:
-                            self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
-                            image.verify()
+                        image = inspect_image(path.read_bytes())
+                        self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
+                        image.verify()
 
 
 class PackagedV566ToV568EvidenceTests(TestCase):
@@ -515,9 +514,9 @@ class PackagedV566ToV568EvidenceTests(TestCase):
             for path in paths:
                 with self.subTest(image=path.name):
                     self.assertLessEqual(path.stat().st_size, 5 * 1024 * 1024)
-                    with Image.open(path) as image:
-                        self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
-                        image.verify()
+                    image = inspect_image(path.read_bytes())
+                    self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
+                    image.verify()
 
     def test_packaged_evidence_completes_existing_draft_without_publishing(self):
         data = self.releases()["v56.8"]
@@ -593,8 +592,8 @@ class PackagedV571ToV576EvidenceTests(SimpleTestCase):
                         self.assertNotEqual(paths[0].read_bytes(), paths[1].read_bytes())
                         for path in paths:
                             self.assertLessEqual(path.stat().st_size, 5 * 1024 * 1024)
-                            with Image.open(path) as image:
-                                image.verify()
+                            image = inspect_image(path.read_bytes())
+                            image.verify()
 
 
 class PackagedV565EvidenceTests(SimpleTestCase):
@@ -630,6 +629,6 @@ class PackagedV565EvidenceTests(SimpleTestCase):
                 for path in paths:
                     with self.subTest(image=path.name):
                         self.assertLessEqual(path.stat().st_size, 5 * 1024 * 1024)
-                        with Image.open(path) as image:
-                            self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
-                            image.verify()
+                        image = inspect_image(path.read_bytes())
+                        self.assertIn(image.format, {"PNG", "JPEG", "WEBP"})
+                        image.verify()

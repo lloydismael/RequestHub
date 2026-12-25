@@ -20,7 +20,7 @@ from .models import BackupSnapshot, RecoveryEvent, RecoveryPreview, User
 
 VERSION = "2"
 LEGACY_LABELS = ("hub.account", "hub.request", "hub.sqrsubmission", "hub.requestcommunication", "hub.engineeractivitylog", "hub.statuslog")
-MODEL_LABELS = (
+PRE_SERVICE_LABELS = (
     "hub.account", "hub.request", "hub.requestlifecycleevent", "hub.requestcommunication",
     "hub.engineeractivitylog", "hub.sqrsubmission", "hub.sqrsubmissionchange",
     "hub.sqrprojectperformance", "hub.sqrsubmissionhistory", "hub.notification",
@@ -28,6 +28,7 @@ MODEL_LABELS = (
     "hub.formeditorauditevent",
     "hub.changelog",
 )
+MODEL_LABELS = PRE_SERVICE_LABELS + ("hub.servicename",)
 EXCLUDED_MODEL_LABELS = (
     "hub.outlookconnection", "hub.outlookoauthattempt", "hub.outlooksqrdraft",
     "hub.assistantusagelimit", "hub.sqrtrackersettings", "hub.quarantinedupload", "hub.quarantinescanevent",
@@ -192,10 +193,13 @@ def validate_payload(payload):
     if type(version) not in (str, int) or version not in ("1", "2", 1, 2) or payload.get("app") != "request-hub":
         raise RecoveryError("Unsupported backup format or version.")
     legacy = str(version) == "1"
+    labels = LEGACY_LABELS if legacy else MODEL_LABELS
     allowed = {"app", "backup_version", "created_at", "data", "checksum"}
     if not legacy:
         allowed |= {"models", "exclusions"}
-        if payload.get("models") != list(MODEL_LABELS) or payload.get("exclusions") != EXCLUSIONS:
+        if payload.get("models") == list(PRE_SERVICE_LABELS):
+            labels = PRE_SERVICE_LABELS
+        if payload.get("models") != list(labels) or payload.get("exclusions") != EXCLUSIONS:
             raise RecoveryError("Backup coverage does not match the complete hub schema.")
     if set(payload) - allowed or not isinstance(payload.get("data"), list) or not isinstance(payload.get("created_at"), str):
         raise RecoveryError("Invalid backup envelope.")
@@ -208,7 +212,6 @@ def validate_payload(payload):
     verified = "checksum" in payload
     if (not legacy and not verified) or (verified and payload["checksum"] != checksum(payload)):
         raise RecoveryError("Backup checksum mismatch (checksum is not proof of authenticity).")
-    labels = LEGACY_LABELS if legacy else MODEL_LABELS
     ids = {label: set() for label in labels}
     grouped = {label: [] for label in labels}
     for row in payload["data"]:
@@ -223,8 +226,9 @@ def validate_payload(payload):
         values = row["fields"]
         if not isinstance(values, dict) or set(values) - set(fields):
             raise RecoveryError("Unknown fields in " + label)
-        # Version 2 remains strict except for the explicitly additive SQR transition fields.
         missing = set(fields) - set(values)
+        if label == "hub.request" and "hub.servicename" not in labels:
+            missing.discard("reference_service_name")
         permitted_additions = SQR_TRANSITION_FIELDS if label == "hub.sqrsubmission" else frozenset()
         if missing and ((not legacy and not missing <= permitted_additions) or
                         any(not fields[n].has_default() and not fields[n].null for n in missing)):
@@ -275,10 +279,9 @@ def validate_payload(payload):
                 existing = external_ids[key]
             if not wanted <= existing:
                 raise RecoveryError("Missing referenced records in " + label + "." + field.name)
-    if legacy:
-        for label in set(MODEL_LABELS) - set(LEGACY_LABELS):
-            if apps.get_model(label)._base_manager.exists():
-                raise RecoveryError("Legacy backup excludes existing " + label + "; restore rejected to prevent data loss.")
+    for label in set(MODEL_LABELS) - set(labels):
+        if apps.get_model(label)._base_manager.exists():
+            raise RecoveryError("Legacy backup excludes existing " + label + "; restore rejected to prevent data loss.")
     _validate_form_references(grouped, ids)
     counts = {label: len(grouped.get(label, [])) for label in MODEL_LABELS}
     warnings = ["Users and media are excluded; referenced users must already exist.", "Checksums detect corruption, not authenticity. Only restore trusted backups."]
@@ -327,6 +330,9 @@ def _check_external_dependents():
 def _restoration_records(payload):
     records = []
     for row in payload["data"]:
+        if row["model"] == "hub.request" and "reference_service_name" not in row["fields"]:
+            records.append({**row, "fields": {**row["fields"], "reference_service_name": ""}})
+            continue
         if row["model"] != "hub.sqrsubmission":
             records.append(row)
             continue

@@ -149,17 +149,17 @@ def _snapshot(repo, revision, destination):
 
 
 def _asset(root, relative):
-    from PIL import Image
+    from hub.raster import inspect_image
 
     path = root.joinpath(*safe_relative(relative).parts).resolve()
     if not path.is_relative_to(root.resolve()):
         raise CaptureError("Screenshot is outside the capture assets.")
     if path.stat().st_size > 5 * 1024 * 1024:
         raise CaptureError("Screenshot exceeds 5 MB.")
-    with Image.open(path) as image:
-        if image.format not in {"PNG", "JPEG", "WEBP"} or image.width < 160 or image.height < 80:
-            raise CaptureError("Screenshot is not a supported full-size capture.")
-        image.verify()
+    image = inspect_image(path.read_bytes())
+    if image.width < 160 or image.height < 80:
+        raise CaptureError("Screenshot is not a supported full-size capture.")
+    image.verify()
     return path
 
 
@@ -179,8 +179,6 @@ def _cached(item, assets, recipe=None):
     if recipe and repository_report_only(item) and any(scene["kind"] == "ui" for scene in recipe["scenes"]):
         return False
     try:
-        from PIL import Image
-
         for pair in item["comparisons"]:
             if pair.get("capture_note", "").startswith("Automatic "):
                 if recipe is None:
@@ -193,7 +191,7 @@ def _cached(item, assets, recipe=None):
     except ImportError:
         LOGGER.exception("Screenshot validation dependency is unavailable.")
         return False
-    except (OSError, CaptureError, Image.DecompressionBombError):
+    except (OSError, CaptureError, ValueError):
         LOGGER.warning("Stored capture assets need regeneration for %s.", item["sha"], exc_info=True)
         return False
     return True
@@ -555,7 +553,9 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         elif fixture == "changelog_feed":
             component.locator(":scope > summary").click()
             component.locator("details > summary").first.click()
-        component.screenshot(path=str(output), animations="disabled", timeout=15000)
+        # Software WebGL can take longer to stabilize on the first desktop frame.
+        timeout = 60000 if fixture == "seasonal_login" else 15000
+        component.screenshot(path=str(output), animations="disabled", timeout=timeout)
     finally:
         context.close()
 
@@ -607,7 +607,7 @@ def _capture_change(browser, repo, item, recipe, assets, vendor_dir):
     observable = False
     visual_observable = False
     complete = False
-    from PIL import Image, ImageChops
+    from hub.raster import inspect_image
 
     try:
         with tempfile.TemporaryDirectory(prefix="request-hub-capture-") as temporary:
@@ -624,10 +624,8 @@ def _capture_change(browser, repo, item, recipe, assets, vendor_dir):
                     outputs.append(output)
                     _screenshot(browser, snapshot, {**scene, "revision": revision}, output, vendor_dir)
                     _asset(assets, f"{relative}/{name}")
-                with Image.open(directory / names[0]) as before_image, Image.open(directory / names[1]) as after_image:
-                    changed = before_image.size != after_image.size or ImageChops.difference(
-                        before_image.convert("RGB"), after_image.convert("RGB"),
-                    ).getbbox() is not None
+                before_image, after_image = (inspect_image((directory / name).read_bytes()) for name in names)
+                changed = before_image.size != after_image.size or before_image.pixels() != after_image.pixels()
                 observable |= changed
                 if not changed and scene["kind"] == "ui":
                     for name in names:
@@ -710,7 +708,6 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
     if not pending:
         return validate_manifest(result), failures
     try:
-        from PIL import Image
         from playwright.sync_api import Error as BrowserError
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -729,7 +726,7 @@ def capture_manifest(manifest, repo, recipes_path, *, vendor_dir=None, failure=N
                 for item, recipe in pending:
                     try:
                         _capture_change(browser, repo, item, recipe, assets, vendor_dir)
-                    except (CaptureError, OSError, subprocess.SubprocessError, BrowserError, Image.DecompressionBombError) as error:
+                    except (CaptureError, OSError, subprocess.SubprocessError, BrowserError, ValueError) as error:
                         LOGGER.exception("Historical capture failed for %s.", item["sha"])
                         failed(item, str(error) if isinstance(error, CaptureError) else "Historical capture failed; see capture logs.")
                     else:

@@ -1,5 +1,8 @@
 # Local development
 
+Install ImageMagick before running the app or screenshot tests. On Windows install ImageMagick 7 with `magick.exe` on PATH (restart VS Code). On Ubuntu install `imagemagick fonts-dejavu-core` with apt. Check `magick -list format` (ImageMagick 6: `convert -list format`) for JPEG, PNG, GIF and WebP support. Reinstall the Python locks in a fresh environment to remove obsolete Pillow packages.
+
+
 Use **Python 3.12**. VS Code runs Django directly on Windows; Docker is optional and only used for one local PostgreSQL setup. Run these commands from the repository root.
 
 ## Install dependencies
@@ -21,9 +24,17 @@ source .venv/bin/activate
 python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt
 ```
 
+## Default F5: local PostgreSQL
+
+Select **Django: Request Hub (Local)** once and press **F5**. The first profile uses `.env.local` only, requires loopback PostgreSQL and runs without Django's reloader for predictable breakpoints. Open <http://127.0.0.1:8000/>. A fresh database contains no production accounts.
+
+For native Windows auto-start, use a dedicated per-user PostgreSQL installation under `%LOCALAPPDATA%\RequestHub\postgres` with `pgsql\bin\pg_ctl.exe` and an initialized `data` directory. Keep this directory private. The prelaunch task starts that cluster on `127.0.0.1:55432` only when stopped and the configured port matches. Stopping Django leaves PostgreSQL available. To stop it separately, run `& "$env:LOCALAPPDATA\RequestHub\postgres\pgsql\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\RequestHub\postgres\data" stop` in PowerShell. Other installations must already be running. F5 never installs PostgreSQL, creates databases or runs migrations; see [local setup](#configure-an-isolated-development-database-optional).
+
 ## Run with live Azure PostgreSQL (no Docker)
 
-In **Run and Debug**, select **Django: Request Hub (auto-reload)** and press **F5**. Stop an existing debug session first if it is using port 8000. The app runs at `127.0.0.1:8000` using the existing Azure PostgreSQL database; this profile does not create Azure resources or use Docker. It reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, optional `DB_PORT`, and optional `DB_SSLROOTCERT` from the ignored `.env`. It verifies the Azure hostname and TLS certificate using the configured CA file or the `certifi` trust store. It does not import deployment email, telemetry, or signing settings from that file.
+In **Run and Debug**, explicitly select **Django: Request Hub (Live Azure, auto-reload)** and press **F5**. Stop an existing debug session first if it is using port 8000. The app runs at `127.0.0.1:8000` using the existing Azure PostgreSQL database; this profile does not create Azure resources or use Docker. It reads `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, optional `DB_PORT`, and optional `DB_SSLROOTCERT` from the ignored `.env`. It verifies the Azure hostname and TLS certificate using the configured CA file or the `certifi` trust store. It does not import deployment email, telemetry, or signing settings from that file.
+
+Only connection timeouts retry once (15 seconds per attempt). If both time out, check VPN, network routing and Azure firewall access. The launcher never falls back to local data. Select Local again after live debugging; VS Code remembers the last profile.
 
 To have the active [localhost tab](http://localhost:8000/) refresh when you save Python, templates, CSS, or JavaScript, install the optional preview package after the runtime dependencies, then restart F5:
 
@@ -139,7 +150,7 @@ From the activated virtual environment, explicitly load `.env.local` before runn
 python -c "import os, runpy; from dotenv import dotenv_values; config = dotenv_values('.env.local', interpolate=False); required = ('DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_PORT', 'DJANGO_SECRET_KEY'); config.get('DB_HOST') == '127.0.0.1' and all(config.get(key) for key in required) or exit('Configure .env.local first'); os.environ.update(config); os.environ['PYTHON_DOTENV_DISABLED'] = '1'; runpy.run_path('manage.py', run_name='__main__')" migrate
 ```
 
-For isolated development in VS Code on Windows, select **Django: Request Hub** (without **auto-reload**) and press **F5**. It loads `.env.local`, pins PostgreSQL to `127.0.0.1`, and leaves the deployment `.env` untouched. To start outside VS Code, replace `migrate` at the end of the command with `runserver 127.0.0.1:8000`. If a local server is already listening on port 8000, use it or stop it before launching another copy.
+For isolated development in VS Code on Windows, select **Django: Request Hub (Local)** and press **F5**. To start outside VS Code, replace `migrate` at the end of the command with `runserver 127.0.0.1:8000`. If a local server is already listening on port 8000, use it or stop it before launching another copy.
 
 Open <http://127.0.0.1:8000/>. Check <http://127.0.0.1:8000/readyz/> if sign-in is unavailable, and rerun local migrations after pulling schema changes. The supplied launch configurations show **App Version dev** when `APP_VERSION` is unset. Restart Django after changing the local environment.
 

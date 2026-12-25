@@ -264,7 +264,7 @@ class User(AbstractUser):
     ]
     HEX_COLOR_VALIDATOR = RegexValidator(r"^#[0-9a-fA-F]{6}$", "Enter a colour as #RRGGBB.")
 
-    profile_photo = models.ImageField(
+    profile_photo = models.FileField(
         upload_to=user_profile_photo_upload_to,
         storage=DatabaseMediaStorage(),
         blank=True,

@@ -4,10 +4,8 @@ import argparse
 import json
 import re
 import sys
-import warnings
 from copy import deepcopy
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -62,19 +60,12 @@ def _image(root, relative):
         raise EvidenceError("Evidence image exceeds the size limit")
     data = path.read_bytes()
     try:
-        from PIL import Image
+        from hub.raster import inspect_image
     except ImportError as error:
         raise EvidenceError("Evidence decoder is unavailable") from error
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(BytesIO(data)) as image:
-                if image.format not in ("PNG", "JPEG", "WEBP"):
-                    raise EvidenceError("Unsupported evidence image")
-                image.verify()
-            with Image.open(BytesIO(data)) as image:
-                image.load()
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
+        inspect_image(data).verify()
+    except (OSError, ValueError) as error:
         raise EvidenceError("Evidence image cannot be safely decoded") from error
     return data
 

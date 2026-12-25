@@ -11,6 +11,7 @@ media/
 .idea/
 .vscode/*
 !.vscode/launch.json
+!.vscode/tasks.json
 *.log
 .env
 .env.*

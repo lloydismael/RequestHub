@@ -128,7 +128,7 @@
                 {# ── Info strip ── #}
                 <div class="rmf-info-strip">
                     {# Account: admins/PM-ESG can change it; engineers keep current value; others edit below #}
-                    <div class="rmf-info-item{% if can_change_account and form.account_name %} rmf-info-item--editable{% endif %}">
+                    <div class="rmf-info-item">
                         <span class="rmf-info-item__label"><i class="bi bi-building me-1"></i>Account</span>
                         {% if can_change_account and form.account_name %}
                             <div class="rmf-info-item__control">
@@ -144,6 +144,20 @@
                                 <input type="hidden" name="account_name" value="{{ form.account_name.value|default_if_none:'' }}">
                             {% endif %}
                         {% endif %}
+                    </div>
+                    <div class="rmf-info-item">
+                        <label class="rmf-info-item__label" for="{{ form.reference_service_name.id_for_label }}"><i class="bi bi-search me-1" aria-hidden="true"></i>Reference Service Name</label>
+                        <div class="rmf-info-item__control">
+                            {{ form.reference_service_name }}
+                            {% if form.reference_service_name.errors %}<div class="invalid-feedback d-block">{{ form.reference_service_name.errors|join:" " }}</div>{% endif %}
+                            {% if not request_read_only %}
+                                <datalist id="service-name-options">
+                                    {% for name, code in form.service_suggestions %}
+                                        <option value="{{ name }}" label="{{ code|default:'Saved service' }}"></option>
+                                    {% endfor %}
+                                </datalist>
+                            {% endif %}
+                        </div>
                     </div>
                     {% form_editor_token form %}
                     {% for field in form.visible_fields %}
@@ -165,7 +179,9 @@
                 <div class="rmf-fields-wrap">
                 <div class="rmf-fields">
                     {% for field in form.visible_fields %}
-                        {% if field.name == 'account_name' or field.name == 'request_date' or field.name == 'needed_by' %}
+                        {% if field.name == 'reference_service_name' %}
+                            {# Rendered beside Account. #}
+                        {% elif field.name == 'account_name' or field.name == 'request_date' or field.name == 'needed_by' %}
                             {# Account is rendered in the info strip for admins; requestors still edit it here #}
                             {% if not can_change_account and not request.user.is_engineer_access_role and field.name == 'account_name' %}
                                 <div class="rmf-field-group" data-editor-field="{{ field.html_name }}"{% if field|form_editor_initially_hidden %} hidden{% endif %}>
@@ -779,7 +795,7 @@
         updateDeploymentSummary();
     })();
 </script>
-<script src="{% static 'js/account-autocomplete.js' %}?v=2" defer></script>
+<script src="{% static 'js/account-autocomplete.js' %}?v=3" defer></script>
 <script>
     (function () {
         const table = document.querySelector('.request-activity-table');

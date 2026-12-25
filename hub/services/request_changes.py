@@ -89,6 +89,9 @@ def summarize_request_changes(original: Request, updated: Request, changed_field
             if new:
                 change_summaries.append(f"Account changed to {new.name}")
 
+        elif field == "reference_service_name":
+            change_summaries.append(f"Reference service set to {new}" if new else "Reference service cleared")
+
         elif field == "engagement_type":
             change_summaries.append(f"Engagement type set to {fmt_choice('engagement_type', new)}")
 

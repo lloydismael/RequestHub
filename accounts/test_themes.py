@@ -1,6 +1,7 @@
+from pathlib import Path
+
 from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
-from PIL import Image
 
 from accounts.forms import ThemeForm
 from accounts.themes import (
@@ -9,6 +10,7 @@ from accounts.themes import (
     custom_theme_vars,
     normalize_hex,
 )
+from hub.raster import inspect_image
 
 
 class ChristmasThemePreferenceTests(SimpleTestCase):
@@ -23,12 +25,13 @@ class ChristmasFrameAssetTests(SimpleTestCase):
     def test_border_artwork_is_transparent_nine_slice_image(self):
         path = finders.find("images/christmas-frame.webp")
         self.assertIsNotNone(path)
-        with Image.open(path) as image:
-            self.assertEqual(image.size, (1152, 768))
-            alpha = image.convert("RGBA").getchannel("A")
-        self.assertEqual(alpha.getpixel((576, 384)), 0)
-        self.assertGreater(alpha.getpixel((5, 5)), 200)
-        self.assertIsNone(alpha.crop((300, 0, 842, 215)).point(lambda value: 255 if value > 8 else 0).getbbox())
+        image = inspect_image(Path(path).read_bytes())
+        self.assertEqual(image.size, (1152, 768))
+        alpha = image.pixels("RGBA")[3::4]
+        self.assertEqual(alpha[384 * image.width + 576], 0)
+        self.assertGreater(alpha[5 * image.width + 5], 200)
+        top_edge = (alpha[y * image.width + 300:y * image.width + 842] for y in range(215))
+        self.assertLessEqual(max(map(max, top_edge)), 8)
         with open(finders.find("css/christmas-theme.css"), encoding="utf-8") as stylesheet:
             self.assertIn("christmas-frame.webp') 215 310 180 300", stylesheet.read())
 

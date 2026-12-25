@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from io import BytesIO
 from pathlib import Path
+from struct import iter_unpack
 from unittest.mock import patch
 
 from capture_release_changelog import (
@@ -26,8 +27,8 @@ from capture_release_changelog import (
     main,
     prepare_assets,
 )
-from PIL import Image, ImageChops
 
+from hub.raster import inspect_image
 from hub.release_changelog import ManifestError, build_manifest, validate_manifest
 
 
@@ -93,9 +94,9 @@ class CaptureTests(unittest.TestCase):
         self.assertNotEqual(images[0].read_bytes(), images[1].read_bytes())
         for path in images:
             self.assertLessEqual(path.stat().st_size, 5 * 1024 * 1024)
-            with Image.open(path) as image:
-                self.assertGreaterEqual(image.width, 320)
-                image.verify()
+            image = inspect_image(path.read_bytes())
+            self.assertGreaterEqual(image.width, 320)
+            image.verify()
         repeated, failures = capture_manifest(result, self.repo, self.recipes_path)
         self.assertEqual(failures, [])
         self.assertEqual(repeated, result)
@@ -630,8 +631,10 @@ class HistoricalSceneTests(unittest.TestCase):
                     _snapshot(ROOT, revision, snapshot)
                     _screenshot(browser, snapshot, scene, snapshot.with_suffix('.png'), vendor)
             self.assertEqual(headings, ['Demo customer', 'SQR-DEMO-1 Demo customer'])
-            with Image.open(Path(tmp) / f'{parent}.png') as before, Image.open(Path(tmp) / f'{sha}.png') as after:
-                self.assertIsNotNone(ImageChops.difference(before.convert('RGB'), after.convert('RGB')).getbbox())
+            before = inspect_image((Path(tmp) / f'{parent}.png').read_bytes())
+            after = inspect_image((Path(tmp) / f'{sha}.png').read_bytes())
+            self.assertEqual(before.size, after.size)
+            self.assertNotEqual(before.pixels(), after.pixels())
 
     def test_device_location_release_shows_offer_only_after_sign_in_change(self):
         before, after = self.historical_documents("45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0")
@@ -718,15 +721,22 @@ class HistoricalSceneTests(unittest.TestCase):
                         _screenshot(browser, parent, scene, before, vendor)
                         with patch("capture_release_changelog._enhance_seasonal_login", side_effect=compare_layers):
                             _screenshot(browser, ROOT, scene, after, vendor)
-                        with Image.open(before) as old, Image.open(after) as new:
-                            self.assertEqual(old.size, (viewport["width"], viewport["height"]))
-                            self.assertEqual(old.size, new.size)
-                            self.assertNotEqual(old.tobytes(), new.tobytes())
-                            for selector, without_layer in unpainted.items():
-                                with self.subTest(layer=selector), Image.open(BytesIO(without_layer)) as hidden:
-                                    red, green, blue = ImageChops.difference(new.convert("RGB"), hidden.convert("RGB")).split()
-                                    delta = ImageChops.lighter(ImageChops.lighter(red, green), blue)
-                                    self.assertGreater(sum(delta.histogram()[12:]), 100, f"{selector} didn't paint visible pixels")
+                        old = inspect_image(before.read_bytes())
+                        new = inspect_image(after.read_bytes())
+                        self.assertEqual(old.size, (viewport["width"], viewport["height"]))
+                        self.assertEqual(old.size, new.size)
+                        painted = new.pixels()
+                        self.assertNotEqual(old.pixels(), painted)
+                        for selector, without_layer in unpainted.items():
+                            with self.subTest(layer=selector):
+                                hidden = inspect_image(without_layer)
+                                self.assertEqual(hidden.size, new.size)
+                                pixels = hidden.pixels()
+                                changed = sum(
+                                    abs(r - rr) >= 12 or abs(g - gg) >= 12 or abs(b - bb) >= 12
+                                    for (r, g, b), (rr, gg, bb) in zip(iter_unpack('3B', painted), iter_unpack('3B', pixels))
+                                )
+                                self.assertGreater(changed, 100, f"{selector} didn't paint visible pixels")
 
     def test_christmas_toggle_capture_shows_the_change_after_five_flips(self):
         from playwright.sync_api import sync_playwright
@@ -744,10 +754,11 @@ class HistoricalSceneTests(unittest.TestCase):
             with playwright.chromium.launch() as browser:
                 _screenshot(browser, parent, scene, before, vendor)
                 _screenshot(browser, ROOT, scene, after, vendor)
-            with Image.open(before) as old, Image.open(after) as new:
-                self.assertEqual(old.size, (375, 844))
-                self.assertEqual(old.size, new.size)
-                self.assertIsNotNone(ImageChops.difference(old.convert("RGB"), new.convert("RGB")).getbbox())
+            old = inspect_image(before.read_bytes())
+            new = inspect_image(after.read_bytes())
+            self.assertEqual(old.size, (375, 844))
+            self.assertEqual(old.size, new.size)
+            self.assertNotEqual(old.pixels(), new.pixels())
 
     def test_changelog_loading_recipe_renders_both_disclosure_fallbacks(self):
         recipe = next(
@@ -839,8 +850,8 @@ class HistoricalSceneTests(unittest.TestCase):
                     _screenshot(browser, directory, scene, output, directory)
             finally:
                 browser.close()
-            with Image.open(output) as image:
-                self.assertEqual([color for _, color in image.convert("RGB").getcolors()], [(255, 255, 255)])
+            image = inspect_image(output.read_bytes())
+            self.assertEqual(image.pixels().count(255), image.width * image.height * 3)
 
     def test_dark_request_progress_text_blends_into_card_and_stays_readable(self):
         from playwright.sync_api import sync_playwright
@@ -942,9 +953,9 @@ class HistoricalSceneTests(unittest.TestCase):
                             output = Path(temporary) / f"{fixture}.png"
                             _screenshot(browser, snapshot, {"kind": "ui", "fixture": fixture}, output,
                                         Path(os.environ["CHANGELOG_CAPTURE_VENDOR_DIR"]))
-                            with Image.open(output) as image:
-                                self.assertGreaterEqual(image.width, 320)
-                                image.verify()
+                            image = inspect_image(output.read_bytes())
+                            self.assertGreaterEqual(image.width, 320)
+                            image.verify()
                 finally:
                     browser.close()
 

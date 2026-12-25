@@ -1,5 +1,4 @@
 from datetime import timedelta
-from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
@@ -11,21 +10,19 @@ from django.test import Client, TransactionTestCase, override_settings
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import include, path, reverse
 from django.utils import timezone
-from PIL import Image
 
 from accounts.models import StoredFile, User
 from hub.changelog_quarantine import ComparisonWorker, comparison_request
 from hub.models import Changelog, QuarantinedUpload
 from hub.quarantine import State, Verdict
 from hub.quarantine_lifecycle import process_quarantine
+from hub.raster_fixtures import png
 from hub.test_quarantine_worker import SyntheticScanner
 from hub.views.quarantine import upload_status_view
 
 
 def screenshot(color):
-    data = BytesIO()
-    Image.new('RGB', (90, 60), color).save(data, format='PNG')
-    return data.getvalue()
+    return png(90, 60, color)
 
 
 class ComparisonFixture(TransactionTestCase):
@@ -91,7 +88,7 @@ class ComparisonTests(ComparisonFixture):
         self.entry.before_image, self.entry.after_image = 'changelogs/old-a.png', 'changelogs/old-b.png'
         self.entry.is_published = True
         self.entry.save()
-        with patch('PIL.Image.open', side_effect=AssertionError('premature decoding')):
+        with patch('hub.changelog_forms.inspect_image', side_effect=AssertionError('premature decoding')):
             before, after = self.submit()
             self.scanner.verdict = Verdict.TIMEOUT
             self.assertFalse(self.worker.scan(after.receipt()))

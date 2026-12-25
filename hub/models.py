@@ -67,10 +67,10 @@ class Changelog(models.Model):
     summary = models.TextField()
     before_text = models.TextField(blank=True)
     after_text = models.TextField(blank=True)
-    before_image = models.ImageField(
+    before_image = models.FileField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
-    after_image = models.ImageField(
+    after_image = models.FileField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
     is_published = models.BooleanField(default=False)
@@ -190,6 +190,13 @@ class Account(models.Model):
         return cls.objects.filter(request_exists).order_by("name")
 
 
+class ServiceName(models.Model):
+    """Reusable names created in Request Details, independent of private SQR descriptions."""
+
+    name = models.CharField(max_length=255)
+    normalized_name = models.CharField(max_length=765, unique=True, editable=False)
+
+
 class Request(models.Model):
 
     class Priority(models.TextChoices):
@@ -229,6 +236,7 @@ class Request(models.Model):
         limit_choices_to={"role__in": ["requestor", "requestor_ess", "pm_ess", "pm_esg", "admin"]},
     )
     account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="requests")
+    reference_service_name = models.CharField(max_length=255, blank=True)
     account_manager = models.CharField(max_length=255)
     product_category = models.CharField(
         max_length=50,

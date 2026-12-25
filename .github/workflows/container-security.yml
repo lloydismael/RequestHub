@@ -155,6 +155,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core
           python -m venv "$RUNNER_TEMP/changelog-capture"
           "$RUNNER_TEMP/changelog-capture/bin/python" -m pip install --require-hashes --only-binary=:all: -r requirements-changelog-capture.txt
           "$RUNNER_TEMP/changelog-capture/bin/python" -m pip check
@@ -277,8 +279,13 @@ jobs:
 
       - name: Install dependencies
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core
           python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt -r requirements-ci.txt
           python -m pip check
+
+      - name: Check recovery coverage and debug launch profiles
+        run: python scripts/pr_preflight.py --django
 
       - name: Check Django configuration
         run: python manage.py check
@@ -341,29 +348,12 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r requirements-tooling.txt
           python -m pip check
 
-      - name: Audit locked dependencies
+      - name: Audit locked dependencies (strict)
         id: runtime_audit
-        env:
-          PIP_ONLY_BINARY: ':all:'
-          GH_TOKEN: ${{ github.token }}
-          ACCEPT_PILLOW: >-
-            ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 187 &&
-                 github.event.pull_request.head.repo.full_name == github.repository &&
-                 github.head_ref == 'dev' && github.base_ref == 'master') ||
-                (github.event_name == 'push' && github.ref == 'refs/heads/master' &&
-                 github.event.before == '4ebf05943ac72877a9834f15fac0190b887b0882' &&
-                 startsWith(github.event.head_commit.message, 'Merge pull request #187 from lloydismael/dev')) }}
-        run: python scripts/pillow_exception.py >> "$GITHUB_OUTPUT"
-
-      - name: Record Pillow risk acceptance
-        if: steps.runtime_audit.outputs.policy == 'exception'
-        run: |
-          echo 'Unpatched Pillow 13.0.0 (CVE-2026-137940), accepted for PR #187 until 2026-12-25 16:50 UTC.' >> "$GITHUB_STEP_SUMMARY"
+        run: python scripts/pr_preflight.py --audit
 
       - name: Record dependency coverage
         env:
-          GH_TOKEN: ${{ github.token }}
-          AUDIT_POLICY: ${{ steps.runtime_audit.outputs.policy }}
           AUDIT_OUTCOME: ${{ steps.runtime_audit.outcome }}
         run: |
           echo '### Dependency coverage (pending is not a pass)' >> "$GITHUB_STEP_SUMMARY"
@@ -412,6 +402,9 @@ jobs:
             VCS_REF=${{ steps.meta.outputs.revision }}
             BUILD_DATE=${{ steps.meta.outputs.created }}
             APK_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Verify raster codecs in the built image
+        run: docker run --rm --network none --entrypoint python "$IMAGE_NAME:$GITHUB_SHA" -m unittest hub.test_raster
 
       - name: Smoke-test built container
         run: bash scripts/smoke-container.sh "$IMAGE_NAME:$GITHUB_SHA" "$GITHUB_SHA"

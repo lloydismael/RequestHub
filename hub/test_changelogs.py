@@ -1,7 +1,6 @@
 import re
 from datetime import timedelta
 from html import unescape
-from io import BytesIO
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
@@ -11,17 +10,16 @@ from django.test import RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
 
 from accounts.models import StoredFile, User
 from accounts.storage import DatabaseMediaStorage
+from hub.raster import convert, inspect_image
+from hub.raster_fixtures import png
 from hub.release_changelog import GROUPS
 
 
 def screenshot(name="screen.png"):
-    buffer = BytesIO()
-    Image.new("RGB", (20, 10), "white").save(buffer, "PNG")
-    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+    return SimpleUploadedFile(name, png(20, 10, "white"), content_type="image/png")
 
 
 class ChangelogTests(TestCase):
@@ -400,10 +398,9 @@ class ChangelogTests(TestCase):
         form = ChangelogForm(self.payload(), {"before_image": oversized})
         self.assertFalse(form.is_valid())
         self.assertIn("5 MB", str(form.errors["before_image"]))
-        buffer = BytesIO()
-        Image.new("RGB", (10, 10)).save(buffer, "GIF")
+        gif = convert(None, "-size", "10x10", "xc:black", "GIF:-")
         form = ChangelogForm(self.payload(), {
-            "before_image": SimpleUploadedFile("image.gif", buffer.getvalue()),
+            "before_image": SimpleUploadedFile("image.gif", gif),
         })
         self.assertFalse(form.is_valid())
         self.assertIn("PNG, JPEG or WebP", str(form.errors["before_image"]))
@@ -795,4 +792,4 @@ class ReleaseChangelogTests(TestCase):
                 image_response = self.client.get(image.url)
                 self.assertEqual(image_response.status_code, 200)
                 self.assertEqual(image_response["Content-Type"], "image/jpeg")
-                Image.open(BytesIO(image_response.content)).verify()
+                inspect_image(image_response.content).verify()

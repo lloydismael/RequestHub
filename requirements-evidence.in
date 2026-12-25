@@ -1,3 +1,3 @@
-# Minimal release-side decoder, constrained to the audited runtime Pillow.
+# Header validation uses the audited runtime version. ImageMagick decodes pixels.
 -c requirements-lock.txt
-Pillow
+imagesize

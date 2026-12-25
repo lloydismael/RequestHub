@@ -84,7 +84,7 @@ def _store_comparisons(item: dict) -> dict:
                 image = ScreenshotField().clean(ContentFile(data, name=path.name))
             except (OSError, ValidationError) as exc:
                 raise ManifestError(f"cannot import screenshot {relative}: {exc}") from None
-            extension = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}[image.image.format]
+            extension = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp"}[image.image_format]
             name = f"changelogs/{sha256(data).hexdigest()}.{extension}"
             if not storage.exists(name):
                 name = storage.save(name, image)
