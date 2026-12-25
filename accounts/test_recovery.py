@@ -3,12 +3,20 @@ import re
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
 from hub.models import Account
+
+
+class RecoverySchemaTests(SimpleTestCase):
+    def test_every_hub_model_has_a_recovery_policy(self):
+        from accounts import recovery
+
+        recovery.hub_models()
+        self.assertFalse(set(recovery.MODEL_LABELS) & set(recovery.EXCLUDED_MODEL_LABELS))
 
 
 class RecoveryCenterTests(TransactionTestCase):
@@ -103,6 +111,51 @@ class RecoveryCenterTests(TransactionTestCase):
         setting.refresh_from_db()
         self.assertEqual(account.name, "Before tracker transition")
         self.assertFalse(setting.show_classic_sqr_tracker)
+
+    def test_service_catalog_and_request_reference_restore_independently(self):
+        from accounts import recovery
+        from hub.models import Request, ServiceName
+
+        ServiceName.objects.create(name="Consulting", normalized_name="consulting")
+        request = Request.objects.create(
+            requestor=self.user, account=Account.objects.create(name="Customer"),
+            account_manager="Manager", product_category="Azure", engagement_type="support",
+            reference_service_name="Original description",
+        )
+        payload = recovery.build_payload()
+        ServiceName.objects.all().delete()
+        Request.objects.filter(pk=request.pk).update(reference_service_name="Changed")
+        preview, _ = recovery.create_preview(self.user, payload)
+        recovery.restore_preview(self.user, preview.token)
+        request.refresh_from_db()
+        self.assertEqual(request.reference_service_name, "Original description")
+        self.assertEqual(ServiceName.objects.get(normalized_name="consulting").name, "Consulting")
+
+    def test_old_snapshot_defaults_reference_without_erasing_new_catalog(self):
+        from accounts import recovery
+        from hub.models import Request, ServiceName
+
+        request = Request.objects.create(
+            requestor=self.user, account=Account.objects.create(name="Customer"),
+            account_manager="Manager", product_category="Azure", engagement_type="support",
+        )
+        payload = recovery.build_payload()
+        fields = next(row["fields"] for row in payload["data"] if row["model"] == "hub.request")
+        del fields["reference_service_name"]
+        payload["checksum"] = recovery.checksum(payload)
+        with self.assertRaisesMessage(recovery.RecoveryError, "Missing required fields"):
+            recovery.validate_payload(payload)
+        payload["models"].remove("hub.servicename")
+        payload["checksum"] = recovery.checksum(payload)
+        Request.objects.filter(pk=request.pk).update(reference_service_name="Changed")
+        preview, _ = recovery.create_preview(self.user, payload)
+        recovery.restore_preview(self.user, preview.token)
+        request.refresh_from_db()
+        self.assertEqual(request.reference_service_name, "")
+        self.assertNotIn("reference_service_name", fields)
+        ServiceName.objects.create(name="Consulting", normalized_name="consulting")
+        with self.assertRaisesMessage(recovery.RecoveryError, "excludes existing hub.servicename"):
+            recovery.create_preview(self.user, payload)
 
     def test_pre_transition_sqr_backup_restores_without_reopening_signed_completion(self):
         from datetime import date
