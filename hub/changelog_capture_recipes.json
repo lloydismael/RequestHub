@@ -2,6 +2,31 @@
   "schema": 1,
   "recipes": [
     {
+      "id": "dashboard-search",
+      "paths": ["templates/hub/dashboard.html", "static/css/liquid-glass-dashboard.css"],
+      "scenes": [{
+        "kind": "ui", "fixture": "dashboard_search", "title": "Dashboard request search",
+        "before_text": "The previous admin search toolbar with the query ac.",
+        "after_text": "The updated toolbar with the same query and synthetic results."
+      }]
+    },
+    {
+      "id": "request-service",
+      "paths": ["templates/hub/request_manager_form.html", "static/js/request-service.js", "static/css/request-progress.css"],
+      "scenes": [
+        {
+          "kind": "ui", "fixture": "service_overview", "title": "Request service overview",
+          "before_text": "The previous collapsed request details for a saved service.",
+          "after_text": "The updated overview for the same saved service."
+        },
+        {
+          "kind": "ui", "fixture": "service_picker", "title": "Account SQR search",
+          "before_text": "Previous service choices for Metro on a synthetic account.",
+          "after_text": "Updated choices for Metro with the same two matching SQRs."
+        }
+      ]
+    },
+    {
       "id": "device-location-offer",
       "commit": "45e4f2fe13e67a7ac1c4fd169e15d2f5249279b0",
       "scenes": [

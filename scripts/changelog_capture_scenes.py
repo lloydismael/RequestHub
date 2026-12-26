@@ -230,6 +230,36 @@ def _ui(snapshot, fixture):
             return document
         return document.replace('class="profile-panel" id="profile-panel-avatar"',
                                 'class="profile-panel profile-panel--active" id="profile-panel-avatar"', 1)
+    if fixture == "dashboard_search":
+        from accounts.models import User
+
+        request.user = User(username="demo-admin", role=User.Roles.ADMIN)
+        return render_to_string("hub/dashboard.html", {**context, "role": "admin"}, request=request)
+    if fixture in {"service_overview", "service_picker"}:
+        from django import forms
+        from accounts.models import User
+        from hub.models import Account, Request
+
+        class ServiceForm(forms.Form):
+            reference_service_name = forms.CharField(label="Reference Service Name", widget=forms.TextInput(
+                attrs={"role": "combobox", "class": "form-control", "autocomplete": "off"},
+            ))
+
+        request.user = User(username="demo-admin", role=User.Roles.ADMIN)
+        record = Request(pk=1, reference_code="REQ-DEMO", account=Account(name="Demo account"),
+                         reference_service_name="Metro Ethernet", description="Service lookup",
+                         created_at=datetime(2026, 11, 20, 2, tzinfo=UTC))
+        form = ServiceForm(initial={"reference_service_name": record.reference_service_name})
+        options = [{"pk": pk, "reference_code": f"SQR-DEMO-{pk}", "name": record.reference_service_name}
+                   for pk in (1, 2)]
+        form.selected_sources = options[:1]
+        template = (snapshot / "templates/hub/request_manager_form.html").read_text(encoding="utf-8")
+        form.service_options = options if 'name="service_choice"' in template else [
+            {"name": record.reference_service_name, "sources": options},
+        ]
+        return render_to_string("hub/request_manager_form.html", {
+            **context, "form": form, "object": record, "is_admin_form": True,
+        }, request=request)
     if fixture == "request_progress":
         from accounts.models import User
         from hub.models import Account, Request

@@ -55,8 +55,12 @@ class Command(BaseCommand):
             for notes in packaged:
                 version = notes["version"]
                 if Changelog.objects.filter(release_sha=notes["revision"], new_version=version).exists():
-                    if sync_release(notes) is not None:
+                    updated = sync_release(notes)
+                    if updated is not None:
                         self.stdout.write(f"Updated screenshot evidence for {version}.")
+                        from hub.changelog_views import published_changelogs
+                        visible = published_changelogs().filter(pk=updated.pk).exists()
+                        self.stdout.write(f"Notifications visibility for {version}: {visible}.")
                 elif (
                     RECOVERY_RELEASES.get(version) == notes["revision"]
                     and notes.get("evidence_policy") == EVIDENCE_POLICY

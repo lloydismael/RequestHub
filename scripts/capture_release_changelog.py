@@ -133,6 +133,7 @@ def load_recipes(path):
                 "profile", "profile_avatar_shortcut", "admin_profile", "changelog",
                 "changelog_editor", "changelog_history", "changelog_feed", "management_accounts", "management_monitoring",
                 "sqr_tracker", "sqr_editor", "sqr_performance", "request_progress", "christmas_canopy", "christmas_toggle_toast",
+                "dashboard_search", "service_overview", "service_picker",
             } if scene["kind"] == "ui" else {"changelog_contract", "repository_change"}):
                 raise CaptureError("Unsupported synthetic capture fixture.")
             if scene.get("fixture") == "repository_change" and {"paths", "omitted_files", "revision"} & scene.keys():
@@ -471,6 +472,33 @@ def _open_sqr_editor(page, snapshot):
     page.locator(".sqr-proto__ed-title", has_text="Demo customer").wait_for(state="visible", timeout=5000)
 
 
+def _exercise_search(page, document, snapshot, fixture):
+    if fixture == "dashboard_search":
+        scripts = [script for script in _inline_scripts(document) if "function runSearch()" in script]
+        if len(scripts) != 1:
+            raise CaptureError("Expected a single dashboard search initializer.")
+        page.evaluate("""() => {
+            window.fetch = async () => Response.json({ok: true, html_rows: '', total_count: 2,
+                search_query: 'ac', suggestions: [{value: 'Acme Systems', source: 'Account'},
+                                                  {value: 'Access review', source: 'Teams topic'}]});
+        }""")
+        page.evaluate(scripts[0])
+        page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
+        field = page.locator("#dashboard-request-search")
+        field.fill("ac", timeout=5000)
+        page.wait_for_url(lambda url: "q=ac" in url, timeout=5000)
+        if page.locator("#dashboard-suggestions").count():
+            page.locator("#dashboard-suggestions [role=option]").first.wait_for(timeout=5000)
+            field.press("ArrowDown")
+    else:
+        page.locator("#request-details > summary").click(timeout=5000)
+        page.evaluate((snapshot / "static/js/request-service.js").read_text(encoding="utf-8"))
+        field = page.locator(".rmf-service [role=combobox]")
+        field.fill("Metro", timeout=5000)
+        page.locator("#service-options [role=option]").first.wait_for(timeout=5000)
+    field.evaluate("element => element.scrollIntoView({block: 'center'})")
+
+
 def _screenshot(browser, snapshot, scene, output, vendor_dir):
     document = _render(snapshot, scene) + (
         "<style>*,*::before,*::after{animation:none!important;transition:none!important}"
@@ -489,6 +517,7 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         # below still blocks page scripts; only the selected renderers are evaluated.
         java_script_enabled=fixture in {
             "profile_avatar_shortcut", "christmas_canopy", "seasonal_login", "christmas_toggle_toast", "sqr_editor",
+            "dashboard_search", "service_picker",
         },
         reduced_motion="no-preference" if fixture == "christmas_canopy" else "reduce",
         service_workers="block",
@@ -536,6 +565,8 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
         context.route("**/*", serve)
         page = context.new_page()
         page.goto(ORIGIN, wait_until="networkidle", timeout=15000)
+        if fixture in {"dashboard_search", "service_picker"} and not failed_resources:
+            _exercise_search(page, document, snapshot, fixture)
         if fixture == "sqr_editor" and not failed_resources:
             _open_sqr_editor(page, snapshot)
         if fixture == "seasonal_login" and not failed_resources:
@@ -553,7 +584,10 @@ def _screenshot(browser, snapshot, scene, output, vendor_dir):
                 raise CaptureError("Capture resources are unavailable or external traffic was blocked.")
             page.screenshot(path=str(output), animations="disabled", timeout=15000)
             return
-        if fixture == "device_location_offer":
+        if fixture == "service_overview":
+            page.locator(".rmf-overview").screenshot(path=str(output), animations="disabled", timeout=5000)
+            return
+        if fixture in {"device_location_offer", "dashboard_search", "service_picker"}:
             page.screenshot(path=str(output), animations="disabled", timeout=15000)
             return
         if fixture == "management_accounts":

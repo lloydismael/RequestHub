@@ -1,0 +1,28 @@
+{
+  "version": "v62.4",
+  "revision": "4e3fc09c34905a1cc95d9ed3a3517056e0bba4de",
+  "generated_at": "2026-12-26T20:14:22+08:00",
+  "evidence_policy": "all_changes",
+  "commits": [
+    {
+      "sha": "08d2d240b8b2258818615faa6371a9f65df1de9f",
+      "parent_sha": "90ed385176431178ac09e45579acc3fbc8b90f68",
+      "title": "Show Reference Service Name in Request Details",
+      "type": "improved",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Reference Service Name in the request overview",
+          "before_text": "Checking the saved service name required opening the edit fields.",
+          "after_text": "The collapsed overview shows the saved service name above Description.",
+          "capture_note": "Chromium with a synthetic request showing Managed Wi-Fi in Request Details.",
+          "evidence_kind": "ui",
+          "before_image": "pending-req-service-overview/before.png",
+          "after_image": "pending-req-service-overview/after.png",
+          "before_revision": "90ed385176431178ac09e45579acc3fbc8b90f68",
+          "after_revision": "08d2d240b8b2258818615faa6371a9f65df1de9f"
+        }
+      ]
+    }
+  ]
+}

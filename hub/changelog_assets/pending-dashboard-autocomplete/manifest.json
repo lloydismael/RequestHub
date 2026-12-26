@@ -1,0 +1,39 @@
+{
+  "version": "v62.5",
+  "revision": "10de825a18ad9347767d128f24002a92558f2991",
+  "generated_at": "2026-12-27T02:40:38+08:00",
+  "evidence_policy": "all_changes",
+  "commits": [
+    {
+      "sha": "3c79b8592b69f307eef395f35ea0cd7858972007",
+      "parent_sha": "d2b86b2f3e9875ebf143005e16e55f69fe1162ba",
+      "title": "Search dashboard suggestions and select a single account SQR",
+      "type": "improved",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Dashboard search suggestions",
+          "before_text": "Typing filtered the table without showing which terms matched.",
+          "after_text": "After two characters, choose a labeled suggestion to search all matching requests, or keep typing.",
+          "before_image": "pending-dashboard-autocomplete/before.png",
+          "after_image": "pending-dashboard-autocomplete/after.png",
+          "capture_note": "Chromium, synthetic dashboard fixture, same query ac. After: first option highlighted with Arrow Down.",
+          "evidence_kind": "ui",
+          "before_revision": "d2b86b2f3e9875ebf143005e16e55f69fe1162ba",
+          "after_revision": "3c79b8592b69f307eef395f35ea0cd7858972007"
+        },
+        {
+          "title": "Reference Service Name: select one account SQR",
+          "before_text": "Matching titles linked several SQRs at once. The picker also offered to create a custom name.",
+          "after_text": "Focus to browse, then filter by partial number or title. Each row shows its SQR number, which stays visible after selection. Empty accounts and unmatched searches have distinct messages. Clear to unlink.",
+          "before_image": "pending-req-sqr-picker/before.png",
+          "after_image": "pending-req-sqr-picker/after.png",
+          "capture_note": "Chromium, synthetic request and four account SQRs. The second Metro Ethernet record is selected using the keyboard.",
+          "evidence_kind": "ui",
+          "before_revision": "d2b86b2f3e9875ebf143005e16e55f69fe1162ba",
+          "after_revision": "3c79b8592b69f307eef395f35ea0cd7858972007"
+        }
+      ]
+    }
+  ]
+}
