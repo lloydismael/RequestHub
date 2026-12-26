@@ -1,0 +1,48 @@
+{
+  "version": "pending-release-189",
+  "revision": "bd382002ba9d77760c6efcd356eeb61b29c13d69",
+  "generated_at": "2026-12-26T05:51:43.374364+00:00",
+  "commits": [
+    {
+      "sha": "fb02f11bcd0db4a163a6a52d42e10cf50744e743",
+      "type": "new",
+      "title": "Link requests to SQRs by project title",
+      "parent_sha": "cd0e30213ed2bbc96ff32a6f6d79f7b9cd3d69e2",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Request service selection",
+          "before_text": "The service lookup suggested a reusable name and recent SQR.",
+          "after_text": "Selecting a project title links both matching SQRs for this account.",
+          "before_image": "pending-release-189/fb02f11-before.png",
+          "after_image": "pending-release-189/fb02f11-after.png",
+          "before_revision": "cd0e30213ed2bbc96ff32a6f6d79f7b9cd3d69e2",
+          "after_revision": "fb02f11bcd0db4a163a6a52d42e10cf50744e743",
+          "capture_note": "Chromium with historical Request Details service fragments, scripts and synthetic data.",
+          "evidence_kind": "ui"
+        }
+      ]
+    },
+    {
+      "sha": "bd382002ba9d77760c6efcd356eeb61b29c13d69",
+      "type": "fixed",
+      "title": "Restore file fields and encode SQR links",
+      "parent_sha": "9f0b0adb8023a1bca9fba8187273aadc1c5571ea",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Tracker URL encoding",
+          "before_text": "The preview assembled tracker parameters by hand.",
+          "after_text": "The preview encodes each parameter on the same site. Changelog files also match migration 0076 without Pillow.",
+          "before_image": "pending-release-189/bd38200-before.png",
+          "after_image": "pending-release-189/bd38200-after.png",
+          "before_revision": "9f0b0adb8023a1bca9fba8187273aadc1c5571ea",
+          "after_revision": "bd382002ba9d77760c6efcd356eeb61b29c13d69",
+          "capture_note": "Chromium with historical Request Details service fragments, scripts and synthetic data. The diagnostic line shows the second link href.",
+          "evidence_kind": "ui"
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

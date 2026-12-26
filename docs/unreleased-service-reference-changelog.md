@@ -1,6 +1,6 @@
 # Unreleased: Reference Service Name on REQ management
 
-**Before:** The working-tree **Request Details** form showed Account without a service lookup. [Before screenshot](../hub/changelog_assets/pending-req-service-links/before.png)
+**Before:** The previous **Request Details** lookup suggested a reusable service name and its recent SQR. [Historical lookup](../hub/changelog_assets/pending-release-189/fb02f11-before.png)
 
 **After:** In **Manage Request → Edit details**, editors can search beside Account by SQR project title (`project_title`). Each nonblank title appears once for the current account, limited to quotations the editor can view. Selecting a title saves its text and links the request to every matching SQR ID at selection time. Later renames do not rewrite the saved text or refresh the selection.
 
@@ -9,6 +9,8 @@ The field is optional. Create a name for this REQ only, or clear the field and s
 ## Release compatibility
 
 The changelog uses the file fields from migration 0076 so Django can validate and build without Pillow. Service previews now build same-origin tracker URLs with separate `focus` and `q` parameters, preserving punctuation in SQR references.
+
+The [release comparisons](../hub/changelog_assets/pending-release-189/manifest.json) use historical form fragments and scripts with synthetic data. They show [two linked SQRs](../hub/changelog_assets/pending-release-189/fb02f11-after.png) and the second link’s actual URL [before](../hub/changelog_assets/pending-release-189/bd38200-before.png) and [after](../hub/changelog_assets/pending-release-189/bd38200-after.png) encoding. The URL line is a diagnostic, not part of the form.
 
 ## Migration and recovery
 
