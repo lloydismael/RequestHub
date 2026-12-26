@@ -138,9 +138,9 @@ class RequestDetailsForm(forms.ModelForm):
         field = self.fields["reference_service_name"]
         field.label = "Reference Service Name"
         field.widget.attrs.update({
-            "class": "form-control", "autocomplete": "off", "placeholder": "Search or create a service",
+            "class": "form-control", "autocomplete": "off", "placeholder": "Search SQR or name",
             "role": "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
-            "aria-controls": "service-options", "aria-describedby": "service-hint",
+            "aria-controls": "service-options",
         })
         if self.is_bound and self.add_prefix("reference_service_name") not in self.data:
             field.disabled = True
@@ -150,15 +150,35 @@ class RequestDetailsForm(forms.ModelForm):
             customer__iexact=self.instance.account.name.strip(),
         ).order_by()
 
-    @staticmethod
-    def _group_services(rows):
-        groups = {}
-        for title, code, pk in rows:
-            name = " ".join(title.split())
-            if name:
-                group = groups.setdefault(name.casefold(), {"name": name, "sources": []})
-                group["sources"].append({"pk": pk, "reference_code": code})
-        return groups
+    @property
+    def service_choice(self):
+        return self.data.get("service_choice", "") if self.is_bound else ""
+
+    def clean(self):
+        cleaned = super().clean()
+        self.source_ids = None
+        if self.service_sqrs is None or "reference_service_name" not in cleaned:
+            return cleaned
+
+        name = cleaned["reference_service_name"]
+        choice = self.service_choice
+        if not choice and name == self.initial.get("reference_service_name", ""):
+            return cleaned
+        if not name and choice in ("", "edited"):
+            self.source_ids = []
+            return cleaned
+
+        account = cleaned.get("account_name")
+        if account and account != self.instance.account.name:
+            self.add_error("reference_service_name", "Save the account change before selecting an SQR.")
+            return cleaned
+        for option in self.service_options:
+            if str(option["pk"]) == choice and option["name"] == name:
+                self.source_ids = [option["pk"]]
+                cleaned["reference_service_name"] = option["name"]
+                return cleaned
+        self.add_error("reference_service_name", "Select an SQR from this account or clear the field.")
+        return cleaned
 
     @cached_property
     def _detail_suggestions(self):
@@ -181,11 +201,10 @@ class RequestDetailsForm(forms.ModelForm):
                     names.append(title.strip())
             elif kind == "source":
                 selected.append({"pk": pk, "reference_code": code})
-            else:
-                candidates.append((title, code, pk))
-        candidates.sort(key=lambda row: row[2])
-        groups = self._group_services(candidates)
-        return tuple(names), [groups[key] for key in sorted(groups)], selected
+            elif name := " ".join(title.split()):
+                candidates.append({"pk": pk, "reference_code": code, "name": name})
+        candidates.sort(key=lambda row: (row["name"].casefold(), row["pk"]))
+        return tuple(names), candidates, selected
 
     @property
     def service_options(self):
@@ -197,21 +216,9 @@ class RequestDetailsForm(forms.ModelForm):
 
     @transaction.atomic
     def save(self, commit=True):
-        self.source_ids = None
-        if self.service_sqrs is not None:
-            name = self.instance.reference_service_name
-            changed_account = self.instance.account_id != self.original_account_id
-            reselected = self.data.get("service_reselect") == "1" and "reference_service_name" in self.data
-            if changed_account or reselected or name != self.initial.get("reference_service_name", ""):
-                self.source_ids = []
-                if changed_account and name == self.initial.get("reference_service_name"):
-                    name = ""
-                name = " ".join(name.split())
-                rows = self._account_sqrs().order_by("pk").values_list("project_title", "reference_code", "pk")
-                group = self._group_services(rows).get(name.casefold()) if name else None
-                self.instance.reference_service_name = group["name"] if group else name
-                if group:
-                    self.source_ids = [row["pk"] for row in group["sources"]]
+        if self.service_sqrs is not None and self.instance.account_id != self.original_account_id:
+            self.instance.reference_service_name = ""
+            self.source_ids = []
         return super().save(commit=commit)
 
     def _save_m2m(self):

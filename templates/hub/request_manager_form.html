@@ -6,7 +6,7 @@
 {% block extra_head %}
     <link rel="stylesheet" href="{% static 'css/request-progress.css' %}?v=2">
     <script src="{% static 'js/request-actions.js' %}" defer></script>
-    <script src="{% static 'js/request-service.js' %}" defer></script>
+    <script src="{% static 'js/request-service.js' %}?v=2" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -152,19 +152,20 @@
                         <div class="position-relative">
                             {{ form.reference_service_name }}
                             {% if not request_read_only %}
+                            <i class="bi bi-search" aria-hidden="true"></i>
                             <button type="button" class="btn-close" aria-label="Clear service" hidden></button>
-                            <input type="hidden" name="service_reselect" value="">
+                            <input type="hidden" name="service_choice" value="{{ form.service_choice }}">
                             {{ form.service_options|json_script:"service-data" }}
                             {% endif %}
-                            <div id="service-options" role="listbox" aria-label="Account services" hidden></div>
                         </div>
-                        {% if form.reference_service_name.errors %}<div class="invalid-feedback d-block">{{ form.reference_service_name.errors|join:" " }}</div>{% endif %}
-                        <small id="service-hint" aria-live="polite">{% if not request_read_only %}Search account SQRs or create a name for this REQ only.{% endif %}</small>
+                        {% if form.reference_service_name.errors %}<div id="{{ form.reference_service_name.auto_id }}_error" class="invalid-feedback d-block">{{ form.reference_service_name.errors|join:" " }}</div>{% endif %}
                         <div id="service-links">
                             {% for source in form.selected_sources %}
                             <a href="{% url 'hub:sqr' %}?focus={{ source.pk }}&amp;q={{ source.reference_code|urlencode }}" target="_blank" rel="noopener">{{ source.reference_code }}</a>
                             {% endfor %}
                         </div>
+                        <div id="service-status" role="status"></div>
+                        <div id="service-options" role="listbox" aria-label="Account SQRs" hidden></div>
                     </div>
                     {% endif %}
                     {% form_editor_token form %}
@@ -322,7 +323,7 @@
                 {% if form.reference_service_name %}
                 <div class="rmf-overview__description">
                     <dt>{{ form.reference_service_name.label }}</dt>
-                    <dd>{{ object.reference_service_name|default:"Not set" }}</dd>
+                    <dd>{{ object.reference_service_name|default:"Not set" }}{% for source in form.selected_sources %} · {{ source.reference_code }}{% endfor %}</dd>
                 </div>
                 {% endif %}
                 {% if form.description and not form.description|form_editor_initially_hidden %}

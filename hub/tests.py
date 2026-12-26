@@ -3521,7 +3521,7 @@ class AdminAccountChangeTests(TestCase):
                 "form_type": "details",
                 "override_capacity": "0",
                 "account_name": target.name,
-                "reference_service_name": "Managed network",
+                "reference_service_name": "",
                 "request_date": "2026-08-01",
                 "requestor": str(self.requestor.pk),
                 "product_category": "M365",
@@ -3545,7 +3545,7 @@ class AdminAccountChangeTests(TestCase):
         self.request_obj.refresh_from_db()
         self.assertEqual(self.request_obj.account_id, target.pk)
         self.assertEqual(self.request_obj.account.name, "Admin Reassigned Account")
-        self.assertEqual(self.request_obj.reference_service_name, "Managed network")
+        self.assertEqual(self.request_obj.reference_service_name, "")
         self.assertEqual(self.request_obj.product_category, "M365")
 
     def test_delete_user_account_blocks_when_user_has_protected_requests(self):

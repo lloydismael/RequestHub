@@ -1,0 +1,9 @@
+{
+  "title": "Reference Service Name: select one account SQR",
+  "before_text": "Matching titles linked several SQRs at once. The picker also offered to create a custom name.",
+  "after_text": "Focus to browse, then filter by partial number or title. Each row shows its SQR number, which stays visible after selection. Empty accounts and unmatched searches have distinct messages. Clear to unlink.",
+  "before_image": "pending-req-sqr-picker/before.png",
+  "after_image": "pending-req-sqr-picker/after.png",
+  "capture_note": "Chromium, synthetic request and four account SQRs. The second Metro Ethernet record is selected using the keyboard.",
+  "evidence_kind": "ui"
+}

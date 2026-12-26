@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db.models import (
@@ -44,7 +45,60 @@ def choice_label(field):
     return Case(*[When(**{field: value}, then=Value(label)) for value, label in Request._meta.get_field(field).choices], default=F(field))
 
 
-def dashboard_data(queryset, filter_form, params, metric_filter, today):
+def _excerpt(text, offset, needle):
+    if len(text) <= 80:
+        return text
+    # Case folding may expand one character into several (e.g. ß -> ss).
+    if not text.isascii():
+        for index, char in enumerate(text):
+            offset -= len(char.casefold())
+            if offset < 0:
+                offset = index
+                break
+    start = max(0, min(offset - max(0, (80 - len(needle)) // 2), len(text) - 80))
+    return text[start:start + 80].strip()
+
+
+def dashboard_suggestions(queryset, query):
+    fields = {
+        'Account': F('account__name'), 'Reference': F('reference_code'),
+        'Account manager': F('account_manager'),
+    }
+    for relation in ('requestor', 'engineer', 'backup_engineer'):
+        fields[relation.replace('_', ' ').capitalize()] = Concat(
+            F(relation + '__first_name'), Value(' '), F(relation + '__last_name'))
+    for field in ('product_category', 'engagement_type', 'status', 'priority'):
+        fields[field.replace('_', ' ').capitalize()] = choice_label(field)
+    fields['Description'] = F('description')
+    # Only expose a topic when Request.teams_chat_url is available on the row.
+    fields['Teams topic'] = Case(
+        When(engineer__email__gt='', requestor__email__gt='', then=F('teams_chat_topic')),
+        default=Value(''),
+    )
+
+    needle = query.casefold()
+    best = {}
+    rows = queryset.order_by().values_list(*fields.values()).iterator(chunk_size=256)
+    for row in rows:
+        for source, raw in zip(fields, row):
+            value = (raw or '').strip()
+            offset = value.casefold().find(needle)
+            if offset < 0:
+                continue
+            if source in ('Description', 'Teams topic'):
+                value = _excerpt(value, offset, needle).replace('\r', ' ').replace('\n', ' ')
+            key = value.casefold()
+            if len(value) > 200 or needle not in key:
+                continue
+            rank = 0 if key == needle else 1 if key.startswith(needle) else 2
+            candidate = (rank, key, source, value)
+            best[key] = min(candidate, best.get(key, candidate))
+            if len(best) > 8:
+                del best[max(best.values())[1]]
+    return [{'value': value, 'source': source} for _, _, source, value in sorted(best.values())]
+
+
+def dashboard_data(queryset, filter_form, params, metric_filter, today, *, suggest=False):
     queryset = filter_form.filter_queryset(queryset).annotate(
         _working_days=WorkingDays(
             Coalesce('start_date', TruncDate('created_at', tzinfo=MANILA_TZ)),
@@ -93,6 +147,13 @@ def dashboard_data(queryset, filter_form, params, metric_filter, today):
     else:
         queryset = queryset.filter(metrics[metric_filter])
 
+    suggestions = []
+    if suggest and len(query) >= 2:
+        try:
+            suggestions = dashboard_suggestions(queryset, query)
+        except Exception:
+            logging.getLogger(__name__).exception('Dashboard autocomplete unavailable')
+
     sort_map = {
         'reference_code': Lower('reference_code'), 'account': Lower('account__name'),
         'account_manager': Lower(Case(When(requestor__isnull=False, then=person_name('requestor')), default=Trim('account_manager'))),
@@ -120,5 +181,6 @@ def dashboard_data(queryset, filter_form, params, metric_filter, today):
         'current_sort': sort, 'current_direction': direction, 'dashboard_search_query': query,
         'requests_total_count': page.paginator.count, 'requests_displayed_count': len(rows),
         'requests_list_limited': page.paginator.num_pages > 1, 'requests_list_limit': page.paginator.per_page,
+        'suggestions': suggestions,
         **pagination,
     }

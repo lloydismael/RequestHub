@@ -1,6 +1,14 @@
 # Unreleased: Reference Service Name on REQ management
 
-## Show the saved name without editing
+## Select one account SQR
+
+Focusing the field opens inline suggestions. Partial SQR numbers match with or without hyphens, and an empty account stays distinct from an unmatched search. Narrow results stack the number below the name. The selected number appears directly below the input and in the saved overview for authorized viewers. Versioned CSS and JavaScript refresh stale picker assets. Browser checks cover filtering, keyboard selection and empty states; Django coverage checks saved number visibility.
+
+[Before](../hub/changelog_assets/pending-req-sqr-picker/before.png), duplicate titles linked every match and the picker offered custom names. [After](../hub/changelog_assets/pending-req-sqr-picker/after.png), an inline list replaces the dropdown and helper text. Search by number or title, then select one row or clear the field. The server checks account, access and title before replacing links. Unchanged legacy references remain intact; changing accounts clears the old link.
+
+The [user guide](using-request-hub.md#reference-service-name) and regression tests cover selection, duplicate titles, invalid choices, clearing and reassignment. [Pending release comparison](../hub/changelog_assets/pending-req-sqr-picker/comparison.json) uses synthetic Chromium captures for Notifications.
+
+## Earlier: Show the saved name without editing
 
 [Before](../hub/changelog_assets/pending-req-service-overview/before.png), viewing the name required opening the fields. [After](../hub/changelog_assets/pending-req-service-overview/after.png), Request Details shows it above Description, or **Not set** when empty. Editing and SQR lookup are unchanged. The user guide and regression tests cover this display for editors and read-only viewers. Verified with synthetic Chromium captures, a 375 px viewport, and Notifications feed visibility tests.
 

@@ -4564,6 +4564,53 @@ body.reports-page .rpt-values-table thead th {
     text-transform: uppercase;
 }
 
+#dashboard-suggestions {
+    position: fixed;
+    z-index: 1040;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #fff;
+    color: #172033;
+    box-shadow: 0 8px 28px rgb(15 23 42 / 18%);
+}
+
+.dark-mode #dashboard-suggestions {
+    background: #182337;
+    color: #f1f5f9;
+    border-color: #475569;
+}
+
+#dashboard-suggestions [role="option"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+#dashboard-suggestions small {
+    flex: none;
+    opacity: .8;
+}
+
+#dashboard-suggestions [role="option"]:hover,
+#dashboard-suggestions [aria-selected="true"] {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+#dashboard-suggestions [aria-selected="true"] {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
 /* Breakdown tables: cap height and scroll inside the card; header stays visible. */
 body.reports-page .row.g-4 .dashboard-table-wrapper,
 body.reports-page .rpt2-attention-card .dashboard-table-wrapper {

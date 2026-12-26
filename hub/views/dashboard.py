@@ -308,8 +308,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         """Attach acknowledgement SLA information to the displayed requests."""
         annotate_acknowledgement_status(requests)
 
-    def _build_admin_dashboard_context(self, user) -> dict:
+    def _build_admin_dashboard_context(self, user, *, suggest=False) -> dict:
         """Shared admin/PM-ESG dashboard table + metrics context (full page + live poll)."""
+        filters = self.request.GET.copy()
+        filters.pop("suggest", None)
         metric_keys = [
             "open",
             "overdue",
@@ -317,13 +319,13 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             "completed",
             "new_this_week",
         ]
-        metric_filter = self.request.GET.get("metric_filter")
+        metric_filter = filters.get("metric_filter")
         if not metric_filter or metric_filter not in metric_keys:
             metric_filter = "open"
 
         pm_esg_tab = ""
         if user.role == PM_ESG_ROLE:
-            pm_esg_tab = (self.request.GET.get("pm_esg_tab") or "all").strip().lower()
+            pm_esg_tab = (filters.get("pm_esg_tab") or "all").strip().lower()
             if pm_esg_tab not in {"all", "assigned", "my_requests"}:
                 pm_esg_tab = "all"
 
@@ -332,14 +334,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             queryset = queryset.filter(engineer=user)
         elif pm_esg_tab == "my_requests":
             queryset = queryset.filter(requestor=user)
-        filter_form = AdminRequestFilterForm(self.request.GET or None)
+        filter_form = AdminRequestFilterForm(filters or None)
         from hub.context_processors import new_ticket_count
         from hub.services.dashboard_queries import dashboard_data
 
-        data = dashboard_data(queryset, filter_form, self.request.GET, metric_filter,
-                              timezone.now().astimezone(MANILA_TZ).date())
+        data = dashboard_data(queryset, filter_form, filters, metric_filter,
+                              timezone.now().astimezone(MANILA_TZ).date(), suggest=suggest)
         filters_active = filter_form.has_active_filters()
-        show_filters = self.request.GET.get("show_filters") == "1"
+        show_filters = filters.get("show_filters") == "1"
         sort_key = data["current_sort"]
         direction = data["current_direction"]
         search_query = data["dashboard_search_query"]
@@ -355,7 +357,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             else:
                 next_directions[column] = "asc"
 
-        base_params = self.request.GET.copy()
+        base_params = filters.copy()
         base_params.pop("sort", None)
         base_params.pop("direction", None)
         base_params.pop("version", None)
@@ -367,7 +369,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             encoded = params.urlencode()
             sort_links[column] = f"?{encoded}" if encoded else "?"
 
-        toggle_params = self.request.GET.copy()
+        toggle_params = filters.copy()
         toggle_params.pop("version", None)
         if show_filters:
             toggle_params.pop("show_filters", None)
@@ -378,7 +380,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
         metric_links = {}
         for key in metric_keys:
-            params = self.request.GET.copy()
+            params = filters.copy()
             params.pop("version", None)
             params.pop("page", None)
             if params.get("metric_filter") == key:
@@ -391,7 +393,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         pm_esg_tab_links = {}
         if user.role == PM_ESG_ROLE:
             for key in ("all", "assigned", "my_requests"):
-                params = self.request.GET.copy()
+                params = filters.copy()
                 params.pop("version", None)
                 if key == "all":
                     params.pop("pm_esg_tab", None)
@@ -400,7 +402,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 encoded = params.urlencode()
                 pm_esg_tab_links[key] = f"?{encoded}" if encoded else "?"
 
-        live_version = self._admin_dashboard_live_version(user, self.request.GET)
+        live_version = self._admin_dashboard_live_version(user, filters)
 
         return {
             **data,
@@ -448,7 +450,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ]
         from hashlib import sha256
         query_items = sorted((key, value) for key, value in (params.items() if params else [])
-                             if key != "version")
+                             if key not in {"version", "suggest"})
         parts.append(sha256(repr(query_items).encode()).hexdigest()[:16])
         return "|".join(parts)
 
@@ -585,7 +587,8 @@ class DashboardLiveDataView(LoginRequiredMixin, View):
         dashboard.request = request
         dashboard.args = args
         dashboard.kwargs = kwargs
-        context = dashboard._build_admin_dashboard_context(request.user)
+        suggest = request.GET.get("suggest") == "1" and not client_version
+        context = dashboard._build_admin_dashboard_context(request.user, suggest=suggest)
         context.setdefault("role", User.Roles.ADMIN)
         context.setdefault("is_admin_ui", True)
         context.setdefault("is_requestor_ui", False)
@@ -607,6 +610,7 @@ class DashboardLiveDataView(LoginRequiredMixin, View):
             {
                 "ok": True,
                 "changed": True,
+                **({"suggestions": context["suggestions"]} if suggest else {}),
                 "version": context.get("dashboard_live_version") or live_version,
                 "request_count": len(context.get("requests") or []),
                 "total_count": context.get("requests_total_count", 0),
