@@ -667,6 +667,56 @@ class HistoricalSceneTests(unittest.TestCase):
         self.assertEqual(pair["evidence_kind"], "ui")
         self.assertEqual(pair["after_image"], "pending-service-reference/after.png")
 
+    def test_service_and_dashboard_recovery_and_browser_recipes(self):
+        from playwright.sync_api import sync_playwright
+        from capture_release_changelog import _exercise_search
+
+        vendor = Path(os.environ.get('CHANGELOG_CAPTURE_VENDOR_DIR') or ROOT / '.changelog-capture-vendor')
+        path = ROOT / 'hub' / 'changelog_capture_recipes.json'
+        recipes = load_recipes(path)
+        cases = {
+            '08d2d240b8b2258818615faa6371a9f65df1de9f': ['service_overview'],
+            '3c79b8592b69f307eef395f35ea0cd7858972007': ['dashboard_search', 'service_picker'],
+        }
+        states = []
+
+        def observe(page, document, snapshot, fixture):
+            _exercise_search(page, document, snapshot, fixture)
+            selector = '#dashboard-suggestions' if fixture == 'dashboard_search' else '#service-options'
+            states.append(page.locator(selector + ' [role=option]').all_text_contents())
+
+        for sha, fixtures in cases.items():
+            parent = git(ROOT, 'rev-parse', f'{sha}^')
+            manifest = build_manifest('next', sha, ROOT, baseline=parent)
+            with patch('capture_release_changelog._select_recipe', side_effect=AssertionError('Expected packaged evidence')):
+                result, failures = capture_manifest(manifest, ROOT, path)
+            self.assertEqual(failures, [])
+            item, = result['commits']
+            self.assertEqual(len(item['comparisons']), len(fixtures))
+            for pair in item['comparisons']:
+                self.assertEqual((pair['before_revision'], pair['after_revision']), (parent, sha))
+            scenes = {scene['fixture']: scene for scene in _select_recipe(ROOT, item, recipes)['scenes']}
+            if not vendor.is_dir():
+                self.skipTest('Prepare offline vendor assets with capture_release_changelog.py --prepare-assets.')
+            with tempfile.TemporaryDirectory() as tmp, sync_playwright() as playwright:
+                with playwright.chromium.launch() as browser, patch('capture_release_changelog._exercise_search', observe):
+                    for revision in (parent, sha):
+                        snapshot = Path(tmp) / revision
+                        snapshot.mkdir()
+                        _snapshot(ROOT, revision, snapshot)
+                        for fixture in fixtures:
+                            output = Path(tmp) / f'{revision}-{fixture}.png'
+                            _screenshot(browser, snapshot, scenes[fixture], output, vendor)
+                            if revision == sha:
+                                before = Path(tmp) / f'{parent}-{fixture}.png'
+                                self.assertNotEqual(inspect_image(before.read_bytes()).pixels(),
+                                                    inspect_image(output.read_bytes()).pixels())
+        old_search, old_picker, new_search, new_picker = states
+        self.assertEqual(old_search, [])
+        self.assertIn('Acme Systems', new_search[0])
+        self.assertIn('2 SQR', old_picker[0])
+        self.assertIn('SQR-DEMO-2', new_picker[1])
+
     def test_sqr_header_recipe_opens_editor_at_both_revisions(self):
         from playwright.sync_api import sync_playwright
         from capture_release_changelog import _open_sqr_editor
