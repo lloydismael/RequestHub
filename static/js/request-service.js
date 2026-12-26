@@ -38,7 +38,11 @@
       for (const source of group?.sources || []) {
         const link = document.createElement('a');
         link.textContent = source.reference_code;
-        link.href = `${root.dataset.tracker}?focus=${source.pk}&q=${encodeURIComponent(source.reference_code)}`;
+        const tracker = new URL(root.dataset.tracker, location.origin);
+        if (tracker.origin !== location.origin) continue;
+        tracker.searchParams.set('focus', source.pk);
+        tracker.searchParams.set('q', source.reference_code);
+        link.href = tracker.href;
         link.target = '_blank';
         link.rel = 'noopener';
         links.append(link);

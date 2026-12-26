@@ -67,10 +67,10 @@ class Changelog(models.Model):
     summary = models.TextField()
     before_text = models.TextField(blank=True)
     after_text = models.TextField(blank=True)
-    before_image = models.ImageField(
+    before_image = models.FileField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
-    after_image = models.ImageField(
+    after_image = models.FileField(
         upload_to=changelog_image_upload_to, storage=DatabaseMediaStorage(), blank=True,
     )
     is_published = models.BooleanField(default=False)

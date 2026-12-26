@@ -6,6 +6,10 @@
 
 The field is optional. Create a name for this REQ only, or clear the field and save to remove its service links. These actions never write to SQRs or the shared name list. [After screenshot](../hub/changelog_assets/pending-req-service-links/after.png) · [User guide](using-request-hub.md#reference-service-name)
 
+## Release compatibility
+
+The changelog uses the file fields from migration 0076 so Django can validate and build without Pillow. Service previews now build same-origin tracker URLs with separate `focus` and `q` parameters, preserving punctuation in SQR references.
+
 ## Migration and recovery
 
 Migration `hub.0077_request_service_sources` adds a unique request–SQR pair for each selected source. It reuses `Request.reference_service_name` without inferring links from existing names. Backups include the source pairs. Recovery accepts older backups without that table only when restoring them would not discard existing source links.
