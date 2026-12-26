@@ -28,7 +28,8 @@ PRE_SERVICE_LABELS = (
     "hub.formeditorauditevent",
     "hub.changelog",
 )
-MODEL_LABELS = PRE_SERVICE_LABELS + ("hub.servicename",)
+PRE_SOURCE_LABELS = PRE_SERVICE_LABELS + ("hub.servicename",)
+MODEL_LABELS = PRE_SOURCE_LABELS + ("hub.requestservicesource",)
 EXCLUDED_MODEL_LABELS = (
     "hub.outlookconnection", "hub.outlookoauthattempt", "hub.outlooksqrdraft",
     "hub.assistantusagelimit", "hub.sqrtrackersettings", "hub.quarantinedupload", "hub.quarantinescanevent",
@@ -199,6 +200,8 @@ def validate_payload(payload):
         allowed |= {"models", "exclusions"}
         if payload.get("models") == list(PRE_SERVICE_LABELS):
             labels = PRE_SERVICE_LABELS
+        elif payload.get("models") == list(PRE_SOURCE_LABELS):
+            labels = PRE_SOURCE_LABELS
         if payload.get("models") != list(labels) or payload.get("exclusions") != EXCLUSIONS:
             raise RecoveryError("Backup coverage does not match the complete hub schema.")
     if set(payload) - allowed or not isinstance(payload.get("data"), list) or not isinstance(payload.get("created_at"), str):

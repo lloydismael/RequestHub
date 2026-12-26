@@ -3453,9 +3453,20 @@ class AdminAccountChangeTests(TestCase):
         return account
 
     def test_admin_form_can_change_account_via_dropdown(self):
+        from hub.models import SqrSubmission
+
         existing = self._make_used_account("Existing Target Account")
+        source = SqrSubmission.objects.create(
+            engineer=self.admin, pm_esg_reviewer=self.admin,
+            customer_name=self.original_account.name, project_title="Old service",
+        )
+        self.request_obj.reference_service_name = source.project_title
+        self.request_obj.save(update_fields=["reference_service_name"])
+        self.request_obj.service_sources.create(sqr=source)
         form = RequestAdminForm(
+            service_sqrs=SqrSubmission.objects.all(),
             data={
+                "reference_service_name": source.project_title,
                 "account_name": existing.name,
                 "request_date": "2026-08-01",
                 "requestor": str(self.requestor.pk),
@@ -3475,6 +3486,8 @@ class AdminAccountChangeTests(TestCase):
         form.save()
         self.request_obj.refresh_from_db()
         self.assertEqual(self.request_obj.account_id, existing.pk)
+        self.assertEqual(self.request_obj.reference_service_name, "")
+        self.assertFalse(self.request_obj.service_sources.exists())
 
     def test_admin_manage_view_exposes_account_field_and_saves_change(self) -> None:
         """Let an admin reassign the account from the management form."""

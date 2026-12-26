@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from struct import iter_unpack
 from unittest.mock import patch
@@ -188,16 +188,68 @@ class CaptureTests(unittest.TestCase):
         titles = [scene["title"] for scene in chosen["scenes"] if scene["fixture"] == "christmas_toggle_toast"]
         self.assertEqual(titles, ["Centered Christmas light/dark toast"])
 
-    def test_unmapped_template_needs_a_screen_capture_instead_of_a_file_report(self):
+    def add_unmapped_template(self):
         (self.repo / "templates").mkdir()
         (self.repo / "templates" / "export.html").write_text("<h1>Export</h1>", encoding="utf-8")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "feat: add export screen")
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def test_coverage_warns_only_for_uncovered_commits_without_capturing(self):
+        uncovered = self.add_unmapped_template()
+        (self.repo / "backend.py").write_text("enabled = True\n", encoding="utf-8")
+        git(self.repo, "add", "backend.py")
+        git(self.repo, "commit", "-m", "chore: update backend")
+        manifest_path = self.repo / "not-generated.json"
+        args = ["--repo", str(self.repo), "--recipes", str(self.recipes_path), "--manifest", str(manifest_path)]
+        with patch("sys.stdout", new_callable=StringIO) as output, patch("playwright.sync_api.sync_playwright") as start:
+            self.assertEqual(main([*args, "--check-coverage", self.before]), 0)
+            self.assertEqual(output.getvalue().count("::warning::"), 1)
+            self.assertIn(uncovered[:12], output.getvalue())
+            self.assertIn("changelog_capture_recipes.json", output.getvalue())
+            output.truncate(0)
+            output.seek(0)
+            screen = {**self.recipe["scenes"][0], "kind": "ui", "fixture": "login"}
+            self.write_recipes([{"id": "export", "commit": uncovered, "scenes": [screen]}])
+            self.assertEqual(main([*args, "--check-coverage", self.before]), 0)
+            self.assertNotIn("::warning::", output.getvalue())
+        start.assert_not_called()
+        self.assertFalse(manifest_path.exists())
+        self.assertFalse((self.repo / "hub" / "changelog_assets").exists())
+
+    def test_coverage_unavailable_is_advisory(self):
+        with patch("sys.stdout", new_callable=StringIO) as output:
+            self.assertEqual(main(["--repo", str(self.repo), "--check-coverage", "0" * 40]), 0)
+        self.assertIn("::warning::", output.getvalue())
+
+    def test_unmapped_template_needs_a_screen_capture_instead_of_a_file_report(self):
+        self.add_unmapped_template()
         manifest = build_manifest("v2", "HEAD", self.repo, baseline=self.after)
-        result, failures = capture_manifest(manifest, self.repo, self.recipes_path)
-        self.assertEqual(len(failures), 1)
-        self.assertIn("UI capture recipe", result["commits"][0]["capture_error"])
-        self.assertFalse(result["commits"][0].get("comparisons"))
+        path = self.repo / "manifest.json"
+        _write_manifest(path, manifest)
+        args = ["--manifest", str(path), "--repo", str(self.repo), "--recipes", str(self.recipes_path)]
+        with patch("playwright.sync_api.sync_playwright") as start:
+            self.assertEqual(main(args), 3)
+        start.assert_not_called()
+        item = json.loads(path.read_text(encoding="utf-8"))["commits"][0]
+        self.assertIn("UI capture recipe", item["capture_error"])
+        self.assertFalse(item.get("comparisons"))
+        self.assertEqual(main([*args, "--failure", item["capture_error"]]), 1)
+
+    def test_missing_recipe_does_not_mask_retryable_failure_or_discard_success(self):
+        from playwright.sync_api import Error
+
+        self.add_unmapped_template()
+        path = self.repo / "manifest.json"
+        _write_manifest(path, build_manifest("v2", "HEAD", self.repo, baseline=self.before))
+        args = ["--manifest", str(path), "--repo", str(self.repo), "--recipes", str(self.recipes_path)]
+        with patch("playwright.sync_api.sync_playwright") as start:
+            start.return_value.__enter__.return_value.chromium.launch.side_effect = Error("browser missing")
+            self.assertEqual(main(args), 1)
+        self.assertEqual(main(args), 3)
+        missing, captured = json.loads(path.read_text(encoding="utf-8"))["commits"]
+        self.assertIn("UI capture recipe", missing["capture_error"])
+        self.assertEqual(captured["comparisons"][0]["after_revision"], self.after)
 
     def test_unmapped_change_captures_exact_revision_report(self):
         self.write_recipes([])
@@ -604,6 +656,16 @@ class HistoricalSceneTests(unittest.TestCase):
                 _snapshot(ROOT, revision, snapshot)
                 documents.append(_render(snapshot, recipe["scenes"][0]))
         return documents
+
+    def test_service_reference_reuses_verified_screenshots_without_a_recipe(self):
+        sha = "4ba7d613ad0326d55a67912f632c77854c04aa13"
+        manifest = build_manifest("next", sha, ROOT, baseline=git(ROOT, "rev-parse", f"{sha}^"))
+        with patch("capture_release_changelog._select_recipe", side_effect=AssertionError("Expected packaged evidence")):
+            result, failures = capture_manifest(manifest, ROOT, ROOT / "hub" / "changelog_capture_recipes.json")
+        self.assertEqual(failures, [])
+        pair, = result["commits"][0]["comparisons"]
+        self.assertEqual(pair["evidence_kind"], "ui")
+        self.assertEqual(pair["after_image"], "pending-service-reference/after.png")
 
     def test_sqr_header_recipe_opens_editor_at_both_revisions(self):
         from playwright.sync_api import sync_playwright

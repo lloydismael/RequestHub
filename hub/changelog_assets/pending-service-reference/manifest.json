@@ -1,0 +1,28 @@
+{
+  "version": "v62.2",
+  "revision": "7da568207a0ae25e6baedaf30ce56524d2e85066",
+  "generated_at": "2026-12-26T02:19:09+08:00",
+  "commits": [
+    {
+      "sha": "4ba7d613ad0326d55a67912f632c77854c04aa13",
+      "parent_sha": "eec0757f0ee571318c0dd394d017f26df19e67a2",
+      "title": "Add reference service name lookup",
+      "type": "new",
+      "requires_comparison": true,
+      "comparisons": [
+        {
+          "title": "Reference Service Name in Request Details",
+          "before_text": "The Account row had no service lookup.",
+          "after_text": "Editors can search beside Account, choose a service by its description and recent SQR number, or create a reusable name when saving the request.",
+          "evidence_kind": "ui",
+          "before_image": "pending-service-reference/before.png",
+          "after_image": "pending-service-reference/after.png",
+          "before_revision": "eec0757f0ee571318c0dd394d017f26df19e67a2",
+          "after_revision": "4ba7d613ad0326d55a67912f632c77854c04aa13",
+          "capture_note": "Chromium screenshots of the historical Request Details templates with synthetic data. The updated form shows lookup results and the create option for Network."
+        }
+      ]
+    }
+  ],
+  "evidence_policy": "all_changes"
+}

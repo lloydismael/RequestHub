@@ -306,13 +306,19 @@ class EvidenceSyncTests(TestCase):
 
 class ReleaseRecoveryTests(TestCase):
     def test_sqr_header_repairs_existing_v620_draft_and_serves_both_images(self):
+        self.check_packaged_repair('v62.0', '4ebf05943ac72877a9834f15fac0190b887b0882', 'SQR editor header')
+
+    def test_reference_service_repairs_existing_v622_draft_and_serves_both_images(self):
+        self.check_packaged_repair('v62.2', '7da568207a0ae25e6baedaf30ce56524d2e85066', 'Reference Service Name')
+
+    def check_packaged_repair(self, version, revision, title):
         from django.urls import reverse
         from accounts.models import User
         from hub.release_changelog import ASSET_DIR, curated_manifests
 
         Changelog.objects.all().delete()
-        release = next(data for data in curated_manifests() if data['version'] == 'v62.0')
-        self.assertEqual(release['revision'], '4ebf05943ac72877a9834f15fac0190b887b0882')
+        release = next(data for data in curated_manifests() if data['version'] == version)
+        self.assertEqual(release['revision'], revision)
         item, = release['commits']
         draft = sync_release({**release, 'commits': [{**item, 'comparisons': [], 'capture_error': 'No observable change'}]})
         self.assertFalse(draft.is_published)
@@ -334,7 +340,7 @@ class ReleaseRecoveryTests(TestCase):
                 key = f'{side}_image'
                 url = reverse('accounts:media', kwargs={'name': pair[key]})
                 self.assertContains(response, url)
-                self.assertContains(response, f'alt="{side.title()}: SQR editor header')
+                self.assertContains(response, f'alt="{side.title()}: {title}')
                 image = self.client.get(url)
                 self.assertEqual(image.status_code, 200)
                 expected = ASSET_DIR / item['comparisons'][0][key]

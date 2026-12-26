@@ -6,6 +6,7 @@
 {% block extra_head %}
     <link rel="stylesheet" href="{% static 'css/request-progress.css' %}?v=2">
     <script src="{% static 'js/request-actions.js' %}" defer></script>
+    <script src="{% static 'js/request-service.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -145,20 +146,27 @@
                             {% endif %}
                         {% endif %}
                     </div>
-                    <div class="rmf-info-item">
-                        <label class="rmf-info-item__label" for="{{ form.reference_service_name.id_for_label }}"><i class="bi bi-search me-1" aria-hidden="true"></i>Reference Service Name</label>
-                        <div class="rmf-info-item__control">
+                    {% if form.reference_service_name %}
+                    <div class="rmf-info-item rmf-service" data-account="{{ object.account.name }}" data-tracker="{% url 'hub:sqr' %}" data-original="{{ form.initial.reference_service_name }}">
+                        <label class="rmf-info-item__label" for="{{ form.reference_service_name.id_for_label }}">Reference Service Name</label>
+                        <div class="position-relative">
                             {{ form.reference_service_name }}
-                            {% if form.reference_service_name.errors %}<div class="invalid-feedback d-block">{{ form.reference_service_name.errors|join:" " }}</div>{% endif %}
                             {% if not request_read_only %}
-                                <datalist id="service-name-options">
-                                    {% for name, code in form.service_suggestions %}
-                                        <option value="{{ name }}" label="{{ code|default:'Saved service' }}"></option>
-                                    {% endfor %}
-                                </datalist>
+                            <button type="button" class="btn-close" aria-label="Clear service" hidden></button>
+                            <input type="hidden" name="service_reselect" value="">
+                            {{ form.service_options|json_script:"service-data" }}
                             {% endif %}
+                            <div id="service-options" role="listbox" aria-label="Account services" hidden></div>
+                        </div>
+                        {% if form.reference_service_name.errors %}<div class="invalid-feedback d-block">{{ form.reference_service_name.errors|join:" " }}</div>{% endif %}
+                        <small id="service-hint" aria-live="polite">{% if not request_read_only %}Search account SQRs or create a name for this REQ only.{% endif %}</small>
+                        <div id="service-links">
+                            {% for source in form.selected_sources %}
+                            <a href="{% url 'hub:sqr' %}?focus={{ source.pk }}&amp;q={{ source.reference_code|urlencode }}" target="_blank" rel="noopener">{{ source.reference_code }}</a>
+                            {% endfor %}
                         </div>
                     </div>
+                    {% endif %}
                     {% form_editor_token form %}
                     {% for field in form.visible_fields %}
                         {% if field.name == 'account_name' %}
@@ -180,7 +188,7 @@
                 <div class="rmf-fields">
                     {% for field in form.visible_fields %}
                         {% if field.name == 'reference_service_name' %}
-                            {# Rendered beside Account. #}
+                            {# Rendered beside Account #}
                         {% elif field.name == 'account_name' or field.name == 'request_date' or field.name == 'needed_by' %}
                             {# Account is rendered in the info strip for admins; requestors still edit it here #}
                             {% if not can_change_account and not request.user.is_engineer_access_role and field.name == 'account_name' %}
@@ -795,7 +803,7 @@
         updateDeploymentSummary();
     })();
 </script>
-<script src="{% static 'js/account-autocomplete.js' %}?v=3" defer></script>
+<script src="{% static 'js/account-autocomplete.js' %}?v=2" defer></script>
 <script>
     (function () {
         const table = document.querySelector('.request-activity-table');

@@ -1,0 +1,34 @@
+{
+  "base_head": "cd0e30213ed2bbc96ff32a6f6d79f7b9cd3d69e2",
+  "capture": "Offline Chromium technical reports. Source checks compare HEAD with the working tree. Reader measurements use a synthetic v62.2 draft on disposable PostgreSQL and authenticated Django Notifications, before and after two startup syncs. Not a deployment or revision-bound release evidence.",
+  "comparison": {
+    "title": "Independent changelog publication",
+    "before_text": "Missing evidence affected the release result and left the synthetic entry hidden.",
+    "after_text": "Independent verification can be retried after repair. Both images are available to the reader.",
+    "before_image": "before.png",
+    "after_image": "after.png",
+    "evidence_kind": "report"
+  },
+  "measurements": {
+    "before": {
+      "Wheel resolution before install": "Not configured",
+      "Early UI recipe warnings": "Not configured",
+      "Separate publication workflow": "Not configured",
+      "Grouped telemetry updates": "Not configured",
+      "Missing comparisons": 1,
+      "Reader visibility": "Hidden draft",
+      "Verified image responses": "0 of 2",
+      "sha256": "bbce91a175f6cebe68a8849e993650bbb4920d81b801d50700ba3b89383721f0"
+    },
+    "after": {
+      "Wheel resolution before install": "Configured",
+      "Early UI recipe warnings": "Configured",
+      "Separate publication workflow": "Configured",
+      "Grouped telemetry updates": "Configured",
+      "Missing comparisons": 0,
+      "Reader visibility": "Published",
+      "Verified image responses": "2 of 2",
+      "sha256": "00c2f4fbdeacca25ef2db2b9423a79b22f61223b48f8b8a08b2426a5857dc408"
+    }
+  }
+}

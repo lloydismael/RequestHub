@@ -53,8 +53,8 @@ class BuildInputTests(unittest.TestCase):
     workflows = [ROOT / '.github' / 'workflows' / name for name in ('container-security.yml', 'production-release.yml')]
 
     def test_external_actions_are_immutable(self):
-        for path in self.workflows:
-            for action in re.findall(r'^\s*uses:\s*(\S+)', path.read_text(encoding='utf-8'), re.M):
+        for path in [*self.workflows, ROOT / '.github/workflows/changelog-publication.yml']:
+            for action in re.findall(r'^\s*(?:- )?uses:\s*(\S+)', path.read_text(encoding='utf-8'), re.M):
                 with self.subTest(action=action):
                     self.assertRegex(action, r'@[0-9a-f]{40}$')
 
@@ -93,6 +93,20 @@ class ReleaseGateTests(unittest.TestCase):
         ):
             positions = [text.index(marker) for marker in markers]
             self.assertEqual(positions, sorted(positions))
+
+    def test_publication_is_independent_and_checks_provenance_before_production_access(self):
+        release = (ROOT / '.github/workflows/production-release.yml').read_text(encoding='utf-8')
+        self.assertNotIn('  changelog-publication:', release)
+        workflow = (ROOT / '.github/workflows/changelog-publication.yml').read_text(encoding='utf-8')
+        self.assertIn('workflows: [Production Release]', workflow)
+        self.assertIn('github.event.workflow_run.head_repository.full_name == github.repository', workflow)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", workflow)
+        self.assertNotIn('deploy-production.sh', workflow)
+        self.assertNotIn('continue-on-error', workflow)
+        markers = ['image_evidence.py deployment', 'environment: production', 'actions/download-artifact@',
+                   'image_evidence.py publication', 'azure/login@', 'secrets.MIGRATION_ENV_FILE', '--changelog-only']
+        positions = [workflow.index(marker) for marker in markers]
+        self.assertEqual(positions, sorted(positions))
 
     def test_bundle_round_trip_blocks_deployment_after_a_report_changes(self):
         bind = read_run_block('production-release.yml', 'Bind registry image to the tested release')

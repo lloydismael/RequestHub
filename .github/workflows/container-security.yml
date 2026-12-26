@@ -103,8 +103,9 @@ jobs:
 
       - name: Validate production shell scripts
         run: |
-          bash -n scripts/deploy-production.sh scripts/migrate-production.sh scripts/smoke-container.sh
-          docker run --rm -v "$PWD:/workspace" -w /workspace koalaman/shellcheck:v0.11.0@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f --severity=warning scripts/deploy-production.sh scripts/migrate-production.sh scripts/smoke-container.sh
+          scripts=(scripts/deploy-production.sh scripts/migrate-production.sh scripts/smoke-container.sh)
+          for script in "${scripts[@]}"; do bash -n "$script"; done
+          docker run --rm -v "$PWD:/workspace" -w /workspace koalaman/shellcheck:v0.11.0@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f --severity=warning "${scripts[@]}"
 
   changelog-evidence:
     name: Prepare release screenshot evidence
@@ -181,7 +182,12 @@ jobs:
                 assets_ready=true
                 export CAPTURE_FAILURE_REASON="Capture did not complete; retry automatic capture or add evidence in Management."
               fi
-              if timeout -k 10s 4m python scripts/capture_release_changelog.py; then break; fi
+              if timeout -k 10s 4m python scripts/capture_release_changelog.py; then
+                break
+              elif [ "$?" = 3 ]; then
+                echo '::warning::Missing capture recipes require new evidence; skipping identical retries.'
+                break
+              fi
               echo "::warning::Capture attempt $attempt incomplete; saved comparisons are retained."
             done
           else
@@ -267,6 +273,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -277,12 +286,25 @@ jobs:
             requirements-ci.txt
             requirements-lock.txt
 
+      - name: Resolve hashed runtime and test wheels
+        run: python scripts/pr_preflight.py --resolve
+
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core
           python -m pip install --require-hashes --only-binary=:all: -r requirements-lock.txt -r requirements-ci.txt
           python -m pip check
+
+      - name: Check screenshot coverage before promotion
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/dev')
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! python scripts/capture_release_changelog.py --check-coverage "$BASE_SHA"; then
+            echo '::warning::Could not confirm screenshot coverage. Review the commit range and capture recipes before promotion.'
+          fi
 
       - name: Check recovery coverage and debug launch profiles
         run: python scripts/pr_preflight.py --django

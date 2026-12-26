@@ -59,13 +59,59 @@ def verify(root, env, expected):
         raise ValueError('Release identity or evidence checksum mismatch')
 
 
+def deployed_binding(jobs, artifacts, env):
+    run, attempt = env['RELEASE_RUN'], env['RELEASE_ATTEMPT']
+    deployments = [job for job in jobs['jobs'] if job['name'] == 'Migrate and update production image']
+    if len(deployments) != 1:
+        raise ValueError('Expected exactly one production deployment job')
+    deploy = deployments[0]
+    if (jobs['total_count'] != len(jobs['jobs']) or deploy['run_id'] != int(run)
+            or deploy['run_attempt'] != int(attempt) or deploy['head_sha'] != env['RELEASE_SHA']
+            or deploy['status'] != 'completed'):
+        raise ValueError('Unexpected release job identity')
+    if deploy['conclusion'] == 'skipped':
+        return None
+    steps = [step['conclusion'] for step in deploy['steps']
+             if step['name'] == 'Run controlled deployment and rollback checks']
+    if deploy['conclusion'] != 'success' or steps != ['success']:
+        raise ValueError('No verified production deployment')
+    prefix = f'verified-release-{run}-{attempt}-'
+    matches = [item['name'][len(prefix):] for item in artifacts['artifacts']
+               if item['name'].startswith(prefix) and not item['expired']]
+    if (artifacts['total_count'] != len(artifacts['artifacts']) or len(matches) != 1
+            or not re.fullmatch('[0-9a-f]{64}', matches[0])):
+        raise ValueError('Missing, expired or ambiguous verified release bundle')
+    return matches[0]
+
+
+def publication_identity(root, env):
+    record = json.loads((root / 'binding.json').read_bytes())
+    identity = dict(record['identity'], GITHUB_RUN_ID=env['RELEASE_RUN'], GITHUB_RUN_ATTEMPT=env['RELEASE_ATTEMPT'],
+                    GITHUB_REPOSITORY=env['GITHUB_REPOSITORY'], RELEASE_SHA=env['RELEASE_SHA'], IMAGE_NAME=env['IMAGE_NAME'])
+    verify(root, identity, env['EXPECTED_BINDING'])
+    if (not re.fullmatch(r'v[0-9]+\.[0-9]', identity['RELEASE_VERSION'])
+            or not re.fullmatch('sha256:[0-9a-f]{64}', record['image_config'])):
+        raise ValueError('Invalid deployed image metadata')
+    return {'RELEASE_VERSION': identity['RELEASE_VERSION'], 'RELEASE_DIGEST': identity['RELEASE_DIGEST'],
+            'TESTED_IMAGE_ID': record['image_config']}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['check', 'bind', 'verify'])
+    parser.add_argument('operation', choices=['check', 'bind', 'verify', 'deployment', 'publication'])
     parser.add_argument('directory', type=Path)
     args = parser.parse_args()
     if args.operation == 'check':
         report_hashes(args.directory)
+    elif args.operation == 'deployment':
+        jobs = json.loads((args.directory / 'jobs.json').read_bytes())
+        artifacts = json.loads((args.directory / 'artifacts.json').read_bytes())
+        checksum = deployed_binding(jobs, artifacts, os.environ)
+        if checksum:
+            print(f'binding={checksum}')
+    elif args.operation == 'publication':
+        for name, value in publication_identity(args.directory, os.environ).items():
+            print(f'{name}={value}')
     elif args.operation == 'bind':
         digest = bind(args.directory, os.environ, os.environ['TESTED_IMAGE_ID'], os.environ['PULLED_IMAGE_ID'])
         print(f'binding={digest}')
