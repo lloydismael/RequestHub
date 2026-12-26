@@ -48,7 +48,10 @@
                         <div class="dashboard-toolbar__search">
                             <div class="mgmt-search-box dashboard-request-search-box dashboard-request-search-box--toolbar" role="search" aria-label="Search requests">
                                 <i class="bi bi-search mgmt-search-icon"></i>
-                                <input type="text" id="dashboard-request-search" class="mgmt-search-input" placeholder="Search requests..." autocomplete="off" aria-label="Search requests" value="{{ dashboard_search_query }}">
+                                <input type="text" id="dashboard-request-search" class="mgmt-search-input" placeholder="Search requests..." autocomplete="off" aria-label="Search requests" value="{{ dashboard_search_query }}"
+                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dashboard-suggestions">
+                                <div id="dashboard-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+                                <span id="dashboard-search-status" role="status" class="visually-hidden"></span>
                                 <span class="mgmt-result-badge" id="dashboard-request-count-badge" aria-live="polite">{{ requests_total_count|default:0 }} {% if dashboard_search_query %}match{{ requests_total_count|pluralize:"es" }}{% else %}total{% endif %}</span>
                             </div>
                         </div>
@@ -555,6 +558,7 @@
 
             function buildUrl() {
                 const params = new URLSearchParams(window.location.search || "");
+                params.delete("suggest");
                 if (version) {
                     params.set("version", version);
                 }
@@ -654,6 +658,62 @@
             const searchInput = () => document.getElementById("dashboard-request-search");
             let searchTimer = 0;
             let controller = null;
+            let list, status;
+            let active = -1;
+            let allowSuggestions = false;
+            let composing = false;
+
+            function dismiss() {
+                allowSuggestions = false;
+                active = -1;
+                list.hidden = true;
+                list.replaceChildren();
+                status.textContent = "";
+                searchInput().removeAttribute("aria-activedescendant");
+                searchInput().setAttribute("aria-expanded", "false");
+            }
+
+            function positionList() {
+                if (list.hidden) return;
+                const box = searchInput().parentElement.getBoundingClientRect();
+                const below = window.innerHeight - box.bottom;
+                const above = below < 200 && box.top > below;
+                list.style.width = Math.min(Math.max(box.width, 340), window.innerWidth - 24) + "px";
+                list.style.left = Math.max(12, Math.min(box.left, window.innerWidth - list.offsetWidth - 12)) + "px";
+                list.style.maxHeight = Math.min(368, (above ? box.top : below) - 16) + "px";
+                list.style.top = (above ? box.top - list.offsetHeight - 6 : box.bottom + 6) + "px";
+            }
+
+            function submit(value) {
+                const input = searchInput();
+                window.clearTimeout(searchTimer);
+                dismiss();
+                input.value = value;
+                input.focus();
+                runSearch();
+            }
+
+            function showSuggestions(items) {
+                if (!allowSuggestions || document.activeElement !== searchInput() || !Array.isArray(items)) return;
+                for (const item of items.slice(0, 8)) {
+                    if (!item || typeof item.value !== "string" || typeof item.source !== "string") continue;
+                    const option = document.createElement("div");
+                    option.id = "dashboard-option-" + list.childElementCount;
+                    option.setAttribute("role", "option");
+                    option.setAttribute("aria-selected", "false");
+                    const label = document.createElement("span");
+                    label.textContent = item.value;
+                    const source = document.createElement("small");
+                    source.textContent = item.source;
+                    option.append(label, source);
+                    option.addEventListener("click", () => submit(item.value));
+                    list.append(option);
+                }
+                if (!list.childElementCount) return;
+                list.hidden = false;
+                searchInput().setAttribute("aria-expanded", "true");
+                positionList();
+            }
 
             function setBadge(total, query) {
                 const badge = document.getElementById("dashboard-request-count-badge");
@@ -668,6 +728,7 @@
                 if (!input || !root) return;
                 const query = input.value.trim();
                 const params = new URLSearchParams(window.location.search || "");
+                params.delete("suggest");
                 if (query) params.set("q", query); else params.delete("q");
                 params.delete("page");
                 params.delete("version");
@@ -676,7 +737,8 @@
                 if (controller) controller.abort();
                 const current = new AbortController();
                 controller = current;
-                fetch(qs ? root.dataset.liveUrl + "?" + qs : root.dataset.liveUrl, {
+                if (allowSuggestions) params.set("suggest", "1");
+                fetch(root.dataset.liveUrl + (params.size ? "?" + params.toString() : ""), {
                     headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" },
                     credentials: "same-origin",
                     signal: current.signal,
@@ -701,9 +763,14 @@
                         if (metricsHost && data.html_metrics) metricsHost.outerHTML = data.html_metrics;
                         setBadge(data.total_count, data.search_query);
                         if (window.applyDashboardRows) window.applyDashboardRows(data.html_rows);
+                        showSuggestions(data.suggestions);
+                        if (allowSuggestions && document.activeElement === input) {
+                            const count = list.childElementCount;
+                            status.textContent = count + (count === 1 ? " suggestion" : " suggestions");
+                        }
                     })
                     .catch(function (error) {
-                        if (error && error.name === "AbortError") return;
+                        if (current !== controller || (error && error.name === "AbortError")) return;
                         const badge = document.getElementById("dashboard-request-count-badge");
                         if (badge) badge.textContent = "Search unavailable";
                     });
@@ -712,15 +779,45 @@
             function initDashboardRequestSearch() {
                 const input = searchInput();
                 if (!input || input.dataset.dashboardSearchBound === "1") return;
-                input.addEventListener("input", function () {
-                    window.clearTimeout(searchTimer);
-                    searchTimer = window.setTimeout(runSearch, 250);
+                list = document.getElementById("dashboard-suggestions");
+                status = document.getElementById("dashboard-search-status");
+                document.body.append(list);
+                list.addEventListener("mousedown", event => event.preventDefault());
+                document.addEventListener("pointerdown", event => {
+                    if (event.target !== input && !list.contains(event.target)) dismiss();
                 });
+                window.addEventListener("resize", positionList);
+                window.addEventListener("scroll", positionList, true);
+                input.addEventListener("blur", dismiss);
+
+                function edited() {
+                    window.clearTimeout(searchTimer);
+                    if (controller) controller.abort();
+                    controller = null;
+                    dismiss();
+                    if (composing) return;
+                    allowSuggestions = Array.from(input.value.trim()).length >= 2;
+                    searchTimer = window.setTimeout(runSearch, 250);
+                }
+                input.addEventListener("compositionstart", () => { composing = true; edited(); });
+                input.addEventListener("compositionend", () => { composing = false; edited(); });
+                input.addEventListener("input", edited);
                 input.addEventListener("keydown", function (event) {
-                    if (event.key === "Enter") {
+                    if (composing || event.isComposing || event.keyCode === 229) return;
+                    const options = list.children;
+                    if (event.key === "Escape" || event.key === "Tab") {
+                        dismiss();
+                    } else if (event.key === "Enter") {
                         event.preventDefault();
-                        window.clearTimeout(searchTimer);
-                        runSearch();
+                        submit(active < 0 ? input.value : options[active].firstElementChild.textContent);
+                    } else if (options.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                        event.preventDefault();
+                        if (active >= 0) options[active].setAttribute("aria-selected", "false");
+                        const down = event.key === "ArrowDown";
+                        active = down ? (active + 1) % options.length : (active <= 0 ? options.length : active) - 1;
+                        options[active].setAttribute("aria-selected", "true");
+                        input.setAttribute("aria-activedescendant", options[active].id);
+                        options[active].scrollIntoView({block: "nearest"});
                     }
                 });
                 input.dataset.dashboardSearchBound = "1";

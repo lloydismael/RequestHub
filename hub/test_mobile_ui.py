@@ -1076,7 +1076,107 @@ class MobileBrowserTests(SimpleTestCase):
             self.assertGreaterEqual(box['width'], 44)
         self.assertGreaterEqual(page.locator('p').evaluate('el => parseFloat(getComputedStyle(el).fontSize)'), 14)
 
+    def bind_dashboard_search(self, page):
+        html = page.content()
+        page.route('**/dashboard/?*', lambda route: route.fulfill(content_type='text/html', body=html))
+        page.goto('http://localhost/dashboard/?sort=account&page=2')
+        calls = []
+
+        def respond(route):
+            calls.append(urlsplit(route.request.url).query)
+            data = {'ok': True, 'html_rows': '', 'total_count': 3, 'search_query': 'ac'}
+            if 'suggest=1' in calls[-1]:
+                data['suggestions'] = [{'value': 'Acme Systems', 'source': 'Account'},
+                                       {'value': 'Access review', 'source': 'Teams topic'},
+                                       {'value': 'Network access <test>', 'source': 'Description'}]
+            route.fulfill(json=data)
+
+        page.route('**/dashboard/live/**', respond)
+        rendered = render_to_string('hub/dashboard.html', self.context())
+        script = next(code for _, code in extract_scripts(rendered) if 'function runSearch()' in code)
+        page.add_script_tag(content=script)
+        page.evaluate('window.initDashboardRequestSearch()')
+        return calls
+
+    def test_dashboard_autocomplete(self):
+        for width, mobile in ((1280, False), (375, True)):
+            with self.subTest(width=width):
+                page = self.page(width, template='hub/dashboard.html', dark=mobile, mobile=mobile)
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                calls = self.bind_dashboard_search(page)
+                search = page.get_by_role('combobox', name='Search requests')
+                search.fill('ac')
+                option = page.get_by_role('option').first
+                option.wait_for()
+                self.assertEqual(calls, ['sort=account&q=ac&suggest=1'])
+                self.assertIn('<test>', page.get_by_role('option').last.inner_text())
+                self.assertLessEqual(page.get_by_role('listbox').evaluate('el => el.getBoundingClientRect().right'), width)
+                search.press('ArrowUp')
+                search.press('ArrowDown')
+                self.assertEqual(search.get_attribute('aria-activedescendant'), option.get_attribute('id'))
+                if mobile:
+                    option.tap()
+                else:
+                    search.press('Enter')
+                page.wait_for_url('**/?sort=account&q=Acme+Systems')
+                self.assertEqual(search.input_value(), 'Acme Systems')
+                self.assertEqual(search.get_attribute('aria-expanded'), 'false')
+                self.assertEqual(calls[1:], ['sort=account&q=Acme+Systems'])
+                search.fill('ac')
+                search.press('Escape')
+                page.wait_for_url('**/?sort=account&q=ac')
+                self.assertTrue(option.is_hidden())
+                search.fill('free text')
+                search.press('Enter')
+                page.wait_for_url('**/?sort=account&q=free+text')
+                self.assertFalse(errors)
+
+    def test_dashboard_suggestion_dismissal_and_late_responses(self):
+        page = self.page(812, 375, template='hub/dashboard.html')
+        self.bind_dashboard_search(page)
+        search = page.get_by_role('combobox', name='Search requests')
+        menu = page.get_by_role('listbox', name='Search suggestions')
+        pending = []
+
+        def hold_suggestions(route):
+            if 'suggest=1' in route.request.url:
+                pending.append(route)
+            else:
+                route.fulfill(json={'ok': True, 'html_rows': '', 'total_count': 4, 'search_query': 'a'})
+
+        page.route('**/dashboard/live/**', hold_suggestions)
+        result = {'ok': True, 'html_rows': '', 'total_count': 2, 'search_query': 'ac',
+                  'suggestions': [{'value': 'Acme', 'source': 'Account'}]}
+        with page.expect_request('**/dashboard/live/**'):
+            search.fill('ac')
+        search.press('Escape')
+        pending.pop().fulfill(json=result)
+        page.wait_for_url('**/?sort=account&q=ac')
+        self.assertTrue(menu.is_hidden())
+        with page.expect_request('**/dashboard/live/**'):
+            search.fill('acm')
+        with page.expect_request('**/dashboard/live/**') as request:
+            search.fill('a')
+            pending.pop().fulfill(json=result)
+        self.assertNotIn('suggest=', request.value.url)
+        page.wait_for_url('**/?sort=account&q=a')
+        self.assertTrue(menu.is_hidden())
+        search.dispatch_event('compositionstart')
+        search.fill('abc')
+        search.press('Enter')
+        self.assertEqual(page.url.split('?')[1], 'sort=account&q=a')
+        with page.expect_request('**/dashboard/live/**'):
+            search.dispatch_event('compositionend')
+        search.focus()
+        pending.pop().fulfill(json=result)
+        menu.wait_for()
+        search.press('Tab')
+        self.assertTrue(menu.is_hidden())
+
     def test_admin_request_toolbar_keeps_search_and_actions_visible(self):
+        from playwright.sync_api import expect
+
         fixture = {**self.context(), 'can_create_request': True, 'dashboard_search_query': 'sample',
                    'requests_total_count': 12345, 'filter_toggle_link': '?filters=1'}
         fixture['user'].christmas_default_overridden = True
@@ -1085,13 +1185,13 @@ class MobileBrowserTests(SimpleTestCase):
             with self.subTest(width=width, dark=dark):
                 page = self.page(width, template='hub/dashboard.html', fixture=fixture, dark=dark, mobile=width < 768)
                 toolbar = page.locator('.dashboard-toolbar')
-                search = toolbar.get_by_role('textbox')
+                search = toolbar.get_by_role('combobox', name='Search requests')
                 count = toolbar.get_by_text('12345 matches')
                 self.assertLessEqual(search.bounding_box()['x'] + search.bounding_box()['width'], count.bounding_box()['x'])
                 self.assertLessEqual(toolbar.evaluate('el => el.scrollWidth - el.clientWidth'), 1)
                 if dark:
                     for element in (toolbar.locator('..'), toolbar, count, toolbar.get_by_role('link', name='Toggle filters')):
-                        self.assertEqual(element.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
+                        expect(element).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                 search.focus()
                 page.keyboard.press('Tab')
                 self.assertTrue(toolbar.get_by_role('button', name='New Request').evaluate(

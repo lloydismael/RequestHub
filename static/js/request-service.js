@@ -1,125 +1,125 @@
 (() => {
   const data = document.getElementById('service-data');
   if (!data) return;
-  const groups = JSON.parse(data.textContent);
+  const options = JSON.parse(data.textContent);
   const root = data.closest('.rmf-service');
   const input = root.querySelector('[role=combobox]');
-  const account = input.form.elements.account_name;
-  const reselect = input.form.elements.service_reselect;
+  const { account_name: account, service_choice: choice } = input.form.elements;
   const clear = root.querySelector('button');
   const menu = document.getElementById('service-options');
+  const status = document.getElementById('service-status');
   const links = document.getElementById('service-links');
   const saved = Array.from(links.children);
-  const hint = document.getElementById('service-hint');
-  const help = hint.textContent;
-  const clean = value => value.trim().replace(/\s+/g, ' ');
-  const key = value => clean(value).toLowerCase();
-  const changedAccount = () => account && account.value.trim() !== root.dataset.account.trim();
+  const key = value => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const savedId = saved.length === 1 ? new URL(saved[0].href).searchParams.get('focus') : '';
+  const compact = value => key(value).replace(/[-\s]/g, '');
+  let expanded = false;
   let active = -1;
 
-  function close() {
-    menu.hidden = true;
-    active = -1;
-    input.setAttribute('aria-expanded', 'false');
-    input.removeAttribute('aria-activedescendant');
+  function highlight(index) {
+    menu.children[active]?.classList.remove('is-active');
+    active = index;
+    const row = menu.children[index];
+    if (!row) return input.removeAttribute('aria-activedescendant');
+    row.classList.add('is-active');
+    input.setAttribute('aria-activedescendant', row.id);
+    row.scrollIntoView({ block: 'nearest' });
   }
 
-  function preview() {
-    clear.hidden = !input.value;
-    links.replaceChildren();
-    if (changedAccount()) {
-      hint.textContent = 'Save the account change to search its SQRs.';
-      return;
-    }
-    if (input.value === root.dataset.original && !reselect.value) {
-      links.append(...saved);
-    } else {
-      const group = groups.find(item => key(item.name) === key(input.value));
-      for (const source of group?.sources || []) {
-        const link = document.createElement('a');
-        link.textContent = source.reference_code;
-        const tracker = new URL(root.dataset.tracker, location.origin);
-        if (tracker.origin !== location.origin) continue;
-        tracker.searchParams.set('focus', source.pk);
-        tracker.searchParams.set('q', source.reference_code);
-        link.href = tracker.href;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        links.append(link);
-      }
-    }
-    const n = links.childElementCount;
-    hint.textContent = n ? `${n} linked SQR${n === 1 ? '' : 's'}` : help;
-    if (!n && clean(input.value)) {
-      hint.textContent = input.value === root.dataset.original ? 'No visible SQR links' : 'For this REQ only';
-    }
+  function select(option) {
+    choice.value = String(option.pk);
+    input.value = option.name;
+    input.focus();
+    render();
+    menu.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
   }
 
-  function open() {
-    close();
-    if (changedAccount()) return;
+  function render() {
+    highlight(-1);
     menu.replaceChildren();
-    const query = key(input.value);
-    const options = groups.filter(item => key(item.name).includes(query));
-    if (query && !options.some(item => key(item.name) === query)) {
-      options.push({name: clean(input.value), sources: []});
+    links.replaceChildren();
+    const changed = Boolean(account && account.value.trim() !== root.dataset.account.trim());
+    if (changed !== input.readOnly) {
+      input.readOnly = changed;
+      input.value = changed ? '' : root.dataset.original;
+      choice.value = '';
     }
-    options.forEach(({name, sources}, index) => {
-      const option = document.createElement('div');
-      option.id = `service-option-${index}`;
-      option.setAttribute('role', 'option');
-      option.setAttribute('aria-selected', 'false');
-      const n = sources.length;
-      option.textContent = n ? `${name} · ${n} SQR${n === 1 ? '' : 's'}` : `Create “${name}” on this REQ only`;
-      option.addEventListener('mousedown', event => event.preventDefault());
-      option.addEventListener('click', () => {
-        input.value = name;
-        reselect.value = n ? '1' : '';
-        preview();
-        close();
-      });
-      menu.append(option);
-    });
-    menu.hidden = !options.length;
+    clear.hidden = changed || !input.value;
+    const untouched = !choice.value && input.value === root.dataset.original;
+    const selected = untouched ? savedId : choice.value;
+    const current = options.find(item => String(item.pk) === selected && item.name === input.value);
+    if (!changed && untouched) links.append(...saved);
+    else if (!changed && current) {
+      const url = new URL(root.dataset.tracker, location.origin);
+      url.searchParams.set('focus', current.pk);
+      url.searchParams.set('q', current.reference_code);
+      const link = document.createElement('a');
+      link.textContent = current.reference_code;
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      links.append(link);
+    }
+    const query = untouched || current ? '' : key(input.value);
+    const number = compact(query);
+    for (const option of changed || !expanded ? [] : options) {
+      if (!key(option.name).includes(query) && !compact(option.reference_code).includes(number || query)) continue;
+      const row = document.createElement('div');
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(untouched ? String(option.pk) === savedId : option === current));
+      row.id = `service-option-${option.pk}`;
+      const title = document.createElement('span');
+      title.textContent = option.name;
+      const code = document.createElement('strong');
+      code.textContent = option.reference_code;
+      row.append(title, code);
+      row.addEventListener('click', () => select(option));
+      menu.append(row);
+    }
+    menu.hidden = !menu.childElementCount;
     input.setAttribute('aria-expanded', String(!menu.hidden));
+    status.textContent = changed ? 'Save the account change to browse its SQRs.'
+      : !options.length ? 'No SQRs available for this account.'
+      : expanded && menu.hidden ? 'No matches. Try another SQR number or service name.' : '';
+    input.setCustomValidity(!changed && !untouched && !current && input.value.trim()
+      ? 'Select an SQR or clear the field.' : '');
   }
 
-  input.addEventListener('input', () => { reselect.value = ''; preview(); open(); });
-  input.addEventListener('focus', open);
-  input.addEventListener('click', open);
-  input.addEventListener('blur', close);
-  input.addEventListener('keydown', event => {
-    if (event.isComposing) return;
-    if (event.key === 'Escape') close();
-    if (event.key === 'Enter' && active >= 0) {
-      event.preventDefault();
-      menu.children[active].click();
-    }
-    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
-    event.preventDefault();
-    if (menu.hidden) open();
-    if (menu.hidden) return;
-    const count = menu.childElementCount;
-    menu.children[active]?.setAttribute('aria-selected', 'false');
-    active = event.key === 'ArrowDown' ? (active + 1) % count : active <= 0 ? count - 1 : active - 1;
-    const option = menu.children[active];
-    option.setAttribute('aria-selected', 'true');
-    input.setAttribute('aria-activedescendant', option.id);
-    option.scrollIntoView({block: 'nearest'});
+  function openList() {
+    if (expanded || input.readOnly) return;
+    expanded = true;
+    render();
+  }
+  input.addEventListener('focus', openList);
+  input.addEventListener('click', openList);
+  input.addEventListener('input', () => {
+    expanded = true;
+    choice.value = 'edited';
+    render();
   });
   clear.addEventListener('click', () => {
     input.value = '';
-    reselect.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
-    preview();
-    open();
   });
-  for (const type of ['change', 'input']) {
-    account?.addEventListener(type, () => {
-      if (changedAccount()) { input.value = ''; reselect.value = ''; }
-      close();
-      preview();
-    });
-  }
-  preview();
+  input.addEventListener('blur', () => highlight(-1));
+  input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && expanded) {
+      expanded = false;
+      render();
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') openList();
+    if (menu.hidden) return;
+    if (event.key === 'Enter' && active >= 0) menu.children[active].click();
+    else if (event.key === 'ArrowDown') highlight(Math.min(active + 1, menu.childElementCount - 1));
+    else if (event.key === 'ArrowUp') highlight(active < 0 ? menu.childElementCount - 1 : Math.max(0, active - 1));
+    else return;
+    event.preventDefault();
+  });
+  account?.addEventListener('input', render);
+  account?.addEventListener('change', render);
+  render();
 })();

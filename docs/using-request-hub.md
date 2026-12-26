@@ -21,11 +21,13 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 ### Reference Service Name
 
-**Request Details** shows the saved service name above the description without opening the editor. **Not set** means no service has been selected.
+**Request Details** shows the saved service name and any linked SQR numbers you can view. **Not set** means no service has been selected.
 
-In **Manage Request → Edit details**, use the optional **Reference Service Name** beside **Account**. Search for a project title. Each title appears once, even if several SQRs you can view for that account share it. Choose a title and select **Save changes** to reference all matching SQRs at that time. If an SQR is renamed later, the request keeps the original text.
+Focus the field to browse available SQRs. Results update as you type; partial numbers work with or without hyphens. Escape hides the list. If there are no SQRs available for this account, changing the search won't help. If there are no matches, shorten the search or clear it to browse again.
 
-To use a name without an SQR, create a new name and save it on this request only. Clear the field and save to remove the reference and its service links. Neither action edits an SQR or a shared service name.
+In **Manage Request → Edit details**, search **Reference Service Name** by SQR number or project title. The list shows SQRs you can view for this account. Check the number when titles match, select one row (or use the arrow keys and Enter), then select **Save changes**. Typing alone does not select an SQR.
+
+Clear the field and save to unlink it. Existing custom names and multiple links stay intact until you replace or clear them. An SQR rename does not update the saved name. Changing accounts clears the old reference; save the account change before selecting a new SQR. These actions do not edit the SQR itself.
 
 ### Updates and mentions
 
@@ -48,6 +50,7 @@ Record-specific assignment and review rules still apply. The application’s **A
 ## Dashboards and reports
 
 - **Dashboard:** Open a request from its reference code. Engineers can switch between primary and backup assignments.
+- **Search requests (Admin and PM-ESG):** Type two characters to see up to eight suggestions from matching requests. Use the arrow keys and Enter, or tap a suggestion, to search for that text across all pages. Press Escape to dismiss suggestions or Enter without highlighting one to search your own words.
 - **Operational:** Review active, completed and unassigned requests and the on-time rate. **Overdue** means due before today. **Due in 7 days** includes today through seven days from now. **Other active** covers later deadlines and requests without a due date. Unassigned work can fall in any of these groups.
 - **Activity Logs:** Review total hours, billable hours, entries and accounts. Utilisation is the billable share of total hours. A dash means no hours were logged. Page through the detailed logs and edit entries where your role permits.
 - **Filters** shows the selected months even when collapsed. Switching views and choosing **Export CSV** keep that period.

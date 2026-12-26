@@ -1,0 +1,9 @@
+{
+  "title": "Dashboard search suggestions",
+  "before_text": "Typing filtered the table without showing which terms matched.",
+  "after_text": "After two characters, choose a labeled suggestion to search all matching requests, or keep typing.",
+  "before_image": "pending-dashboard-autocomplete/before.png",
+  "after_image": "pending-dashboard-autocomplete/after.png",
+  "capture_note": "Chromium, synthetic dashboard fixture, same query ac. After: first option highlighted with Arrow Down.",
+  "evidence_kind": "ui"
+}

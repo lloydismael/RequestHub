@@ -157,6 +157,71 @@ class QueryPerformanceTests(TestCase):
         self.assertContains(page, self.request_obj.reference_code)
         self.assertNotContains(page, self.deleted.reference_code)
 
+    def test_dashboard_suggestions_scope_and_sources(self):
+        url = reverse('hub:dashboard-live')
+        self.client.force_login(self.requestor)
+        self.assertEqual(self.client.get(url, {'q': 'qu', 'suggest': '1'}).status_code, 403)
+        self.client.force_login(self.pm)
+        self.assertEqual(self.client.get(url, {'q': 'qu', 'suggest': '1', 'pm_esg_tab': 'assigned'}).json()['suggestions'], [])
+        self.client.force_login(self.admin)
+        self.assertNotIn('suggestions', self.client.get(url, {'q': 'qu'}).json())
+        Request.objects.filter(pk=self.request_obj.pk).update(
+            account_manager='Straße', description='long ' * 30 + 'needle', teams_chat_topic='Topic sample')
+        for query, source in [('qu', 'Account'), ('budget-0', 'Reference'), ('strasse', 'Account manager'),
+                              ('query r', 'Requestor'), ('query e', 'Engineer'), ('azure', 'Product category'),
+                              ('deploy', 'Engagement type'), ('ongo', 'Status'), ('needle', 'Description'),
+                              ('topic', 'Teams topic'), (self.request_obj.get_priority_display(), 'Priority')]:
+            with self.subTest(query=query):
+                data = self.client.get(url, {'q': query, 'suggest': '1'}).json()
+                self.assertIn(source, [item['source'] for item in data['suggestions']])
+                if query == 'needle':
+                    self.assertLessEqual(len(data['suggestions'][0]['value']), 80)
+        User.objects.filter(pk=self.retired.pk).update(first_name='QUINN')
+        Request.objects.filter(pk=self.request_obj.pk).update(account_manager='Quinn')
+        self.assertEqual(self.client.get(url, {'q': 'quinn', 'suggest': '1'}).json()['suggestions'],
+                         [{'value': 'Quinn', 'source': 'Account manager'}])
+        Request.objects.filter(pk=self.request_obj.pk).update(account_manager='')
+        self.assertEqual(self.client.get(url, {'q': 'quinn', 'suggest': '1'}).json()['suggestions'],
+                         [{'value': 'QUINN', 'source': 'Backup engineer'}])
+        Request.objects.filter(pk=self.request_obj.pk).update(engineer=None)
+        for query in (' q ', 'budget-retired', 'example.invalid', self.deleted.reference_code, 'topic sample'):
+            self.assertEqual(self.client.get(url, {'q': query, 'suggest': '1'}).json()['suggestions'], [])
+
+    def test_dashboard_optional_suggestions_do_not_block_search(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.admin)
+        url = reverse('hub:dashboard-live')
+        params = {'q': 'budget-0', 'suggest': '1'}
+        with patch('hub.services.dashboard_queries.dashboard_suggestions', side_effect=RuntimeError):
+            with self.assertLogs('hub.services.dashboard_queries', level='ERROR'):
+                data = self.client.get(url, params).json()
+        self.assertEqual(data['suggestions'], [])
+        self.assertIn('BUDGET-0', data['html_rows'])
+        poll = self.client.get(url, {**params, 'version': data['version']}).json()
+        self.assertFalse(poll['changed'])
+        self.assertNotIn('suggestions', poll)
+
+    def test_dashboard_suggestions_before_pagination(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        Request.objects.bulk_create([
+            Request(reference_code=f'AC-{i:02}', account=self.account, requestor=self.requestor,
+                    account_manager='Ac' if i == 0 else 'ACME') for i in range(35)
+        ])
+        self.client.force_login(self.admin)
+        url = reverse('hub:dashboard-live')
+        params = {'q': 'ac', 'page_size': 25, 'sort': 'reference_code', 'direction': 'desc'}
+        self.client.get(url, params)
+        with CaptureQueriesContext(connection) as ordinary:
+            self.client.get(url, params)
+        with self.assertNumQueries(len(ordinary) + 1):
+            data = self.client.get(url, {**params, 'suggest': '1'}).json()
+        self.assertNotIn('suggest=', data['html_pagination'] + data['html_metrics'])
+        self.assertNotIn('AC-00', data['html_rows'])
+        self.assertEqual([item['value'] for item in data['suggestions']], ['Ac'] + [f'AC-{i:02}' for i in range(7)])
+
     def test_request_edit_query_budget(self) -> None:
         """Choice metadata and the current account must remain available after editing-query changes."""
         page = self.get_page(8, self.requestor, "hub:request-edit", (self.request_obj.pk,))
