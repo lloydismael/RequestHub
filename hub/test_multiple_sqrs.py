@@ -111,6 +111,21 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         self.assertNotContains(self.client.get(self.url), 'id="service-data"')
         self.assertEqual(self.client.post(self.url, {"reference_service_name": "Blocked"}).status_code, 403)
 
+    def test_service_visible_without_opening_editor(self):
+        def overview():
+            response = self.client.get(self.url)
+            self.assertContains(response, '<dl class="rmf-overview">')
+            return response.content.decode().split('<dl class="rmf-overview">', 1)[1].split('</dl>', 1)[0]
+
+        self.create_sqr(engineer=self.other)
+        self.assertIn('<dd>Not set</dd>', overview())
+        self.save_details(reference_service_name="Cloud & Network")
+        for viewer in (self.engineer, self.other):
+            self.client.force_login(viewer)
+            summary = overview()
+            self.assertIn('<dt>Reference Service Name</dt>', summary)
+            self.assertIn('<dd>Cloud &amp; Network</dd>', summary)
+
     def test_only_explicit_reselection_links_later_matches(self):
         self.save_details(reference_service_name="Independent project")
         source = self.create_sqr()

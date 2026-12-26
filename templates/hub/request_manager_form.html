@@ -319,6 +319,12 @@
             </form>
             </details>
             <dl class="rmf-overview">
+                {% if form.reference_service_name %}
+                <div class="rmf-overview__description">
+                    <dt>{{ form.reference_service_name.label }}</dt>
+                    <dd>{{ object.reference_service_name|default:"Not set" }}</dd>
+                </div>
+                {% endif %}
                 {% if form.description and not form.description|form_editor_initially_hidden %}
                 <div class="rmf-overview__description"><dt>{{ form.description.label }}</dt><dd>{{ object.description|default:"No description provided." }}</dd></div>
                 {% endif %}
