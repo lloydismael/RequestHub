@@ -4,7 +4,7 @@
   const options = JSON.parse(data.textContent);
   const root = data.closest('.rmf-service');
   const input = root.querySelector('[role=combobox]');
-  const { account_name: account, service_choice: choice } = input.form.elements;
+  const { account_name: account, service_choice: choice, service_confirmation: confirmation } = input.form.elements;
   const clear = root.querySelector('button');
   const menu = document.getElementById('service-options');
   const status = document.getElementById('service-status');
@@ -13,6 +13,9 @@
   const key = value => value.trim().replace(/\s+/g, ' ').toLowerCase();
   const savedId = saved.length === 1 ? new URL(saved[0].href).searchParams.get('focus') : '';
   const compact = value => key(value).replace(/[-\s]/g, '');
+  const dialog = document.getElementById('service-dialog');
+  const editorAction = root.querySelector('[data-service-open]');
+  let external = JSON.parse(document.getElementById('service-confirmed')?.textContent || 'null');
   let expanded = false;
   let active = -1;
 
@@ -26,10 +29,16 @@
     row.scrollIntoView({ block: 'nearest' });
   }
 
-  function select(option) {
+  function select(option, fromDialog = false) {
+    external = fromDialog ? option : null;
+    if (confirmation) confirmation.value = fromDialog && !option.same_account ? `${option.pk}:${option.customer}` : '';
     choice.value = String(option.pk);
     input.value = option.name;
-    input.focus();
+    if (fromDialog) {
+      input.closest('details').open = true;
+      expanded = false;
+      editorAction.focus();
+    } else input.focus();
     render();
     menu.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
   }
@@ -45,9 +54,17 @@
       choice.value = '';
     }
     clear.hidden = changed || !input.value;
+    if (editorAction) {
+      editorAction.disabled = changed;
+      editorAction.textContent = input.value ? 'Change link' : 'Link to Existing SQR';
+    }
+    if (!choice.value || choice.value === 'edited') {
+      external = null;
+      if (confirmation) confirmation.value = '';
+    }
     const untouched = !choice.value && input.value === root.dataset.original;
     const selected = untouched ? savedId : choice.value;
-    const current = options.find(item => String(item.pk) === selected && item.name === input.value);
+    const current = external || options.find(item => String(item.pk) === selected && item.name === input.value);
     if (!changed && untouched) links.append(...saved);
     else if (!changed && current) {
       const url = new URL(root.dataset.tracker, location.origin);
@@ -79,7 +96,7 @@
     menu.hidden = !menu.childElementCount;
     input.setAttribute('aria-expanded', String(!menu.hidden));
     status.textContent = changed ? 'Save the account change to browse its SQRs.'
-      : !options.length ? 'No SQRs available for this account.'
+      : !options.length && !current && !(untouched && saved.length) ? 'No SQRs available for this account.'
       : expanded && menu.hidden ? 'No matches. Try another SQR number or service name.' : '';
     input.setCustomValidity(!changed && !untouched && !current && input.value.trim()
       ? 'Select an SQR or clear the field.' : '');
@@ -89,6 +106,103 @@
     if (expanded || input.readOnly) return;
     expanded = true;
     render();
+  }
+  if (dialog) {
+    const search = dialog.querySelector('input');
+    const browse = dialog.querySelector('[data-browse]');
+    const warning = dialog.querySelector('[data-warning]');
+    const results = dialog.querySelector('[data-results]');
+    const message = dialog.querySelector('[role=status]');
+    const back = dialog.querySelector('[data-back]');
+    let pending, timer, controller;
+
+    function choose(option) {
+      dialog.close();
+      select(option, true);
+    }
+
+    function showResults({ options: matches, more }) {
+      message.textContent = more ? 'Showing 50 results. Refine your search for more.'
+        : matches.length ? '' : search.value.trim() ? 'No matches. Try another number, service or customer.'
+        : 'No SQRs assigned to this request. Search for an existing SQR.';
+      let previous;
+      for (const option of matches) {
+        if (previous !== option.related) {
+          const heading = document.createElement('h3');
+          heading.textContent = option.related ? `Assigned to ${results.dataset.request}` : 'Other accessible SQRs';
+          results.append(heading);
+          previous = option.related;
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        const code = document.createElement('strong');
+        code.textContent = option.reference_code;
+        const label = document.createElement('span');
+        label.textContent = option.name;
+        const customer = document.createElement('small');
+        customer.textContent = option.customer + (option.same_account ? '' : ' · Different customer');
+        label.append(customer);
+        button.append(code, label);
+        button.onclick = () => {
+          if (option.same_account) return choose(option);
+          pending = option;
+          browse.hidden = true;
+          warning.hidden = false;
+          warning.querySelector('p').textContent = `${option.reference_code} · ${option.name} belongs to ${option.customer}. This request is for ${root.dataset.account}.`;
+          back.focus();
+        };
+        results.append(button);
+      }
+    }
+
+    function stopSearch() {
+      clearTimeout(timer);
+      controller?.abort();
+    }
+
+    function lookup(delay) {
+      stopSearch();
+      results.replaceChildren();
+      message.textContent = 'Searching...';
+      timer = setTimeout(async () => {
+        controller = new AbortController();
+        const { signal } = controller;
+        const url = new URL(location.pathname, location.origin);
+        url.searchParams.set('service_search', search.value.trim());
+        try {
+          const response = await fetch(url, { signal, cache: 'no-store' });
+          if (!response.ok) throw new Error();
+          const payload = await response.json();
+          if (!signal.aborted) showResults(payload);
+        } catch {
+          if (!signal.aborted) message.textContent = 'Could not load SQRs. Try searching again.';
+        }
+      }, delay);
+    }
+
+    function showSearch() {
+      warning.hidden = true;
+      browse.hidden = false;
+      search.focus();
+    }
+    document.querySelectorAll('[data-service-open]').forEach(button => {
+      button.onclick = () => {
+        if (input.readOnly) {
+          input.closest('details').open = true;
+          account.focus();
+          return;
+        }
+        search.value = '';
+        dialog.showModal();
+        showSearch();
+        lookup(0);
+      };
+    });
+    search.oninput = () => lookup(200);
+    dialog.onclose = stopSearch;
+    dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+    dialog.querySelector('[data-confirm]').onclick = () => choose(pending);
+    back.onclick = showSearch;
   }
   input.addEventListener('focus', openList);
   input.addEventListener('click', openList);

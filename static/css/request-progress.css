@@ -10,6 +10,37 @@
     --rmf-rule: rgba(167, 199, 244, .2);
     --rmf-tint: var(--account-soft, #1e395e);
 }
+#service-dialog {
+    width: min(38rem, 94vw);
+    max-height: 90dvh;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid var(--rmf-rule);
+    border-radius: 1rem;
+    background: #fff;
+    color: #192f3b;
+    overflow-wrap: anywhere;
+}
+.dark-mode #service-dialog { background: #152337; color: #edf4ff; }
+#service-dialog::backdrop { background: rgb(12 28 46 / 52%); }
+#service-dialog [data-results] { max-height: 48dvh; overflow: auto; padding: 4px; }
+#service-dialog h3 { margin: 1rem 0 .4rem; font-size: .8rem; text-transform: uppercase; color: var(--rmf-muted); }
+#service-dialog [data-results] button {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    width: 100%;
+    padding: .75rem .5rem;
+    text-align: left;
+    border: 0;
+    border-top: 1px solid var(--rmf-rule);
+    background: transparent;
+    color: inherit;
+}
+#service-dialog [data-results] button:hover { background: var(--rmf-tint); }
+#service-dialog :focus-visible { outline: 2px solid var(--rmf-accent); outline-offset: 1px; }
+#service-dialog [data-results] strong { color: var(--rmf-accent); }
+#service-dialog [data-results] span { flex: 1 1 14rem; min-width: 0; }
+#service-dialog small { display: block; color: var(--rmf-muted); }
 .rmf-page-header { align-items: center; flex-wrap: wrap; }
 .rmf-page-header__left { min-width: 0; }
 .rmf-page-header__ref { font-size: clamp(1.5rem, 2.5vw, 2rem); }
@@ -113,6 +144,9 @@ body.dark-mode .rmf-progress__step--current .rmf-progress__state { color: var(--
 .rmf-overview dd { font-size: .95rem; margin: .3rem 0 0; font-weight: 600; }
 .rmf-overview__description { grid-column: 1 / -1; padding-bottom: 1.15rem; border-bottom: 1px solid var(--rmf-rule); }
 .rmf-overview__description dd { white-space: pre-wrap; font-weight: 400; line-height: 1.6; }
+.rmf-overview__service { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .85rem; }
+.rmf-overview__service dt { width: 100%; }
+.rmf-service-action { background: none; border: 0; padding: 0; color: var(--rmf-accent); font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: .18em; }
 .rmf-update-count { display: inline-block; font-size: .78rem; background: var(--rmf-tint); color: var(--rmf-accent); border-radius: 1rem; margin-left: .4rem; padding: .18rem .5rem; }
 .request-manager-page .rmf-card__header { min-height: 4rem; padding: .85rem 1.3rem; }
 .request-manager-page .rmf-card__header-icon { background: none; border: none; width: auto; height: auto; color: var(--rmf-accent); }

@@ -154,6 +154,9 @@ class RequestDetailsForm(forms.ModelForm):
     def service_choice(self):
         return self.data.get("service_choice", "") if self.is_bound else ""
 
+    confirmed_service = ""
+    confirmed_option = None
+
     def clean(self):
         cleaned = super().clean()
         self.source_ids = None
@@ -177,7 +180,18 @@ class RequestDetailsForm(forms.ModelForm):
                 self.source_ids = [option["pk"]]
                 cleaned["reference_service_name"] = option["name"]
                 return cleaned
-        self.add_error("reference_service_name", "Select an SQR from this account or clear the field.")
+        if name and choice.isdecimal() and len(choice) <= 18:
+            source = self.service_sqrs.filter(pk=int(choice)).first()
+            if source and " ".join(source.project_title.split()) == name:
+                confirmation = f"{source.pk}:{source.customer_name.strip()}"
+                if self.data.get("service_confirmation") == confirmation:
+                    self.confirmed_service = confirmation
+                    self.confirmed_option = {"pk": source.pk, "name": name, "reference_code": source.reference_code}
+                    self.source_ids = [source.pk]
+                    return cleaned
+                self.add_error("reference_service_name", "Confirm the different customer in Link to Existing SQR.")
+                return cleaned
+        self.add_error("reference_service_name", "Select an available SQR or clear the field.")
         return cleaned
 
     @cached_property

@@ -14,7 +14,7 @@ from django.views.decorators.debug import sensitive_variables
 from .models import User
 from .login_throttle import finish, reserve
 from .sign_in_log import client_ip
-from .themes import DEFAULT_CUSTOM_COLORS, custom_theme_style, normalize_hex
+from .themes import DEFAULT_CUSTOM_COLORS, normalize_hex
 
 # Longest edge, in pixels, that a stored profile photo may have.
 AVATAR_MAX_EDGE = 512
@@ -37,6 +37,7 @@ APP_USERNAME_ALIASES = {"admin": "Admin", "admin1": "Admin1"}
 
 
 class ThemeForm(forms.ModelForm):
+    picker_choices = User.THEME_CHOICES
     banner_gradient = forms.ChoiceField(choices=User.BANNER_GRADIENT_CHOICES)
     custom_theme_primary = forms.CharField(required=False, max_length=7)
     custom_theme_secondary = forms.CharField(required=False, max_length=7)
@@ -114,10 +115,6 @@ class ThemeForm(forms.ModelForm):
             submitted = normalize_hex(self.data.get(name)) if self.is_bound else ""
             colors.append(submitted or normalize_hex(getattr(self.instance, name)) or fallback)
         return colors
-
-    @property
-    def custom_style(self):
-        return custom_theme_style(*self.custom_colors)
 
 
 class ProfileForm(forms.ModelForm):

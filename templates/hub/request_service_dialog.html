@@ -1,0 +1,21 @@
+<dialog id="service-dialog" aria-labelledby="service-dialog-title">
+    <div class="d-flex justify-content-between align-items-center gap-3">
+        <h2 class="h5 mb-0" id="service-dialog-title">Link to Existing SQR</h2>
+        <button type="button" class="rmf-service-action" data-cancel>Cancel</button>
+    </div>
+    <div data-browse>
+        <input type="search" class="form-control mt-3" aria-label="Search accessible SQRs" placeholder="Search by SQR number, service or customer" autofocus>
+        <small>Search all SQRs you can view. Select one reference.</small>
+        <div role="status" class="mt-2"></div>
+        <div data-results data-request="{{ object.reference_code }}"></div>
+    </div>
+    <div data-warning class="alert alert-warning mt-3 mb-0" hidden>
+        <strong>Different customer</strong>
+        <p class="mt-2"></p>
+        <p>Only the service reference will change. Customer records and request assignments will stay unchanged.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-light" data-back>Back to results</button>
+            <button type="button" class="btn btn-success" data-confirm>Use as reference only</button>
+        </div>
+    </div>
+</dialog>

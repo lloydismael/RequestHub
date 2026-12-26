@@ -116,6 +116,34 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         self.assertNotContains(self.client.get(self.url), 'id="service-data"')
         self.assertEqual(self.client.post(self.url, {"reference_service_name": "Blocked"}).status_code, 403)
 
+    def test_dialog_scope_order_and_confirmation(self):
+        related = self.create_sqr()
+        private = self.create_sqr(engineer=self.other)
+        other = self.create_sqr()
+        SqrSubmission.objects.filter(pk=other.pk).update(customer_name="Atlas", linked_request=None)
+
+        def search(term):
+            return self.client.get(self.url, {"service_search": term}).json()["options"]
+
+        self.assertEqual([r["pk"] for r in search("")], [related.pk])
+        matches = search("project")
+        self.assertEqual([r["pk"] for r in matches], [related.pk, other.pk])
+        self.assertTrue(matches[0]["same_account"])
+        self.assertFalse(search("atlas")[0]["same_account"])
+        self.assertEqual(search(other.reference_code.replace("-", ""))[0]["pk"], other.pk)
+        for sqr, customer in [(private, self.account.name), (other, "Stale")]:
+            self.save_details(invalid=True, reference_service_name=sqr.project_title, service_choice=sqr.pk,
+                              service_confirmation=f"{sqr.pk}:{customer}")
+        self.save_details(reference_service_name=other.project_title, service_choice=other.pk,
+                          service_confirmation=f"{other.pk}:Atlas")
+        self.assertEqual(self.rq.service_sources.get().sqr_id, other.pk)
+        other.refresh_from_db()
+        self.assertIsNone(other.linked_request_id)
+        self.assertEqual(other.customer_name, "Atlas")
+        for viewer in (self.other, self.requestor):
+            self.client.force_login(viewer)
+            self.assertEqual(self.client.get(self.url, {"service_search": ""}).status_code, 403)
+
     def test_service_visible_without_opening_editor(self):
         def overview():
             response = self.client.get(self.url)
@@ -123,13 +151,27 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
             return response.content.decode().split('<dl class="rmf-overview">', 1)[1].split('</dl>', 1)[0]
 
         self.create_sqr(engineer=self.other)
-        self.assertIn('<dd>Not set</dd>', overview())
+        empty = overview()
+        self.assertIn('No SQRs listed for this account.', empty)
+        self.assertIn('aria-controls="service-dialog"', empty)
+        self.assertIn('Link to Existing SQR', empty)
+        self.assertNotIn('Create SQR', empty)
+        for viewer in (self.other, self.requestor):
+            self.client.force_login(viewer)
+            restricted = overview()
+            self.assertIn('<dd>Not set</dd>', restricted)
+            self.assertNotIn('Link to Existing SQR', restricted)
+            self.assertNotIn('data-service-open', restricted)
+        self.client.force_login(self.engineer)
+        self.create_sqr()
+        self.assertIn('Link to Existing SQR', overview())
         Request.objects.filter(pk=self.rq.pk).update(reference_service_name="Cloud & Network")
         for viewer in (self.engineer, self.other):
             self.client.force_login(viewer)
             summary = overview()
             self.assertIn('<dt>Reference Service Name</dt>', summary)
             self.assertIn('<dd>Cloud &amp; Network</dd>', summary)
+            self.assertEqual('Change link' in summary, viewer == self.engineer)
 
         source = self.create_sqr()
         self.rq.service_sources.create(sqr=source)

@@ -134,8 +134,16 @@ class MobileBrowserTests(SimpleTestCase):
                 page.add_script_tag(content=script.read_text(encoding='utf-8'))
         return page
 
-    def admin_profile_page(self, *, dark=False, native_dialog=True):
+    def admin_profile_page(self, *, dark=False, native_dialog=True, theme=None):
         fixture = {**self.context(), 'show_classic_sqr_tracker': True, 'backup_max_bytes': 25 * 1024 * 1024}
+        if theme:
+            user = fixture['user']
+            user.christmas_default_overridden = True
+            user.banner_gradient = theme
+            if theme == 'custom':
+                user.custom_theme_primary, user.custom_theme_secondary, user.custom_theme_tertiary = (
+                    '#2563eb', '#7c3aed', '#06b6d4')
+            fixture['theme_form'] = ThemeForm(instance=user)
         template = 'accounts/profile_form.html'
         page = self.page(width=320, template=template, dark=dark, fixture=fixture, scripts=())
         if not native_dialog:
@@ -144,8 +152,80 @@ class MobileBrowserTests(SimpleTestCase):
                       if not attrs and '// Tab switching' in script)
         page.add_script_tag(content=script)
         page.add_script_tag(path=settings.BASE_DIR / 'static' / 'js' / 'sqr-classic-visibility.js')
-        page.get_by_role('button', name='Personalization').click()
+        page.get_by_role('button', name='Themes' if theme else 'Personalization', exact=True).first.click()
         return page
+
+    def test_theme_keyboard_preview_reflows_and_respects_appearance(self):
+        from playwright.sync_api import expect
+
+        page = self.admin_profile_page(theme='default')
+        page.emulate_media(reduced_motion='reduce')
+        base = (settings.BASE_DIR / 'templates' / 'base.html').read_text(encoding='utf-8')
+        page.add_script_tag(content=next(script for _, script in extract_scripts(base) if 'const safelyReadTheme' in script))
+        form = page.locator('#profile-theme-form')
+        apply = form.get_by_role('button', name='Apply Theme')
+        expect(apply).to_be_disabled()
+        page.add_script_tag(path=settings.BASE_DIR / 'static' / 'js' / 'christmas-theme.js')
+        form.get_by_role('radio', name='Default').press('ArrowLeft')
+        christmas = form.get_by_role('radio', name='Christmas')
+        expect(christmas).to_be_checked()
+        expect(form.locator('#christmas-controls')).to_be_visible()
+        christmas.press('ArrowLeft')
+        expect(form.locator('#christmas-controls')).to_be_hidden()
+        expect(form.get_by_role('radio', name='Black OLED')).to_be_checked()
+        expect(form.locator('.account-theme-option:has(:focus-visible)')).to_have_css('outline-style', 'solid')
+        expect(apply).to_be_enabled()
+        black = 'rgb(0, 0, 0)'
+        body = page.locator('body')
+        expect(body).not_to_have_css('background-color', black)
+        toggle = page.locator('label[for="theme-checkbox"]')
+        toggle.click()
+        for surface in (body, page.locator('.navbar'), form.locator('.profile-card')):
+            expect(surface).to_have_css('background-color', black)
+            expect(surface).to_have_css('background-image', 'none')
+        page.add_style_tag(content='html { font-size: 20px !important; }')
+        for width, height in ((320, 640), (375, 812), (812, 375), (1440, 960)):
+            with self.subTest(width=width):
+                page.set_viewport_size({'width': width, 'height': height})
+                self.assertTrue(form.locator('.account-theme-option').evaluate_all('''async options => {
+                    await document.fonts.ready;
+                    return options.every(option => {
+                        const box = option.getBoundingClientRect();
+                        return box.left >= 0 && box.right <= innerWidth && box.height >= 44
+                            && option.scrollWidth <= option.clientWidth;
+                    });
+                }'''))
+        toggle.click()
+        expect(body).not_to_have_css('background-color', black)
+        expect(body).to_have_attribute('data-account-theme', 'oled')
+        form.get_by_role('button', name='Cancel preview').click()
+        expect(form.get_by_role('radio', name='Default')).to_be_checked()
+        expect(body).to_have_attribute('data-account-theme', 'default')
+        expect(apply).to_be_disabled()
+
+    def test_saved_theme_survives_cancel_and_preference_edits(self):
+        from playwright.sync_api import expect
+
+        for theme in ('forest', 'custom', 'christmas'):
+            with self.subTest(theme=theme):
+                page = self.admin_profile_page(theme=theme, dark=True)
+                if theme == 'christmas':
+                    page.add_script_tag(path=settings.BASE_DIR / 'static' / 'js' / 'christmas-theme.js')
+                form = page.locator('#profile-theme-form')
+                selected = form.locator('input[name="banner_gradient"]:checked')
+                expected = 1 if theme == 'christmas' else 0
+                expect(selected).to_have_count(expected)
+                form.get_by_role('radio', name='Blue').check()
+                form.get_by_role('button', name='Cancel preview').click()
+                expect(page.locator('body')).to_have_attribute('data-account-theme', theme)
+                expect(selected).to_have_count(expected)
+                if theme == 'custom':
+                    form.locator('#custom-hex-primary').fill('#123456')
+                if theme == 'christmas':
+                    form.locator('#christmas-effects-toggle').click()
+                if theme != 'forest':
+                    expect(form.get_by_role('button', name='Apply Theme')).to_be_enabled()
+                self.assertEqual(form.evaluate("el => new FormData(el).getAll('banner_gradient')"), [theme])
 
     def test_profile_sections_fit_phone_and_expose_active_button(self):
         from playwright.sync_api import expect
@@ -1173,6 +1253,31 @@ class MobileBrowserTests(SimpleTestCase):
         menu.wait_for()
         search.press('Tab')
         self.assertTrue(menu.is_hidden())
+
+    def test_oled_dashboard_preserves_alerts_on_hover(self):
+        from playwright.sync_api import expect
+
+        fixture = self.context()
+        fixture['user'].christmas_default_overridden = True
+        fixture['user'].banner_gradient = 'oled'
+        page = self.page(1280, template='hub/dashboard.html', fixture=fixture, dark=True, mobile=False)
+        rows = page.locator('.dashboard-table-wrapper tbody').first
+        rows.evaluate('''body => {
+            body.innerHTML = `<tr><td>Normal</td></tr>
+                <tr class="table-danger"><td>Overdue</td></tr>
+                <tr><td class="table-warning">Warning</td></tr>`;
+        }''')
+        colors = set()
+        for label in ('Normal', 'Overdue', 'Warning'):
+            cell = rows.get_by_text(label, exact=True)
+            color = cell.evaluate('el => getComputedStyle(el).backgroundColor')
+            colors.add(color)
+            cell.hover()
+            if label == 'Normal':
+                expect(cell).not_to_have_css('background-color', color)
+            else:
+                expect(cell).to_have_css('background-color', color)
+        self.assertEqual(len(colors), 3)
 
     def test_admin_request_toolbar_keeps_search_and_actions_visible(self):
         from playwright.sync_api import expect

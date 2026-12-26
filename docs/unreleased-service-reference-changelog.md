@@ -1,5 +1,11 @@
 # Unreleased: Reference Service Name on REQ management
 
+## Link an existing SQR from Request Details
+
+Authorized editors can use **Link to Existing SQR** or **Change link** without leaving Request Details. The dialog lists assigned SQRs first and searches visible records by number, service or customer. The server rechecks access, title and cross-customer confirmation before saving one reference. Assignments and customers remain unchanged. Creation stays on the SQR page. Updated the guide, versioned request assets, Django permission and save tests, and Chromium dialog coverage.
+
+[Before and after evidence](../hub/changelog_assets/pending-req-sqr-inline/comparison.json)
+
 ## Select one account SQR
 
 Focusing the field opens inline suggestions. Partial SQR numbers match with or without hyphens, and an empty account stays distinct from an unmatched search. Narrow results stack the number below the name. The selected number appears directly below the input and in the saved overview for authorized viewers. Versioned CSS and JavaScript refresh stale picker assets. Browser checks cover filtering, keyboard selection and empty states; Django coverage checks saved number visibility.

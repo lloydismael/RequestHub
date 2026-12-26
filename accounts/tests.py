@@ -521,7 +521,7 @@ class ProfileSmokeTests(TestCase):
                 self.assertFalse(self.user.profile_completed)
                 self.assertFalse(self.user.show_chatbot)
                 reopened = self.client.get(reverse("accounts:update"))
-                self.assertContains(reopened, f'data-account-theme="{theme}"')
+                self.assertIn(f'data-account-theme="{theme}"', self._body_tag(reopened))
                 self.assertContains(reopened, "Apply Theme")
                 self.assertEqual("account-themed" in self._body_tag(reopened), theme != "default")
                 from django.templatetags.static import static
@@ -529,9 +529,10 @@ class ProfileSmokeTests(TestCase):
         other.refresh_from_db()
         self.assertEqual(other.banner_gradient, "blue")
 
-    def test_christmas_theme_can_be_previewed_and_saved(self):
+    @patch("accounts.models.timezone.localdate", new=lambda **kwargs: date(2027, 1, 1))
+    def test_christmas_theme_can_be_selected_and_saved_outside_the_season(self):
         page = self.client.get(reverse("accounts:update"))
-        self.assertContains(page, 'value="christmas"')
+        self.assertContains(page, 'type="radio" name="banner_gradient" value="christmas"', count=1)
         self.assertContains(page, 'id="christmas-effects-toggle"')
         from django.templatetags.static import static
         self.assertContains(page, static('css/christmas-theme.css'))
@@ -548,7 +549,8 @@ class ProfileSmokeTests(TestCase):
         self.assertEqual(self.user.account_theme, "christmas")
         self.assertFalse(self.user.profile_completed)
         reopened = self.client.get(reverse("accounts:update"))
-        self.assertContains(reopened, 'data-account-theme="christmas"')
+        self.assertIn('data-account-theme="christmas"', self._body_tag(reopened))
+        self.assertContains(reopened, 'name="banner_gradient" value="christmas" checked')
         self.assertContains(reopened, "Cancel preview")
 
     @patch("accounts.models.timezone.localdate", new=lambda **kwargs: date(2027, 1, 1))
@@ -628,11 +630,14 @@ class ProfileSmokeTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.banner_gradient, "teal")
 
-    def test_theme_picker_has_all_choices_and_native_radios(self):
+    def test_theme_picker_only_offers_current_presets_and_preserves_retired_theme(self):
+        User.objects.filter(pk=self.user.pk).update(banner_gradient="forest", christmas_default_overridden=True)
         response = self.client.get(reverse("accounts:update"))
-        for theme, label in User.BANNER_GRADIENT_CHOICES:
-            self.assertContains(response, f'data-account-theme="{theme}"')
-            self.assertContains(response, f'type="radio" name="banner_gradient" value="{theme}"')
+        radios = re.findall(r'type="radio" name="banner_gradient" value="([^"]+)"', response.content.decode())
+        self.assertEqual(radios, ["default", "blue", "teal", "violet", "amber", "oled", "christmas"])
+        self.assertIn('data-account-theme="forest"', self._body_tag(response))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.banner_gradient, "forest")
         self.assertNotContains(response, "Edit Banner")
         self.assertNotContains(response, "Save Banner")
 

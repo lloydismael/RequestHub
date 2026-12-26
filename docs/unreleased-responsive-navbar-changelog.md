@@ -1,5 +1,11 @@
 # Unreleased: Responsive navigation
 
+## Signature wordmark
+
+The signed-in navbar replaces [semibold text](../hub/changelog_assets/pending-responsive-navbar/signature-before.png) with a [vertically centered serif wordmark](../hub/changelog_assets/pending-responsive-navbar/signature-after.png). Only R and H use blue italic Georgia. The other letters use Baskerville Old Face with a Georgia fallback. The dashboard link behavior is unchanged. Updated the stylesheet cache version.
+
+Dashboard captures show the light surface. Checked both surface colors and verified vertical centering at 320, 375, 768 and 1300 px. In Notifications → Changelogs, a reader could not see the draft or fetch its images. Both PNGs matched byte-for-byte after test publication in disposable SQLite with a JSON containment adapter and PostgreSQL indexes omitted. No live release was published.
+
 ## Fixed
 
 - Signed-in users can switch pages directly without opening a menu. At compact widths such as 1,259px, the navbar centers the permitted page icons between the Request Hub wordmark and the theme and account controls. Wide screens retain text labels from 81.25em (normally 1,300px).

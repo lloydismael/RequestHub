@@ -50,13 +50,13 @@
     <link rel="stylesheet" href="{% static 'css/app.css' %}?v=31">
     {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'hub/form_runtime.css' %}">{% endif %}
     <link rel="stylesheet" href="{% static 'css/liquid-glass.css' %}?v=16">
-    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/liquid-glass-dashboard.css' %}?v=67-dashboard-search">{% endif %}
+    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/liquid-glass-dashboard.css' %}?v=68-signature">{% endif %}
     <!-- Ambient background layer renders below content; defer so it doesn't block first paint -->
     <link rel="stylesheet" href="{% static 'css/liquid-glass-ambient.css' %}?v=4" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="{% static 'css/liquid-glass-ambient.css' %}?v=4"></noscript>
-    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/account-themes.css' %}?v=6">{% endif %}
+    {% if not login_asset_profile %}<link rel="stylesheet" href="{% static 'css/account-themes.css' %}?v=457fb7c2e5">{% endif %}
     {% if request.user.is_authenticated %}
-    <link rel="stylesheet" href="{% static 'css/christmas-theme.css' %}?v=18">
+    <link rel="stylesheet" href="{% static 'css/christmas-theme.css' %}?v=19">
     <link rel="preload" as="image" href="{% static 'images/christmas-santa-sleigh.svg' %}">
     {% endif %}
     {% if request.user.is_authenticated or christmas_login_enabled %}
@@ -99,7 +99,11 @@
     <nav class="navbar navbar-dark bg-gradient-primary shadow-sm{% if request.user.is_authenticated %} rh-primary-nav seasonal-lights{% endif %}" data-nav-surface="light" data-nav-default-surface="light" data-seasonal-lights-theme="christmas" aria-label="Main navigation">
         <div class="container-fluid">
             <a class="navbar-brand fw-semibold"{% if not request.user.is_authenticated %} href="{% url 'landing' %}"{% elif nav_route != 'hub:dashboard' %} href="{% url 'hub:dashboard' %}"{% endif %}>
-                <span>Request Hub</span>
+                {% if request.user.is_authenticated %}
+                    <span class="rh-wordmark" role="img" aria-label="Request Hub"><i>R</i>equest <i>H</i>ub</span>
+                {% else %}
+                    <span>Request Hub</span>
+                {% endif %}
             </a>
             {% if request.user.is_authenticated %}
                 <div class="rh-primary-nav__controls">

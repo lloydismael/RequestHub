@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load form_customization static %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile-settings.css' %}?v=67a2f52b39"><link rel="stylesheet" href="{% static 'css/recovery.css' %}?v=2">{% if request.user.role == 'admin' %}<noscript><style>#profile-panel-settings { display: block; }</style></noscript>{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/profile-settings.css' %}?v=8"><link rel="stylesheet" href="{% static 'css/recovery.css' %}?v=2">{% if request.user.role == 'admin' %}<noscript><style>#profile-panel-settings { display: block; }</style></noscript>{% endif %}{% endblock %}
 {% block title %}Settings · Request Hub{% endblock %}
 {% block body_class %}profile-page-shell{% endblock %}
 {% block content %}
@@ -224,17 +224,12 @@
             <fieldset aria-describedby="theme-description{% if request.user.uses_christmas_default %} christmas-default-notice{% endif %}">
                 <legend class="visually-hidden">Choose your theme</legend>
                 <div class="account-theme-grid">
-                    {% for value, label in theme_form.fields.banner_gradient.choices %}
-                    {% if value %}
-                    <label class="account-theme-card" data-account-theme="{{ value }}"{% if value == 'custom' %} id="theme-card-custom" style="{{ theme_form.custom_style }}"{% endif %}>
+                    {% for value, label in theme_form.picker_choices %}
+                    <label class="account-theme-option">
                         <input type="radio" name="banner_gradient" value="{{ value }}" {% if selected_theme == value %}checked{% endif %}>
-                        <span class="account-theme-card__preview" aria-hidden="true"></span>
-                        <span class="account-theme-card__footer">
-                            {{ label }}
-                            <i class="account-theme-card__selected bi bi-check-circle-fill" aria-hidden="true"></i>
-                        </span>
+                        <span class="account-theme-swatch" data-account-theme="{{ value }}" aria-hidden="true"></span>
+                        {{ label }}
                     </label>
-                    {% endif %}
                     {% endfor %}
                 </div>
             </fieldset>
@@ -519,7 +514,8 @@
     const effectInputs = Array.from(themeForm.querySelectorAll('[data-christmas-effect]'));
     const savedEffects = JSON.parse(document.getElementById('christmas-effects-settings').textContent);
     const customPanel = document.getElementById('theme-custom-panel');
-    const customCard = document.getElementById('theme-card-custom');
+    const themeOptions = Array.from(themeForm.querySelectorAll('input[name="banner_gradient"]'));
+    const applyTheme = themeForm.querySelector('[name="save_theme"]');
     const hexInputs = Array.from(customPanel.querySelectorAll('input[type="text"][data-color-slot]'));
     const pickers = Array.from(customPanel.querySelectorAll('input[type="color"][data-color-slot]'));
     const savedColors = customPanel.dataset.savedColors.split(',');
@@ -561,7 +557,7 @@
         return HEX.test(hex) ? hex : '';
     };
     const setVars = (el, vars) => Object.entries(vars).forEach(([name, value]) => el.style.setProperty(name, value));
-    const selectedTheme = () => themeForm.querySelector('input[name="banner_gradient"]:checked').value;
+    const selectedTheme = () => themeOptions.find(option => option.checked)?.value || savedTheme;
     const currentColors = () => hexInputs.map((input) => normalizeHex(input.value));
     const lightFlow = document.getElementById('christmas-light-flow');
     const currentEffects = () => ({
@@ -577,7 +573,6 @@
         const colors = currentColors();
         const validCustom = colors.every(Boolean);
         const isCustom = value === 'custom';
-        if (validCustom) setVars(customCard, customVars(colors));
         customPanel.hidden = !isCustom;
         hexInputs.forEach((input) => { input.disabled = !isCustom; });
         body.dataset.accountTheme = value;
@@ -589,10 +584,11 @@
             || effectInputs.some(input => input.checked !== savedEffects[input.dataset.christmasEffect]);
         const dirty = value !== savedTheme || (isCustom && colors.join() !== savedColors.join()) || effectsDirty;
         cancelTheme.hidden = !dirty;
-        themeStatus.textContent = dirty ? 'Preview only — select Apply Theme to save.' : 'Saved to your account. Available on every device.';
+        applyTheme.disabled = !dirty;
+        themeStatus.textContent = dirty ? 'Preview only — select Apply Theme to save.' : 'Current theme: {{ request.user.account_theme_label|escapejs }}';
     };
     const restoreSaved = () => {
-        themeForm.querySelector(`input[name="banner_gradient"][value="${savedTheme}"]`).checked = true;
+        themeOptions.forEach(option => { option.checked = option.value === savedTheme; });
         setColors(savedColors);
         effectInputs.forEach(input => { input.checked = savedEffects[input.dataset.christmasEffect]; });
         lightFlow.value = savedEffects.light_flow;
@@ -627,7 +623,6 @@
     customPanel.querySelectorAll('[data-combo]').forEach((button) => {
         button.addEventListener('click', () => {
             setColors(button.dataset.combo.split(','));
-            themeForm.querySelector('input[name="banner_gradient"][value="custom"]').checked = true;
             render();
         });
     });
@@ -639,6 +634,10 @@
     if (window.location.hash === '#christmas') {
         themeForm.querySelector('input[name="banner_gradient"][value="christmas"]').checked = true;
     }
+    // Keep retired themes when saving preferences without a matching radio.
+    themeForm.addEventListener('formdata', ({ formData }) => {
+        if (!formData.has('banner_gradient')) formData.set('banner_gradient', savedTheme);
+    });
     render();
 
     // Live avatar preview with an optional crop step before upload.

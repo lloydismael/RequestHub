@@ -21,9 +21,7 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 ### Reference Service Name
 
-**Request Details** shows the saved service name and any linked SQR numbers you can view. **Not set** means no service has been selected.
-
-Focus the field to browse available SQRs. Results update as you type; partial numbers work with or without hyphens. Escape hides the list. If there are no SQRs available for this account, changing the search won't help. If there are no matches, shorten the search or clear it to browse again.
+Choose **Link to Existing SQR** or **Change link** in Request Details. The dialog shows SQRs assigned to the request first. Search by number, service name or customer across SQRs you can view. If more than 50 match, narrow the search. Select one SQR. For a different customer, check both names and choose **Use as reference only** or go back. **Save changes** saves the reference without changing customers or SQR assignments. Create new SQRs only on the SQR page.
 
 In **Manage Request → Edit details**, search **Reference Service Name** by SQR number or project title. The list shows SQRs you can view for this account. Check the number when titles match, select one row (or use the arrow keys and Enter), then select **Save changes**. Typing alone does not select an SQR.
 
@@ -69,4 +67,10 @@ See [tracker filters, delivery, and maintenance](unreleased-sqr-unified-tracker-
 
 ## Profile and administration
 
-Use **Settings → Themes** to preview or apply an account theme. The Christmas theme’s **Light flow** starts at **100%** for new accounts. Existing accounts are reset to **100%** once during the update, including accounts that previously used **Steady** or a slower speed. After the update, choose any speed and select **Apply Theme** to save it across devices. Reduced-motion settings and other Christmas effects preferences are unchanged. The light/dark control is separate. For authorized administrators, the [Form Editor guide](form-editor.md) covers form customization, and the [Admin Profile guide](unreleased-admin-profile-tools-changelog.md) covers Classic Tracker visibility and recovery options.
+In **Settings → Themes**, select **Default**, **Blue**, **Teal**, **Violet**, **Amber**, **Black OLED**, or **Christmas** to preview it. Choose **Apply Theme** to save across devices or **Cancel preview** to return to your saved theme. The light/dark switch is separate: Black OLED uses true black in dark mode and neutral colors in light mode.
+
+Select **Christmas** year-round to adjust effects and **Light flow**. Select **Apply Theme** to save your settings across devices. Light flow starts at **100%** for new accounts. The one-time speed reset does not change reduced-motion or other effects preferences.
+
+Retired themes remain active until you apply a replacement. They are no longer available to reselect.
+
+For authorized administrators, the [Form Editor guide](form-editor.md) covers form customization, and the [Admin Profile guide](unreleased-admin-profile-tools-changelog.md) covers Classic Tracker visibility and recovery options.

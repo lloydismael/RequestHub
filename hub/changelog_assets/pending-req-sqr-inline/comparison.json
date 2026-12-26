@@ -1,0 +1,9 @@
+{
+  "title": "Link an existing SQR from Request Details",
+  "before_text": "An empty service reference showed Not set, even when the account had no matching SQRs.",
+  "after_text": "Link to Existing SQR opens a searchable dialog with assigned records first. Different customers require confirmation. Only the reference changes on save.",
+  "before_image": "pending-req-sqr-inline/before.png",
+  "after_image": "pending-req-sqr-inline/after.png",
+  "capture_note": "Chromium with synthetic data: original empty overview and the Django dialog with simulated search results using the request stylesheet and script.",
+  "evidence_kind": "ui"
+}

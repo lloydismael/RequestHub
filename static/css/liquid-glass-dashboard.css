@@ -42,6 +42,7 @@ body:not(.page-login) .navbar {
 body:not(.page-login) .navbar[data-nav-surface="dark"],
 body.dark-mode:not(.page-login) .navbar {
     --nav-ink: #f8fbff;
+    --nav-initial: #8ec5ff;
     --nav-ink-hover: #ffffff;
     --nav-active-ink: #ffffff;
     --nav-veil:
@@ -55,6 +56,7 @@ body.dark-mode:not(.page-login) .navbar {
 
 body.dark-mode:not(.page-login) .navbar[data-nav-surface="light"] {
     --nav-ink: #061f46;
+    --nav-initial: #104fb6;
     --nav-ink-hover: #082e68;
     --nav-active-ink: #063b8a;
     --nav-veil:
@@ -177,11 +179,15 @@ body:not(.page-login) .rh-primary-nav .navbar-brand {
     font-size: 1.0625rem;
 }
 
-.rh-primary-nav .navbar-brand span {
-    min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.15;
+.rh-primary-nav .rh-wordmark {
+    font: 400 1.25rem/1 "Baskerville Old Face", Georgia, serif;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.rh-wordmark i {
+    font: italic 1.22em/1 Georgia, serif;
+    color: var(--nav-initial, #104fb6);
 }
 
 .rh-primary-nav__controls {
@@ -368,6 +374,7 @@ body.dark-mode:not(.page-login) .theme-toggle-wrapper .checkbox-label {
 body.pref-reduce-effects:not(.page-login) .navbar[data-nav-surface],
 body.pref-reduce-effects.dark-mode:not(.page-login) .navbar[data-nav-surface] {
     --nav-ink: #f8fafc;
+    --nav-initial: #8ec5ff;
     --nav-ink-hover: #ffffff;
     --nav-active-ink: #ffffff;
     --nav-veil: linear-gradient(#1f2a44, #1f2a44);
@@ -573,7 +580,10 @@ body:not(.page-login) .rh-primary-nav .nav-link[aria-current="page"] {
 
     body:not(.page-login, .view-mobile) .rh-primary-nav .navbar-brand {
         padding: 0.45rem 0.75rem;
-        font-size: 1.25rem;
+    }
+
+    body:not(.view-mobile) .rh-primary-nav .rh-wordmark {
+        font-size: 1.375rem;
     }
 
     body:not(.view-mobile) .rh-primary-nav .navbar-nav {
