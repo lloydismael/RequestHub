@@ -2,6 +2,8 @@
 
 ## Search suggestions
 
+- Updated the live-search test fixture for autocomplete. It previously failed during initialization; it now checks that Enter closes suggestions, keeps the free-text query in sort links and resets pagination. No production UI changed in this test fix.
+
 - Admin and PM-ESG users can type two characters to see up to eight distinct suggestions from requests in their current tab and filters, across all pages. Use the arrow keys and Enter, click or tap to search all matching requests. Escape dismisses the list; Enter without a selection searches free text.
 - Suggestions include accounts, references, requestors, account managers, engineers and backups, product categories, engagement types, statuses, priorities, description excerpts and available Teams topics. Exact matches rank above prefixes and other matches.
 - The existing live search adds one optional query before pagination. Polling and saved URLs omit the suggestion flag. The themed combobox ignores stale responses and supports input composition. Updated the stylesheet version and [user guide](using-request-hub.md).

@@ -28,21 +28,35 @@ test('live search preserves its query in sort links and resets pagination', asyn
     const script = [...template.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(match => match[1])
         .find(source => source.includes('function runSearch()'));
     const events = {};
-    const input = {value: 'needle', dataset: {}, addEventListener: (name, fn) => { events[name] = fn; }};
+    const input = {
+        value: 'needle', dataset: {}, focus() {},
+        setAttribute(name, value) { this[name] = value; },
+        removeAttribute(name) { delete this[name]; },
+        addEventListener(name, fn) { events[name] = fn; },
+    };
+    const suggestions = {children: [], addEventListener() {}, replaceChildren() { this.children = []; }};
+    const elements = {
+        'dashboard-request-search': input,
+        'dashboard-suggestions': suggestions,
+        'dashboard-search-status': {textContent: ''},
+        'dashboard-live-root': {dataset: {liveUrl: '/live/'}},
+    };
     const link = {href: 'http://localhost/dashboard/?page=2&sort=created&direction=asc'};
     let ready;
     vm.runInNewContext(script, {
         URL, URLSearchParams, AbortController,
-        document: {getElementById: id => id === 'dashboard-request-search' ? input : id === 'dashboard-live-root' ? {dataset: {liveUrl: '/live/'}} : null,
+        document: {getElementById: id => elements[id] ?? null, body: {append() {}}, activeElement: input,
             querySelector: () => null, querySelectorAll: selector => selector.includes('thead') ? [link] : [],
             addEventListener: (name, fn) => { if (name === 'DOMContentLoaded') ready = fn; }},
         window: {location: {href: 'http://localhost/dashboard/?page=2', pathname: '/dashboard/', search: '?page=2', hash: ''},
-            clearTimeout: () => {}, history: {replaceState: () => {}}},
+            addEventListener() {}, clearTimeout: () => {}, history: {replaceState: () => {}}},
         fetch: () => Promise.resolve({ok: true, json: () => Promise.resolve({ok: true, html_rows: 'new rows', total_count: 1})}),
     });
     ready();
     events.keydown({key: 'Enter', preventDefault: () => {}});
     await new Promise(resolve => setImmediate(resolve));
+    assert.equal(suggestions.hidden, true);
+    assert.equal(input['aria-expanded'], 'false');
     assert.equal(new URL(link.href).searchParams.get('q'), 'needle');
     assert.equal(new URL(link.href).searchParams.has('page'), false);
 });
