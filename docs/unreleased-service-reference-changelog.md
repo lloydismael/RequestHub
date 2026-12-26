@@ -1,5 +1,11 @@
 # Unreleased: Reference Service Name on REQ management
 
+## Show the saved name without editing
+
+[Before](../hub/changelog_assets/pending-req-service-overview/before.png), viewing the name required opening the fields. [After](../hub/changelog_assets/pending-req-service-overview/after.png), Request Details shows it above Description, or **Not set** when empty. Editing and SQR lookup are unchanged. The user guide and regression tests cover this display for editors and read-only viewers. Verified with synthetic Chromium captures, a 375 px viewport, and Notifications feed visibility tests.
+
+## Earlier service lookup changes
+
 **Before:** The previous **Request Details** lookup suggested a reusable service name and its recent SQR. [Historical lookup](../hub/changelog_assets/pending-release-189/fb02f11-before.png)
 
 **After:** In **Manage Request → Edit details**, editors can search beside Account by SQR project title (`project_title`). Each nonblank title appears once for the current account, limited to quotations the editor can view. Selecting a title saves its text and links the request to every matching SQR ID at selection time. Later renames do not rewrite the saved text or refresh the selection.

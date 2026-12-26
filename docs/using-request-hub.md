@@ -21,6 +21,8 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 ### Reference Service Name
 
+**Request Details** shows the saved service name above the description without opening the editor. **Not set** means no service has been selected.
+
 In **Manage Request → Edit details**, use the optional **Reference Service Name** beside **Account**. Search for a project title. Each title appears once, even if several SQRs you can view for that account share it. Choose a title and select **Save changes** to reference all matching SQRs at that time. If an SQR is renamed later, the request keeps the original text.
 
 To use a name without an SQR, create a new name and save it on this request only. Clear the field and save to remove the reference and its service links. Neither action edits an SQR or a shared service name.
