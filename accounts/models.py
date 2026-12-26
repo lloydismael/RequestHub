@@ -247,19 +247,25 @@ class User(AbstractUser):
     CUSTOM_THEME = "custom"
     CHRISTMAS_DEFAULT_START = date(2026, 11, 6)
     CHRISTMAS_DEFAULT_END = date(2026, 12, 31)
-    BANNER_GRADIENT_CHOICES: ClassVar[list[tuple[str, str]]] = [
+    THEME_CHOICES: ClassVar[list[tuple[str, str]]] = [
         (DEFAULT_THEME, "Default"),
         ("blue", "Blue"),
+        ("teal", "Teal"),
+        ("violet", "Violet"),
+        ("amber", "Amber"),
+        ("oled", "Black OLED"),
+        ("christmas", "Christmas"),
+    ]
+    # Retired themes remain valid for saved accounts and older clients.
+    BANNER_GRADIENT_CHOICES: ClassVar[list[tuple[str, str]]] = [
+        *THEME_CHOICES,
         ("sunset", "Sunset"),
         ("forest", "Forest"),
         ("crimson", "Crimson"),
         ("slate", "Slate"),
         ("aurora", "Aurora"),
         ("rose", "Rose"),
-        ("teal", "Teal"),
-        ("amber", "Amber"),
         ("ocean", "Ocean"),
-        ("christmas", "Christmas"),
         (CUSTOM_THEME, "Custom"),
     ]
     HEX_COLOR_VALIDATOR = RegexValidator(r"^#[0-9a-fA-F]{6}$", "Enter a colour as #RRGGBB.")

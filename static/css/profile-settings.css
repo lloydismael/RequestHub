@@ -184,12 +184,6 @@ body.dark-mode .settings-save-error { color: #fca5a5; }
 .profile-avatar-controls .form-control { font-size: .93em; }
 .profile-avatar-controls .small { font-size: .93em; max-width: 25ch; margin-inline: auto; }
 
-/* Themes */
-.profile-page .account-theme-grid { grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 12px; }
-.profile-page .account-theme-card { padding: 6px; border-radius: 14px; }
-.profile-page .account-theme-card__preview { height: 72px; background: var(--account-gradient); border-radius: 9px; }
-.profile-page .account-theme-card__footer { font-size: .94em; padding: 8px 4px 4px; }
-.profile-page .account-theme-card__selected { font-size: 1.1em; }
 
 /* Personalization */
 .settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -253,8 +247,6 @@ label.settings-row__label { cursor: pointer; }
     .settings-header .btn { flex: 1 1 auto; }
     .settings-actions { width: 100%; }
     .settings-actions span { flex-basis: 100%; }
-    .profile-page .account-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .profile-page .account-theme-card__footer { font-size: .88em; }
 }
 
 @container profile (max-width: 540px) {

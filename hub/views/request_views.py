@@ -10,8 +10,9 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q, QuerySet
-from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.db.models import Q, QuerySet, Value
+from django.db.models.functions import Coalesce, Replace, Trim
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -118,7 +119,37 @@ def clear_engineer_outlook_lock_on_reassignment(
     return 0
 
 
+def _service_search(request, request_obj):
+    if request.user.role not in SQR_ACCESS_ROLES:
+        raise PermissionDenied
+    term = " ".join(request.GET["service_search"].split())[:200]
+    related = Q(linked_request=request_obj)
+    rows = _sqr_queryset_for_user(request.user).annotate(
+        related=Coalesce(related, Value(False)), customer=Trim("customer_name"),
+        same_account=Q(customer__iexact=request_obj.account.name.strip()),
+    ).exclude(project_title__regex=r"^\s*$")
+    if term:
+        number = term.replace("-", "").replace(" ", "") or term
+        rows = rows.alias(code=Replace("reference_code", Value("-"), Value(""))).filter(
+            Q(code__icontains=number) | Q(project_title__icontains=term) | Q(customer__icontains=term)
+        )
+    else:
+        rows = rows.filter(related)
+    matches = rows.order_by("-related", "-pk").values(
+        "pk", "reference_code", "project_title", "customer", "related", "same_account",
+    )[:51]
+    options = list(matches)
+    for row in options:
+        row["name"] = " ".join(row.pop("project_title").split())
+    return JsonResponse({"options": options[:50], "more": len(options) > 50}, headers={"Cache-Control": "no-store"})
+
+
 class RequestAdminUpdateView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, UpdateView):
+    def get(self, request, *args, **kwargs):
+        if "service_search" in request.GET:
+            return _service_search(request, self.get_object())
+        return super().get(request, *args, **kwargs)
+
     model = Request
     form_class = RequestAdminForm
     template_name = "hub/request_manager_form.html"
@@ -222,6 +253,7 @@ class RequestAdminUpdateView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, Upda
         context["status_allowed"] = False
         context["account_name_choices"] = getattr(context.get("form"), "account_name_suggestions", ()) or ()
         context["is_admin_form"] = True
+        context["can_link_sqr"] = self.request.user.role in SQR_ACCESS_ROLES
         context["can_change_account"] = True
         context["lifecycle"] = request_lifecycle.build_lifecycle_context(self.object, self.request.user)
         context.update(get_request_activity_log_context(self.object))
@@ -381,6 +413,10 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
         except Http404:
             messages.error(request, "You are not allowed to manage this request.")
             return redirect("hub:dashboard")
+        if "service_search" in request.GET:
+            if not self._can_edit_request(request_obj):
+                raise PermissionDenied
+            return _service_search(request, request_obj)
         editing_activity_log = self._get_requested_edit_activity_log(request_obj)
         context = self.get_context_data(
             request_obj,
@@ -506,6 +542,7 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
             "log_form": log_form,
             "mention_people": log_form.mention_people if log_form else (),
             "request_read_only": read_only,
+            "can_link_sqr": not read_only and self.request.user.role in SQR_ACCESS_ROLES,
             "activity_form": activity_form,
             "editing_activity_log": editing_activity_log,
             "status_logs": request_obj.status_logs.select_related("author").order_by("-created_at"),
