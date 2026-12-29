@@ -145,6 +145,32 @@ class RecoveryCenterTests(TransactionTestCase):
         self.assertEqual(request.service_sources.get().sqr_id, sqr.pk)
         self.assertEqual(ServiceName.objects.get(normalized_name="consulting").name, "Consulting")
 
+    def test_pre_primary_source_backup_restores_without_primary_flag(self):
+        from accounts import recovery
+        from hub.models import Request, SqrSubmission
+
+        request = Request.objects.create(
+            requestor=self.user, account=Account.objects.create(name="Primary flag customer"),
+            account_manager="Manager", product_category="Azure", engagement_type="support",
+            reference_service_name="Saved fallback",
+        )
+        sqr = SqrSubmission.objects.create(
+            engineer=self.user, pm_esg_reviewer=self.user, customer_name="Primary flag customer",
+            project_title="Live title",
+        )
+        request.service_sources.create(sqr=sqr, is_primary=True)
+        _, payload = self.create_backup()
+        for record in payload["data"]:
+            if record["model"] == "hub.requestservicesource":
+                record["fields"].pop("is_primary")
+        payload["checksum"] = recovery.checksum(payload)
+        request.service_sources.update(is_primary=False)
+        preview, _ = recovery.create_preview(self.user, payload)
+        recovery.restore_preview(self.user, preview.token)
+        source = request.service_sources.get()
+        self.assertEqual(source.sqr_id, sqr.pk)
+        self.assertFalse(source.is_primary)
+
     def test_old_snapshot_defaults_reference_without_erasing_new_catalog(self):
         from accounts import recovery
         from hub.models import Request, ServiceName

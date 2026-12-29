@@ -66,6 +66,58 @@ class RequestServiceBrowserTests(unittest.TestCase):
         self.page.get_by_text('Clear').click()
         self.assertEqual(confirmation.input_value(), '')
 
+    def test_linked_readonly_unlink_and_replacement(self):
+        self.page.set_content("""
+            <details open><summary>Request Details</summary>
+            <form class="rmf-service" data-original="Metro" data-account="Harbor" data-tracker="https://example.test/sqr/" data-service-linked="true">
+              <input role="combobox" value="Metro" readonly><input type="hidden" name="service_choice">
+              <button type="button">Clear</button><input type="hidden" name="service_confirmation">
+              <button type="button" data-service-open>Change linked SQR</button>
+              <button type="button" data-service-unlink>Unlink</button>
+              <script type="application/json" id="service-data">[{"pk": 7, "name": "Metro", "reference_code": "SQR-7"}]</script>
+              <div id="service-links"><a href="https://example.test/sqr/?focus=7&q=SQR-7">SQR-7</a></div>
+              <div id="service-status"></div><div id="service-options"></div>
+            </form></details>
+        """)
+        self.page.add_script_tag(path=Path(__file__).resolve().parents[2] / 'static/js/request-service.js')
+        field = self.page.get_by_role('combobox')
+        self.assertTrue(field.get_attribute('readonly') is not None)
+        self.assertIn('comes from the linked SQR', self.page.locator('#service-status').inner_text())
+        self.assertEqual(self.page.locator('#service-links a').inner_text(), 'SQR-7')
+        self.page.get_by_role('button', name='Unlink').click()
+        self.assertEqual(self.page.locator('[name=service_choice]').input_value(), 'unlink')
+        self.assertEqual(field.input_value(), '')
+        self.assertIsNone(field.get_attribute('readonly'))
+        self.assertEqual(field.get_attribute('aria-readonly'), 'false')
+        self.assertEqual(self.page.locator('#service-status').inner_text(), '')
+
+    def test_linked_account_change_restores_live_name_and_chips(self):
+        self.page.set_content("""
+            <details open><summary>Request Details</summary>
+            <form class="rmf-service" data-original="Metro" data-account="Harbor" data-tracker="https://example.test/sqr/" data-service-linked="true">
+              <input role="combobox" value="Metro" readonly><input type="hidden" name="service_choice">
+              <button type="button">Clear</button><input type="hidden" name="service_confirmation">
+              <button type="button" data-service-open>Change linked SQR</button>
+              <button type="button" data-service-unlink>Unlink</button>
+              <input name="account_name" value="Harbor">
+              <script type="application/json" id="service-data">[{"pk": 7, "name": "Metro", "reference_code": "SQR-7"}]</script>
+              <div id="service-links"><a href="https://example.test/sqr/?focus=7&q=SQR-7">SQR-7</a></div>
+              <div id="service-status"></div><div id="service-options"></div>
+            </form></details>
+        """)
+        self.page.add_script_tag(path=Path(__file__).resolve().parents[2] / 'static/js/request-service.js')
+        field = self.page.get_by_role('combobox')
+        account = self.page.locator('[name=account_name]')
+        account.fill('Atlas')
+        self.assertEqual(field.input_value(), '')
+        self.assertEqual(self.page.locator('#service-links a').count(), 0)
+        self.assertEqual(field.get_attribute('aria-readonly'), 'true')
+        account.fill('Harbor')
+        self.assertEqual(field.input_value(), 'Metro')
+        self.assertEqual(self.page.locator('#service-links a').inner_text(), 'SQR-7')
+        self.assertEqual(field.get_attribute('aria-readonly'), 'true')
+        self.assertIn('comes from the linked SQR', self.page.locator('#service-status').inner_text())
+
     def test_empty_account_stays_empty_while_typing(self):
         self.load_picker([])
         self.field.fill('test')

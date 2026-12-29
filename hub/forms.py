@@ -132,6 +132,11 @@ class RequestDetailsForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.service_sqrs = service_sqrs
         self.original_account_id = self.instance.account_id
+        self.source_ids = None
+        self.primary_source_id = None
+        self.unlink_requested = False
+        self._primary_source = None
+        self._has_primary_source = False
         if service_sqrs is None:
             self.fields.pop("reference_service_name", None)
             return
@@ -142,8 +147,51 @@ class RequestDetailsForm(forms.ModelForm):
             "role": "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
             "aria-controls": "service-options",
         })
+        self._primary_source = self._load_primary_source()
+        if self._has_primary_source:
+            field.widget.attrs["readonly"] = True
+            field.widget.attrs["aria-readonly"] = "true"
+            field.widget.attrs["data-service-linked"] = "true"
+        if self._primary_source is not None:
+            self.initial["reference_service_name"] = " ".join((self._primary_source.project_title or "").split())
+        elif self._has_primary_source:
+            self.initial["reference_service_name"] = self.instance.reference_service_name
         if self.is_bound and self.add_prefix("reference_service_name") not in self.data:
             field.disabled = True
+
+    def _load_primary_source(self):
+        if not self.instance.pk:
+            return None
+        if hasattr(self.instance, "service_primary_source_id"):
+            source_id = self.instance.service_primary_source_id
+            if source_id is None:
+                return None
+            self._has_primary_source = True
+            return self.service_sqrs.filter(pk=source_id).first()
+        row = (
+            RequestServiceSource.objects.filter(request=self.instance)
+            .select_related("sqr")
+            .order_by("-is_primary", "pk")
+            .first()
+        )
+        if row is None:
+            return None
+        self._has_primary_source = True
+        if not self.service_sqrs.filter(pk=row.sqr_id).exists():
+            return None
+        return row.sqr
+
+    @property
+    def primary_source(self):
+        return self._primary_source
+
+    @property
+    def is_linked(self) -> bool:
+        return self._has_primary_source
+
+    @property
+    def has_primary_source(self) -> bool:
+        return self._has_primary_source
 
     def _account_sqrs(self):
         return self.service_sqrs.alias(customer=Trim("customer_name")).filter(
@@ -157,27 +205,58 @@ class RequestDetailsForm(forms.ModelForm):
     confirmed_service = ""
     confirmed_option = None
 
+    def _source_ids_with_primary(self, primary_id):
+        """Keep existing secondary links when a new primary SQR is selected."""
+        existing = list(self.instance.service_sources.values_list("sqr_id", flat=True)) if self.instance.pk else []
+        return [pk for pk in existing if pk != primary_id] + [primary_id]
+
     def clean(self):
         cleaned = super().clean()
         self.source_ids = None
+        self.primary_source_id = None
+        self.unlink_requested = False
         if self.service_sqrs is None or "reference_service_name" not in cleaned:
             return cleaned
 
         name = cleaned["reference_service_name"]
         choice = self.service_choice
+        account = cleaned.get("account_name")
+        account_changed = bool(account and account != self.instance.account.name)
+        if choice == "unlink":
+            if self._primary_source is None and self.has_primary_source:
+                self.add_error("reference_service_name", "This linked SQR is unavailable. Select an available SQR or ask an administrator to unlink it.")
+                return cleaned
+            self.source_ids = []
+            self.unlink_requested = True
+            cleaned["reference_service_name"] = ""
+            return cleaned
+        if account_changed:
+            if choice:
+                self.add_error("reference_service_name", "Save the account change before selecting an SQR.")
+            return cleaned
+        if self.has_primary_source and not choice:
+            if self._primary_source is not None:
+                live_title = " ".join((self._primary_source.project_title or "").split())
+                saved_title = " ".join((self.instance.reference_service_name or "").split())
+                if name in (live_title, saved_title):
+                    cleaned["reference_service_name"] = self.instance.reference_service_name
+                    return cleaned
+            elif name == self.initial.get("reference_service_name", ""):
+                return cleaned
+            self.add_error("reference_service_name", "Select an available SQR or clear the field.")
+            return cleaned
+        if self.has_primary_source and choice == "edited":
+            self.add_error("reference_service_name", "Select an available SQR or clear the field.")
+            return cleaned
         if not choice and name == self.initial.get("reference_service_name", ""):
             return cleaned
         if not name and choice in ("", "edited"):
             self.source_ids = []
             return cleaned
-
-        account = cleaned.get("account_name")
-        if account and account != self.instance.account.name:
-            self.add_error("reference_service_name", "Save the account change before selecting an SQR.")
-            return cleaned
         for option in self.service_options:
             if str(option["pk"]) == choice and option["name"] == name:
-                self.source_ids = [option["pk"]]
+                self.source_ids = self._source_ids_with_primary(option["pk"])
+                self.primary_source_id = option["pk"]
                 cleaned["reference_service_name"] = option["name"]
                 return cleaned
         if name and choice.isdecimal() and len(choice) <= 18:
@@ -187,7 +266,8 @@ class RequestDetailsForm(forms.ModelForm):
                 if self.data.get("service_confirmation") == confirmation:
                     self.confirmed_service = confirmation
                     self.confirmed_option = {"pk": source.pk, "name": name, "reference_code": source.reference_code}
-                    self.source_ids = [source.pk]
+                    self.source_ids = self._source_ids_with_primary(source.pk)
+                    self.primary_source_id = source.pk
                     return cleaned
                 self.add_error("reference_service_name", "Confirm the different customer in Link to Existing SQR.")
                 return cleaned
@@ -233,6 +313,7 @@ class RequestDetailsForm(forms.ModelForm):
         if self.service_sqrs is not None and self.instance.account_id != self.original_account_id:
             self.instance.reference_service_name = ""
             self.source_ids = []
+            self.primary_source_id = None
         return super().save(commit=commit)
 
     def _save_m2m(self):
@@ -240,7 +321,12 @@ class RequestDetailsForm(forms.ModelForm):
         if self.source_ids is not None:
             self.instance.service_sources.all().delete()
             RequestServiceSource.objects.bulk_create([
-                RequestServiceSource(request=self.instance, sqr_id=pk) for pk in self.source_ids
+                RequestServiceSource(
+                    request=self.instance,
+                    sqr_id=pk,
+                    is_primary=pk == self.primary_source_id,
+                )
+                for pk in self.source_ids
             ])
 
 

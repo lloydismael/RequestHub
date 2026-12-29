@@ -556,9 +556,17 @@ class Request(models.Model):
 class RequestServiceSource(models.Model):
     request = models.ForeignKey(Request, on_delete=models.CASCADE, related_name="service_sources")
     sqr = models.ForeignKey("SqrSubmission", on_delete=models.CASCADE, related_name="service_references")
+    is_primary = models.BooleanField(default=False)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=("request", "sqr"), name="unique_req_service_source")]
+        constraints = [
+            models.UniqueConstraint(fields=("request", "sqr"), name="unique_req_service_source"),
+            models.UniqueConstraint(
+                fields=("request",),
+                condition=Q(is_primary=True),
+                name="unique_primary_req_service_source",
+            ),
+        ]
 
 
 class RequestLifecycleEvent(models.Model):

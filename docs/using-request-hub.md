@@ -21,11 +21,15 @@ When the Christmas sign-in theme is active, the lights run at full speed and sno
 
 ### Reference Service Name
 
-Choose **Link to Existing SQR** or **Change link** in Request Details. The dialog shows SQRs assigned to the request first. Search by number, service name or customer across SQRs you can view. If more than 50 match, narrow the search. Select one SQR. For a different customer, check both names and choose **Use as reference only** or go back. **Save changes** saves the reference without changing customers or SQR assignments. Create new SQRs only on the SQR page.
+The REQ **Reference Service Name** is the **Service description** of its primary linked SQR. The overview shows the live name, a clickable SQR chip, and **Live from SQR**. Renaming the SQR updates the REQ automatically. The chip opens the SQR tracker in a new tab.
 
-In **Manage Request → Edit details**, search **Reference Service Name** by SQR number or project title. The list shows SQRs you can view for this account. Check the number when titles match, select one row (or use the arrow keys and Enter), then select **Save changes**. Typing alone does not select an SQR.
+Choose **Link to Existing SQR** or **Change linked SQR** in Request Details. The dialog shows SQRs assigned to the request first. Search by number, service name or customer across SQRs you can view. If more than 50 match, narrow the search. Select one SQR. For a different customer, check both names and choose **Use as reference only** or go back. **Save changes** saves the reference without changing customers or SQR assignments. Create new SQRs only on the SQR page.
 
-Clear the field and save to unlink it. Existing custom names and multiple links stay intact until you replace or clear them. An SQR rename does not update the saved name. Changing accounts clears the old reference; save the account change before selecting a new SQR. These actions do not edit the SQR itself.
+While an SQR is linked, the name is read-only. Use **Change linked SQR** to replace it or **Unlink** to remove the link and clear the name. Additional existing links remain visible under **Also linked**. Legacy custom names remain editable only when no SQR is linked. If the SQR Service description is empty, the REQ shows **Not set** with the SQR chip and **SQR Service description is empty**. If the SQR is deleted or unavailable, the REQ keeps the saved fallback name; users with SQR access see **Source SQR unavailable**. Users without SQR visibility see only the saved name.
+
+In **Manage Request ? Edit details**, search **Reference Service Name** by SQR number or project title when no SQR is linked. The list shows SQRs you can view for this account. Check the number when titles match, select one row (or use the arrow keys and Enter), then select **Save changes**. Typing alone does not select an SQR.
+
+Changing accounts clears the old reference; save the account change before selecting a new SQR. These actions do not edit the SQR itself.
 
 ### Updates and mentions
 
