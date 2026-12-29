@@ -46,6 +46,7 @@ SQR_TRANSITION_FIELDS = frozenset({
     "schedule_performance", "budget_effort_performance", "quality_performance",
     "delivery_transition_metadata", "legacy_delivery_completed",
 })
+SOURCE_TRANSITION_FIELDS = frozenset({"is_primary"})
 
 
 class RecoveryError(ValueError):
@@ -232,7 +233,11 @@ def validate_payload(payload):
         missing = set(fields) - set(values)
         if label == "hub.request" and "hub.servicename" not in labels:
             missing.discard("reference_service_name")
-        permitted_additions = SQR_TRANSITION_FIELDS if label == "hub.sqrsubmission" else frozenset()
+        permitted_additions = (
+            SQR_TRANSITION_FIELDS if label == "hub.sqrsubmission"
+            else SOURCE_TRANSITION_FIELDS if label == "hub.requestservicesource"
+            else frozenset()
+        )
         if missing and ((not legacy and not missing <= permitted_additions) or
                         any(not fields[n].has_default() and not fields[n].null for n in missing)):
             raise RecoveryError("Missing required fields in " + label)
@@ -335,6 +340,9 @@ def _restoration_records(payload):
     for row in payload["data"]:
         if row["model"] == "hub.request" and "reference_service_name" not in row["fields"]:
             records.append({**row, "fields": {**row["fields"], "reference_service_name": ""}})
+            continue
+        if row["model"] == "hub.requestservicesource" and "is_primary" not in row["fields"]:
+            records.append({**row, "fields": {**row["fields"], "is_primary": False}})
             continue
         if row["model"] != "hub.sqrsubmission":
             records.append(row)

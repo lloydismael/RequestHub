@@ -83,7 +83,7 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
             self.assertEqual(response.status_code, 302)
         self.rq.refresh_from_db()
 
-    def test_individual_options_visibility_and_snapshot(self):
+    def test_individual_options_visibility_and_live_projection(self):
         first, second = self.create_sqr(), self.create_sqr()
         private = self.create_sqr(engineer=self.other)
         foreign = self.create_sqr()
@@ -98,8 +98,10 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         self.assertEqual(options[1]["name"], "Independent PROJECT")
         self.save_details(reference_service_name=first.project_title, service_choice=first.pk)
         self.assertEqual(self.rq.reference_service_name, "Independent project")
+        self.assertTrue(self.rq.service_sources.get().is_primary)
         SqrSubmission.objects.filter(pk=first.pk).update(project_title="Renamed")
         later = self.create_sqr()
+        SqrSubmission.objects.filter(pk=later.pk).update(linked_request=None)
         self.save_details(reference_service_name="Independent project")
         self.save_details()
         self.assertEqual(self.rq.reference_service_name, "Independent project")
@@ -107,6 +109,8 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         second.refresh_from_db()
         self.assertIsNone(second.linked_request_id)
         response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].name, "Renamed")
+        self.assertContains(response, "Renamed")
         self.assertContains(response, f"?focus={first.pk}&amp;q={first.reference_code}")
         self.assertNotContains(response, f"?focus={later.pk}&amp;")
         self.assertNotContains(response, private.reference_code)
@@ -159,7 +163,7 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         for viewer in (self.other, self.requestor):
             self.client.force_login(viewer)
             restricted = overview()
-            self.assertIn('<dd>Not set</dd>', restricted)
+            self.assertIn('<span class="rmf-service-name">Not set</span>', restricted)
             self.assertNotIn('Link to Existing SQR', restricted)
             self.assertNotIn('data-service-open', restricted)
         self.client.force_login(self.engineer)
@@ -170,14 +174,17 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
             self.client.force_login(viewer)
             summary = overview()
             self.assertIn('<dt>Reference Service Name</dt>', summary)
-            self.assertIn('<dd>Cloud &amp; Network</dd>', summary)
+            self.assertIn('<span class="rmf-service-name">Cloud &amp; Network</span>', summary)
             self.assertEqual('Change link' in summary, viewer == self.engineer)
 
         source = self.create_sqr()
-        self.rq.service_sources.create(sqr=source)
+        self.rq.service_sources.create(sqr=source, is_primary=True)
         self.assertNotIn(source.reference_code, overview())
         self.client.force_login(self.engineer)
-        self.assertIn(f'<dd>Cloud &amp; Network · {source.reference_code}</dd>', overview())
+        summary = overview()
+        self.assertIn('<span class="rmf-service-name">Independent project</span>', summary)
+        self.assertIn(f'?focus={source.pk}&amp;q={source.reference_code}', summary)
+        self.assertIn('Live from SQR', summary)
 
     def test_only_explicit_reselection_links_later_matches(self):
         Request.objects.filter(pk=self.rq.pk).update(reference_service_name="Independent project")
@@ -193,14 +200,142 @@ class RequestServiceTests(MultipleSqrFixtures, TestCase):
         first, second = self.create_sqr(), self.create_sqr()
         self.save_details(reference_service_name=first.project_title, service_choice=first.pk)
         self.save_details(reference_service_name=second.project_title, service_choice=second.pk)
-        self.assertEqual(self.rq.service_sources.get().sqr_id, second.pk)
+        self.assertEqual(self.rq.service_sources.get(is_primary=True).sqr_id, second.pk)
+        self.assertCountEqual(self.rq.service_sources.values_list("sqr_id", flat=True), [first.pk, second.pk])
+        self.rq.service_sources.filter(sqr=first).delete()
         self.rq.service_sources.create(sqr=first)
-        self.save_details(reference_service_name=first.project_title)
+        self.save_details(reference_service_name=second.project_title)
         self.assertEqual(self.rq.service_sources.count(), 2)
-        self.save_details(reference_service_name="", service_choice="edited")
+        self.assertEqual(self.rq.service_sources.get(is_primary=True).sqr_id, second.pk)
+        self.save_details(reference_service_name="", service_choice="unlink")
         self.assertFalse(self.rq.service_sources.exists())
         self.assertEqual(self.rq.reference_service_name, "")
         self.assertFalse(ServiceName.objects.exists())
+
+    def test_live_projection_rename_empty_and_deleted_fallback(self):
+        source = self.create_sqr()
+        self.save_details(reference_service_name=source.project_title, service_choice=source.pk)
+        SqrSubmission.objects.filter(pk=source.pk).update(project_title="  Renamed   Service  ")
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].name, "Renamed Service")
+        self.assertContains(response, "Renamed Service")
+        self.assertContains(response, "Live from SQR")
+        self.assertContains(response, f"?focus={source.pk}&amp;q={source.reference_code}")
+        self.assertContains(response, 'data-service-linked="true"')
+        self.assertContains(response, "Change linked SQR")
+        self.assertContains(response, "Unlink")
+        SqrSubmission.objects.filter(pk=source.pk).update(project_title="   ")
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].state, "empty")
+        self.assertContains(response, "SQR Service description is empty")
+        self.assertContains(response, "Not set")
+        SqrSubmission.objects.filter(pk=source.pk).delete()
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].state, "saved")
+        self.assertContains(response, "Independent project")
+        self.assertNotContains(response, "Source SQR unavailable")
+
+    def test_inaccessible_primary_falls_back_without_leaking_source(self):
+        source = self.create_sqr(engineer=self.other)
+        Request.objects.filter(pk=self.rq.pk).update(reference_service_name="Saved fallback")
+        self.rq.service_sources.create(sqr=source, is_primary=True)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].state, "unavailable")
+        self.assertContains(response, "Saved fallback")
+        self.assertContains(response, "Source SQR unavailable")
+        self.assertNotContains(response, source.reference_code)
+        self.assertNotContains(response, f"?focus={source.pk}&amp;")
+        self.client.force_login(self.requestor)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].state, "saved")
+        self.assertContains(response, "Saved fallback")
+        self.assertNotContains(response, "Source SQR unavailable")
+        self.assertNotContains(response, source.reference_code)
+
+    def test_hidden_primary_source_locks_reference_until_unlinked(self):
+        source = self.create_sqr(engineer=self.other)
+        Request.objects.filter(pk=self.rq.pk).update(reference_service_name="Saved fallback")
+        self.rq.service_sources.create(sqr=source, is_primary=True)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context["form"].is_linked)
+        self.assertContains(response, 'data-service-linked="true"')
+        self.assertContains(response, "Change linked SQR")
+        self.save_details(invalid=True, reference_service_name="Edited fallback")
+        self.assertEqual(self.rq.service_sources.get().sqr_id, source.pk)
+        self.save_details(invalid=True, reference_service_name="", service_choice="edited")
+        self.assertEqual(self.rq.service_sources.get().sqr_id, source.pk)
+        self.save_details(reference_service_name="Saved fallback")
+        self.assertEqual(self.rq.service_sources.get().sqr_id, source.pk)
+        self.save_details(invalid=True, reference_service_name="", service_choice="unlink")
+        self.assertEqual(self.rq.service_sources.get().sqr_id, source.pk)
+
+    def test_read_only_viewer_sees_live_name_without_actions(self):
+        source = self.create_sqr(engineer=self.other)
+        self.rq.service_sources.create(sqr=source, is_primary=True)
+        SqrSubmission.objects.filter(pk=source.pk).update(project_title="Live for viewers")
+        self.client.force_login(self.other)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].name, "Live for viewers")
+        self.assertContains(response, "Live for viewers")
+        self.assertContains(response, "Live from SQR")
+        self.assertNotContains(response, "data-service-open")
+        self.assertNotContains(response, "data-service-unlink")
+
+    def test_primary_replacement_keeps_secondary_links_and_unlink_clears(self):
+        first, second = self.create_sqr(), self.create_sqr()
+        self.save_details(reference_service_name=first.project_title, service_choice=first.pk)
+        self.rq.service_sources.create(sqr=second)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["service_reference"].primary_source_id, first.pk)
+        self.assertEqual([row["pk"] for row in response.context["service_reference"].secondary], [second.pk])
+        self.assertContains(response, "Also linked:")
+        self.assertContains(response, second.reference_code)
+        self.save_details(reference_service_name=second.project_title, service_choice=second.pk)
+        self.assertEqual(self.rq.service_sources.get(is_primary=True).sqr_id, second.pk)
+        self.assertCountEqual(self.rq.service_sources.values_list("sqr_id", flat=True), [first.pk, second.pk])
+        self.save_details(reference_service_name="", service_choice="unlink")
+        self.assertFalse(self.rq.service_sources.exists())
+        self.assertEqual(self.rq.reference_service_name, "")
+
+    def test_primary_replacement_preserves_secondary_links(self):
+        first, second, third = self.create_sqr(), self.create_sqr(), self.create_sqr()
+        self.save_details(reference_service_name=first.project_title, service_choice=first.pk)
+        self.rq.service_sources.create(sqr=second)
+        self.save_details(reference_service_name=third.project_title, service_choice=third.pk)
+        self.assertEqual(self.rq.service_sources.get(is_primary=True).sqr_id, third.pk)
+        self.assertCountEqual(self.rq.service_sources.values_list("sqr_id", flat=True), [first.pk, second.pk, third.pk])
+
+    def test_account_change_clears_linked_reference(self):
+        from hub.forms import RequestAdminForm
+
+        source = self.create_sqr()
+        self.save_details(reference_service_name=source.project_title, service_choice=source.pk)
+        new_account = Account.objects.create(name="New Account")
+        form = RequestAdminForm(
+            service_sqrs=SqrSubmission.objects.all(),
+            data={
+                "reference_service_name": source.project_title,
+                "account_name": new_account.name,
+                "request_date": "2026-08-01",
+                "requestor": str(self.requestor.pk),
+                "product_category": "Azure",
+                "priority": Request.Priority.MEDIUM,
+                "status": self.rq.status,
+                "engineer": "",
+                "backup_engineer": "",
+                "due_date": "",
+                "end_date": "",
+                "description": self.rq.description,
+            },
+            instance=self.rq,
+            allow_capacity_override=True,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.rq.refresh_from_db()
+        self.assertEqual(self.rq.account_id, new_account.pk)
+        self.assertFalse(self.rq.service_sources.exists())
+        self.assertEqual(self.rq.reference_service_name, "")
 
     def test_choice_survives_an_unrelated_validation_error(self):
         source = self.create_sqr()

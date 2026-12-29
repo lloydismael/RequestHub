@@ -4,9 +4,9 @@
 {% block title %}Manage Request {{ object.reference_code }} · Request Hub{% endblock %}
 {% block body_class %}request-manager-page{% endblock %}
 {% block extra_head %}
-    <link rel="stylesheet" href="{% static 'css/request-progress.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/request-progress.css' %}?v=5">
     <script src="{% static 'js/request-actions.js' %}" defer></script>
-    <script src="{% static 'js/request-service.js' %}?v=4" defer></script>
+    <script src="{% static 'js/request-service.js' %}?v=5" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -23,7 +23,7 @@
                 </span>
                 <a class="rmf-back-link" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back</a>
                 {% for linked_sqr in linked_sqrs %}
-                <a href="{% url 'hub:sqr' %}" class="rmf-meta-chip rmf-meta-chip--sqr text-decoration-none" aria-label="View linked SQR {{ linked_sqr.reference_code }}">
+                <a href="{% url 'hub:sqr' %}?focus={{ linked_sqr.pk }}&amp;q={{ linked_sqr.reference_code|urlencode }}" class="rmf-meta-chip rmf-meta-chip--sqr text-decoration-none" aria-label="View linked SQR {{ linked_sqr.reference_code }}">
                     <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
                     SQR: {{ linked_sqr.reference_code }}
                 </a>
@@ -147,7 +147,7 @@
                         {% endif %}
                     </div>
                     {% if form.reference_service_name %}
-                    <div class="rmf-info-item rmf-service" data-account="{{ object.account.name }}" data-tracker="{% url 'hub:sqr' %}" data-original="{{ form.initial.reference_service_name }}">
+                    <div class="rmf-info-item rmf-service" data-account="{{ object.account.name }}" data-tracker="{% url 'hub:sqr' %}" data-original="{{ form.initial.reference_service_name }}" data-service-linked="{% if form.is_linked %}true{% else %}false{% endif %}">
                         <label class="rmf-info-item__label" for="{{ form.reference_service_name.id_for_label }}">Reference Service Name</label>
                         <div class="position-relative">
                             {{ form.reference_service_name }}
@@ -167,7 +167,12 @@
                             {% endfor %}
                         </div>
                         <div id="service-status" role="status"></div>
-                        {% if can_link_sqr %}<button type="button" class="rmf-service-action" data-service-open aria-haspopup="dialog" aria-controls="service-dialog">{% if object.reference_service_name or form.selected_sources %}Change link{% else %}Link to Existing SQR{% endif %}</button>{% endif %}
+                        {% if can_link_sqr %}
+                        <div class="rmf-service-actions">
+                            <button type="button" class="rmf-service-action" data-service-open aria-haspopup="dialog" aria-controls="service-dialog">{% if form.is_linked %}Change linked SQR{% elif object.reference_service_name or form.selected_sources %}Change link{% else %}Link to Existing SQR{% endif %}</button>
+                            {% if form.is_linked %}<button type="button" class="rmf-service-action rmf-service-action--danger" data-service-unlink>Unlink</button>{% endif %}
+                        </div>
+                        {% endif %}
                         <div id="service-options" role="listbox" aria-label="Account SQRs" hidden></div>
                     </div>
                     {% endif %}
@@ -324,17 +329,52 @@
             </details>
             <dl class="rmf-overview">
                 {% if form.reference_service_name %}
-                <div class="rmf-overview__description rmf-overview__service">
+                <div class="rmf-overview__description rmf-overview__service" data-service-state="{{ service_reference.state }}">
                     <dt>{{ form.reference_service_name.label }}</dt>
-                    {% if object.reference_service_name or form.selected_sources or not can_link_sqr %}
-                    <dd>{{ object.reference_service_name|default:"Not set" }}{% for source in form.selected_sources %} · {{ source.reference_code }}{% endfor %}</dd>
+                    {% if service_reference.is_live %}
+                    <dd class="rmf-service-value">
+                        <span class="rmf-service-name">{{ service_reference.name }}</span>
+                        {% if can_view_sqr_source %}
+                        <a class="rmf-service-chip rmf-service-chip--sqr" href="{{ service_reference.primary_url }}" target="_blank" rel="noopener" aria-label="Open {{ service_reference.primary_code }} in SQR tracker">{{ service_reference.primary_code }} <span aria-hidden="true">↗</span></a>
+                        <span class="rmf-service-chip rmf-service-chip--live">Live from SQR</span>
+                        {% endif %}
+                    </dd>
+                    {% elif service_reference.is_empty %}
+                    <dd class="rmf-service-value">
+                        <span class="rmf-service-name">Not set</span>
+                        {% if can_view_sqr_source %}
+                        <a class="rmf-service-chip rmf-service-chip--sqr" href="{{ service_reference.primary_url }}" target="_blank" rel="noopener" aria-label="Open {{ service_reference.primary_code }} in SQR tracker">{{ service_reference.primary_code }} <span aria-hidden="true">↗</span></a>
+                        <span class="rmf-service-chip rmf-service-chip--warn">SQR Service description is empty</span>
+                        {% endif %}
+                    </dd>
+                    {% elif service_reference.is_unavailable %}
+                    <dd class="rmf-service-value">
+                        <span class="rmf-service-name">{{ service_reference.name|default:"Not set" }}</span>
+                        {% if can_view_sqr_source %}
+                        <span class="rmf-service-chip rmf-service-chip--warn">Source SQR unavailable</span>
+                        {% endif %}
+                    </dd>
+                    {% elif service_reference.name %}
+                    <dd class="rmf-service-value"><span class="rmf-service-name">{{ service_reference.name }}</span></dd>
+                    {% elif form.selected_sources or not can_link_sqr %}
+                    <dd class="rmf-service-value"><span class="rmf-service-name">Not set</span></dd>
                     {% elif form.service_options %}
                     <dd>No SQR linked</dd>
                     {% else %}
                     <dd id="service-empty" role="status">No SQRs listed for this account.</dd>
                     {% endif %}
+                    {% if service_reference.secondary %}
+                    <dd class="rmf-service-secondary">Also linked:
+                        {% for source in service_reference.secondary %}
+                        <a href="{{ source.url }}" target="_blank" rel="noopener">{{ source.reference_code }}</a>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </dd>
+                    {% endif %}
                     {% if can_link_sqr %}
-                        <dd><button type="button" class="rmf-service-action" data-service-open aria-haspopup="dialog" aria-controls="service-dialog">{% if object.reference_service_name or form.selected_sources %}Change link{% else %}Link to Existing SQR{% endif %}</button></dd>
+                        <dd class="rmf-service-actions">
+                            <button type="button" class="rmf-service-action" data-service-open aria-haspopup="dialog" aria-controls="service-dialog">{% if service_reference.has_primary or form.is_linked %}Change linked SQR{% elif object.reference_service_name or form.selected_sources %}Change link{% else %}Link to Existing SQR{% endif %}</button>
+                            {% if service_reference.has_primary or form.is_linked %}<button type="button" class="rmf-service-action rmf-service-action--danger" data-service-unlink>Unlink</button>{% endif %}
+                        </dd>
                     {% endif %}
                 </div>
                 {% endif %}

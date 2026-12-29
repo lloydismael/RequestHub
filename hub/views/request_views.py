@@ -44,6 +44,7 @@ from hub.services.request_changes import (
     normalize_request_form_changed_fields,
 )
 from hub.services.request_email import build_acknowledgement_draft, build_closing_draft
+from hub.services.service_reference import annotate_service_reference, resolve_service_reference
 from hub.views.common import (
     _csv_safe_cell,
     _safe_return_url,
@@ -158,7 +159,9 @@ class RequestAdminUpdateView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, Upda
 
     def get_queryset(self) -> QuerySet[Request]:
         """Load the account and participants used by the management form and progress card."""
-        return super().get_queryset().select_related("account", "engineer", "backup_engineer", "requestor")
+        queryset = super().get_queryset().select_related("account", "engineer", "backup_engineer", "requestor")
+        visible = _sqr_queryset_for_user(self.request.user) if self.request.user.role in SQR_ACCESS_ROLES else None
+        return annotate_service_reference(queryset, visible)
 
     def dispatch(self, request, *args, **kwargs):
         try:
@@ -254,6 +257,11 @@ class RequestAdminUpdateView(AdminOrPmEsgRequiredMixin, LoginRequiredMixin, Upda
         context["account_name_choices"] = getattr(context.get("form"), "account_name_suggestions", ()) or ()
         context["is_admin_form"] = True
         context["can_link_sqr"] = self.request.user.role in SQR_ACCESS_ROLES
+        context["can_view_sqr_source"] = self.request.user.role in SQR_ACCESS_ROLES
+        context["service_reference"] = resolve_service_reference(
+            self.object,
+            _sqr_queryset_for_user(self.request.user) if self.request.user.role in SQR_ACCESS_ROLES else None,
+        )
         context["can_change_account"] = True
         context["lifecycle"] = request_lifecycle.build_lifecycle_context(self.object, self.request.user)
         context.update(get_request_activity_log_context(self.object))
@@ -384,6 +392,8 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
         queryset = Request.objects.select_related("account", "engineer", "backup_engineer", "requestor")
         pk = self.kwargs["pk"]
         user = self.request.user
+        visible = _sqr_queryset_for_user(user) if user.role in SQR_ACCESS_ROLES else None
+        queryset = annotate_service_reference(queryset, visible)
 
         # Admins and PM-ESG can view any request
         if user.role in ADMIN_PANEL_ROLES:
@@ -534,6 +544,11 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
             if self.request.user.role in SQR_ACCESS_ROLES
             else SqrSubmission.objects.none()
         )
+        can_view_sqr_source = self.request.user.role in SQR_ACCESS_ROLES
+        service_reference = resolve_service_reference(
+            request_obj,
+            _sqr_queryset_for_user(self.request.user) if can_view_sqr_source else None,
+        )
 
         return {
             "object": request_obj,
@@ -542,7 +557,9 @@ class RequestCollaborativeManageView(LoginRequiredMixin, View):
             "log_form": log_form,
             "mention_people": log_form.mention_people if log_form else (),
             "request_read_only": read_only,
-            "can_link_sqr": not read_only and self.request.user.role in SQR_ACCESS_ROLES,
+            "can_link_sqr": not read_only and can_view_sqr_source,
+            "can_view_sqr_source": can_view_sqr_source,
+            "service_reference": service_reference,
             "activity_form": activity_form,
             "editing_activity_log": editing_activity_log,
             "status_logs": request_obj.status_logs.select_related("author").order_by("-created_at"),

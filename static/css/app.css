@@ -4286,6 +4286,9 @@ body:not(.dark-mode) .request-activity-table tbody td {
 .rmf-info-item__value { font-size: 0.9rem; font-weight: 600; color: #0f172a; }
 .rmf-info-strip > * { min-width: 0; overflow-wrap: anywhere; }
 .rmf-service .form-control { padding-right: 2.25rem; }
+.rmf-service .form-control[readonly] { background: #f8fafc; color: #0f172a; cursor: default; }
+body.dark-mode .rmf-service .form-control[readonly] { background: #1b2b42; color: #edf4ff; }
+.rmf-service-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .rmf-service .btn-close { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); font-size: .75rem; }
 .rmf-service .bi-search { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .rmf-service .form-control:has(~ .bi-search) { padding-left: 2rem; }
@@ -4332,6 +4335,7 @@ body:not(.dark-mode) .request-activity-table tbody td {
 #service-status:empty { display: none; }
 #service-links { display: flex; flex-wrap: wrap; gap: .35rem; }
 #service-links a { padding: .15rem .5rem; border-radius: 1rem; background: #dbeafe; color: #1e40af; font-size: .78rem; font-weight: 600; }
+body.dark-mode #service-links a { background: #1e3a5f; color: #93c5fd; }
 body.dark-mode #service-options { color: #f1f5f9; --picker-accent: #77e2bd; }
 body.dark-mode .rmf-service .btn-close { filter: invert(1); }
 @media (max-width: 640px) {

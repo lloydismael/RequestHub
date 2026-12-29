@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REQ ↔ SQR service link — mock preview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #eef3f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --ink: #0f172a;
+    --muted: #526079;
+    --rule: rgba(82, 107, 145, .22);
+    --accent: #2456a5;
+    --on-accent: #ffffff;
+    --tint: #e5efff;
+    --chip: #f1f5f9;
+    --sqr: #6d28d9;
+    --sqr-bg: #f5f3ff;
+    --sqr-rule: rgba(109, 40, 217, .18);
+    --req: #1e40af;
+    --req-bg: #eff6ff;
+    --req-rule: rgba(37, 99, 235, .18);
+    --good: #146342;
+    --good-bg: #e3f4ea;
+    --good-rule: rgba(20, 99, 66, .22);
+    --warn: #7a4a05;
+    --warn-bg: #fff1cf;
+    --warn-rule: rgba(122, 74, 5, .22);
+    --bad: #a3202f;
+    --focus: #1f4fc7;
+    --shadow: 0 2px 16px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .04);
+  }
+  body.dark {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --surface: #152337;
+    --surface-2: #1b2b42;
+    --ink: #edf4ff;
+    --muted: #b4c4dc;
+    --rule: rgba(167, 199, 244, .2);
+    --accent: #a8cdff;
+    --on-accent: #0a2041;
+    --tint: #1e395e;
+    --chip: #22344d;
+    --sqr: #c4b5fd;
+    --sqr-bg: #2a2145;
+    --sqr-rule: rgba(196, 181, 253, .25);
+    --req: #93c5fd;
+    --req-bg: #1e3a5f;
+    --req-rule: rgba(147, 197, 253, .25);
+    --good: #9fe0bc;
+    --good-bg: #1d3f33;
+    --good-rule: rgba(159, 224, 188, .25);
+    --warn: #f5d58f;
+    --warn-bg: #473b22;
+    --warn-rule: rgba(245, 213, 143, .25);
+    --bad: #ffb4bf;
+    --focus: #9dbcff;
+    --shadow: 0 2px 16px rgba(0, 0, 0, .25);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: .9em;
+    background: var(--chip);
+    padding: .1em .3em;
+    border-radius: .3em;
+  }
+  .preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem 1rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+  }
+  .preview-bar__title { font-weight: 750; font-size: .95rem; }
+  .preview-bar__hint { color: var(--muted); font-size: .78rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem;
+    padding: .25rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: .45rem .7rem;
+    border-radius: 999px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .toggle {
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: .45rem .75rem;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--tint); }
+  .stage { max-width: 1180px; margin: 0 auto; padding: 1.25rem; }
+  .intro { margin-bottom: 1rem; }
+  .intro h1 { margin: 0 0 .35rem; font-size: clamp(1.25rem, 2.2vw, 1.65rem); letter-spacing: -.02em; }
+  .intro p { margin: 0; color: var(--muted); font-size: .88rem; line-height: 1.55; max-width: 78ch; }
+  .preview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .panel__head {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .9rem 1.1rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-2);
+  }
+  .panel__icon {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    flex: 0 0 auto;
+    border-radius: .75rem;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+  }
+  .panel__title { font-weight: 750; font-size: .92rem; }
+  .panel__sub { color: var(--muted); font-size: .76rem; overflow-wrap: anywhere; }
+  .source-body { padding: 1.1rem; display: grid; gap: .9rem; }
+  .source-field {
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    padding: .85rem;
+    background: var(--surface-2);
+  }
+  .source-field__label {
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    font-weight: 750;
+  }
+  .source-field__value { margin-top: .35rem; font-size: 1.05rem; font-weight: 750; line-height: 1.35; overflow-wrap: anywhere; }
+  .source-field__hint { margin-top: .4rem; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+  .source-meta { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .25rem .6rem;
+    border-radius: 999px;
+    border: 1px solid var(--rule);
+    background: var(--chip);
+    color: var(--muted);
+    font-size: .74rem;
+    font-weight: 650;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .chip--sqr { color: var(--sqr); background: var(--sqr-bg); border-color: var(--sqr-rule); }
+  .chip--req { color: var(--req); background: var(--req-bg); border-color: var(--req-rule); }
+  .chip--good { color: var(--good); background: var(--good-bg); border-color: var(--good-rule); }
+  .chip--warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-rule); }
+  .chip--muted { color: var(--muted); background: var(--chip); }
+  .chip-link { text-decoration: underline; text-underline-offset: .18em; }
+  .chip-link:hover { text-decoration-thickness: 2px; }
+  .link { color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
+  .link:hover { text-decoration-thickness: 2px; }
+  .req-header {
+    padding: 1.1rem 1.1rem .9rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .req-header__ref { font-size: 1.55rem; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+  .req-header__meta { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+  .req-summary { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; padding: 0 1.1rem 1rem; }
+  .req-summary__item { display: grid; gap: .15rem; font-size: .72rem; color: var(--muted); }
+  .req-summary__item strong { font-size: .82rem; color: var(--ink); }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    font-size: .74rem;
+    font-weight: 750;
+    background: var(--good-bg);
+    color: var(--good);
+    white-space: nowrap;
+  }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+  .rmf-card {
+    margin: 0 1.1rem 1.1rem;
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .rmf-card__header {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .8rem 1rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-2);
+  }
+  .rmf-card__header-title { font-weight: 750; font-size: .9rem; }
+  .rmf-card__header-action { margin-left: auto; color: var(--accent); font-size: .78rem; font-weight: 650; }
+  .rmf-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1rem; margin: 0; }
+  .rmf-overview__description { grid-column: 1 / -1; padding-bottom: .9rem; border-bottom: 1px solid var(--rule); }
+  .rmf-overview dt { font-size: .76rem; color: var(--muted); font-weight: 650; }
+  .rmf-overview dd { margin: .3rem 0 0; font-size: .9rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+  .rmf-overview__service { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .75rem; row-gap: .35rem; }
+  .rmf-overview__service dt { width: 100%; }
+  .service-name { font-size: 1rem; font-weight: 750; }
+  .service-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .55rem; }
+  .action-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+    cursor: pointer;
+  }
+  .action-link:hover { text-decoration-thickness: 2px; }
+  .action-link[aria-disabled="true"] { cursor: default; opacity: .75; }
+  .action-link--danger { color: var(--bad); }
+  .action-link:focus-visible, .seg button:focus-visible, .toggle:focus-visible, .link:focus-visible, .chip-link:focus-visible, .btn:focus-visible, .fake-input:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .service-note { margin: .45rem 0 0; color: var(--muted); font-size: .77rem; line-height: 1.5; font-weight: 400; }
+  .service-note strong { color: var(--ink); }
+  .service-note--warn { color: var(--warn); }
+  .service-note--warn strong { color: var(--warn); }
+  .service-note--good { color: var(--good); }
+  .service-note--good strong { color: var(--good); }
+  .edit-preview {
+    margin: 0 1.1rem 1.1rem;
+    border: 1px dashed var(--rule);
+    border-radius: 16px;
+    padding: .9rem;
+    background: var(--surface-2);
+  }
+  .edit-preview__label {
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    font-weight: 750;
+    margin-bottom: .55rem;
+  }
+  .edit-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .fake-input {
+    flex: 1 1 14rem;
+    min-width: 0;
+    padding: .55rem .7rem;
+    border: 1px solid var(--rule);
+    border-radius: .6rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: .84rem;
+  }
+  .fake-input--readonly { background: var(--chip); color: var(--muted); }
+  .btn {
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: .6rem;
+    padding: .5rem .75rem;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn--ghost { background: transparent; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .notes { margin-top: 1rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .note-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 1rem; }
+  .note-card h2 { margin: 0 0 .4rem; font-size: .88rem; }
+  .note-card p, .note-card li { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+  .note-card ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+  .note-card--recommend { border-color: var(--good-rule); background: linear-gradient(180deg, var(--good-bg), var(--surface)); }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .15rem .5rem;
+    border-radius: 999px;
+    font-size: .66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    white-space: nowrap;
+  }
+  .badge--recommend { background: var(--good-bg); color: var(--good); border: 1px solid var(--good-rule); }
+  .badge--current { background: var(--chip); color: var(--muted); border: 1px solid var(--rule); }
+  .variant-title { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .35rem; font-size: 1.05rem; }
+  .variant-sub { margin: 0 0 1rem; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+  .choice-grid { margin-top: 1.25rem; }
+  .choice-grid h2 { font-size: 1rem; margin: 0 0 .75rem; }
+  .choice-grid__items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+  .choice-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 1rem; }
+  .choice-card--recommend { border-color: var(--good-rule); background: linear-gradient(180deg, var(--good-bg), var(--surface)); }
+  .choice-card h3 { margin: .45rem 0 .35rem; font-size: .88rem; }
+  .choice-card p { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+  .preview-footer { margin-top: 1.25rem; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+  .stage.mobile { max-width: 430px; }
+  .stage.mobile .preview-grid { grid-template-columns: 1fr; }
+  .stage.mobile .rmf-overview { grid-template-columns: 1fr; }
+  .stage.mobile .req-header__ref { font-size: 1.3rem; }
+  .stage.mobile .notes, .stage.mobile .choice-grid__items { grid-template-columns: 1fr; }
+  @media (max-width: 900px) {
+    .preview-grid { grid-template-columns: 1fr; }
+    .notes { grid-template-columns: 1fr; }
+    .choice-grid__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .choice-grid__items { grid-template-columns: 1fr; }
+    .stage { padding: 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="preview-bar">
+  <div>
+    <div class="preview-bar__title">REQ ↔ SQR service link</div>
+    <div class="preview-bar__hint">Mock preview · synthetic data · actions are preview-only</div>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Preview variant">
+      <button type="button" data-variant="current" aria-pressed="true">Current</button>
+      <button type="button" data-variant="a" aria-pressed="false">A · Live projection</button>
+      <button type="button" data-variant="b" aria-pressed="false">B · Snapshot + refresh</button>
+      <button type="button" data-variant="c" aria-pressed="false">C · Multi-SQR rollup</button>
+    </div>
+    <button type="button" class="toggle" id="theme-toggle" aria-pressed="false">Dark mode</button>
+    <button type="button" class="toggle" id="mobile-toggle" aria-pressed="false">Mobile width</button>
+    <button type="button" class="toggle" id="rename-toggle" aria-pressed="false">Simulate SQR rename</button>
+  </div>
+</header>
+<main class="stage" id="stage">
+  <section class="intro">
+    <h1 class="variant-title" id="variant-title" aria-live="polite">Current behavior</h1>
+    <p class="variant-sub" id="variant-sub"></p>
+  </section>
+  <div class="preview-grid">
+    <article class="panel" id="sqr-source" aria-labelledby="sqr-source-title">
+      <div class="panel__head">
+        <div class="panel__icon" aria-hidden="true">SQR</div>
+        <div>
+          <div class="panel__title" id="sqr-source-title">SQR source</div>
+          <div class="panel__sub">SQR-2026-0053 · EASYCALL COMMUNICATIONS PHILIPPINES, INC.</div>
+        </div>
+      </div>
+      <div class="source-body">
+        <div class="source-field">
+          <div class="source-field__label">Service description</div>
+          <div class="source-field__value" id="source-title">Microsoft Purview Deployment</div>
+          <div class="source-field__hint">This is <code>SqrSubmission.project_title</code> — the proposed source of truth for the REQ reference service name.</div>
+        </div>
+        <div class="source-meta">
+          <span class="chip chip--sqr">SQR-2026-0053</span>
+          <a class="chip chip--req chip-link" href="#req-target">Linked REQ-00794</a>
+          <span class="chip chip--good">Same customer</span>
+        </div>
+        <p class="service-note">The SQR page already shows the linked REQ. The preview keeps that reciprocal link visible; the proposed REQ side adds a clickable SQR source chip. In production the chip opens the SQR tracker in a new tab with <code>focus</code> and <code>q</code> parameters.</p>
+      </div>
+    </article>
+    <article class="panel" id="req-target" aria-labelledby="req-target-title">
+      <div class="panel__head">
+        <div class="panel__icon" aria-hidden="true">REQ</div>
+        <div>
+          <div class="panel__title" id="req-target-title">REQ target</div>
+          <div class="panel__sub">REQ-00794 · Manage Request · overview</div>
+        </div>
+      </div>
+      <div class="req-header">
+        <div>
+          <h2 class="req-header__ref">REQ-00794</h2>
+          <div class="req-header__meta">
+            <span class="chip chip--req">EASYCALL COMMUNICATIONS PHILIPPINES, INC.</span>
+            <span class="chip chip--muted">Azure</span>
+          </div>
+        </div>
+        <span class="status">Ongoing</span>
+      </div>
+      <div class="req-summary">
+        <div class="req-summary__item">Requestor <strong>Maria Santos</strong></div>
+        <div class="req-summary__item">Request date <strong>Dec 28, 2026</strong></div>
+        <div class="req-summary__item">Priority <strong>Medium</strong></div>
+      </div>
+      <div class="rmf-card">
+        <div class="rmf-card__header">
+          <span class="rmf-card__header-title">Request Details</span>
+          <span class="rmf-card__header-action">Edit details</span>
+        </div>
+        <dl class="rmf-overview">
+          <div class="rmf-overview__description rmf-overview__service">
+            <dt>Reference Service Name</dt>
+            <dd id="req-service-value"></dd>
+            <dd id="req-service-actions"></dd>
+          </div>
+          <div class="rmf-overview__description">
+            <dt>Description</dt>
+            <dd>Deployment of Microsoft Purview for data governance and compliance.</dd>
+          </div>
+          <div><dt>Requestor</dt><dd>Maria Santos</dd></div>
+          <div><dt>Product Category</dt><dd>Azure</dd></div>
+          <div><dt>Request date</dt><dd>Dec 28, 2026</dd></div>
+          <div><dt>Priority</dt><dd>Medium</dd></div>
+        </dl>
+      </div>
+      <div class="edit-preview" id="edit-preview">
+        <div class="edit-preview__label">Edit details · Reference Service Name</div>
+        <div id="edit-preview-body"></div>
+      </div>
+    </article>
+  </div>
+  <section class="notes" id="notes" aria-label="Variant notes"></section>
+  <section class="choice-grid" aria-labelledby="choices-title">
+    <h2 id="choices-title">Design choices at a glance</h2>
+    <div class="choice-grid__items">
+      <article class="choice-card">
+        <span class="badge badge--current">Current</span>
+        <h3>Saved text + SQR code</h3>
+        <p>Name is copied at selection time. Simple, but drifts when the SQR is renamed.</p>
+      </article>
+      <article class="choice-card choice-card--recommend">
+        <span class="badge badge--recommend">Recommended</span>
+        <h3>A · Live projection</h3>
+        <p>Primary SQR supplies the name. Renames flow through automatically. Legacy names stay as fallback.</p>
+      </article>
+      <article class="choice-card">
+        <span class="badge badge--current">Option B</span>
+        <h3>Snapshot + refresh</h3>
+        <p>Name stays stable until someone explicitly refreshes it. Audit-friendly, but can drift.</p>
+      </article>
+      <article class="choice-card">
+        <span class="badge badge--current">Option C</span>
+        <h3>Multi-SQR management UI</h3>
+        <p>Primary name plus secondary linked SQRs with set management. Most flexible, most rules to maintain.</p>
+      </article>
+    </div>
+  </section>
+  <footer class="preview-footer">
+    Full trade-offs and open questions: <code>docs/superpowers/specs/2026-12-28-req-reference-service-name-design.md</code>
+  </footer>
+</main>
+<script>
+(() => {
+  const baseTitle = 'Microsoft Purview Deployment';
+  const renamedTitle = 'Microsoft Purview Deployment — Phase 2';
+  const state = { variant: 'current', dark: false, mobile: false, renamed: false };
+
+  const els = {
+    stage: document.getElementById('stage'),
+    title: document.getElementById('variant-title'),
+    sub: document.getElementById('variant-sub'),
+    sourceTitle: document.getElementById('source-title'),
+    serviceValue: document.getElementById('req-service-value'),
+    serviceActions: document.getElementById('req-service-actions'),
+    editBody: document.getElementById('edit-preview-body'),
+    notes: document.getElementById('notes'),
+    themeToggle: document.getElementById('theme-toggle'),
+    mobileToggle: document.getElementById('mobile-toggle'),
+    renameToggle: document.getElementById('rename-toggle'),
+    variantButtons: Array.from(document.querySelectorAll('[data-variant]')),
+  };
+
+  const sqrChip = (label = 'SQR-2026-0053') =>
+    `<a class="chip chip--sqr chip-link" href="#sqr-source" aria-label="Preview ${label} source">${label} <span aria-hidden="true">↗</span></a>`;
+
+  const action = (label, cls = '') =>
+    `<button type="button" class="action-link ${cls}" aria-disabled="true" title="Preview only">${label}</button>`;
+
+  const noteCard = (title, body, cls = '') =>
+    `<article class="note-card ${cls}"><h2>${title}</h2>${body}</article>`;
+
+  const variants = {
+    current() {
+      return {
+        title: 'Current behavior',
+        sub: 'The REQ stores the service name as text at selection time and shows the linked SQR code. Renaming the SQR does not update the REQ.',
+        value: `<span class="service-name">${baseTitle}</span><span class="chip chip--muted">Saved text</span><span class="chip chip--sqr">SQR-2026-0053</span><p class="service-note">The saved name is a snapshot. The SQR code is shown, but the name does not follow the SQR.</p>`,
+        actions: action('Change link'),
+        edit: `<div class="edit-row"><input class="fake-input" value="${baseTitle}" aria-label="Reference Service Name (current combobox)"><button type="button" class="btn">Change link</button></div><p class="service-note">Current edit mode is a searchable combobox. Typing alone does not select an SQR; selecting one saves its title as text.</p>`,
+        notes: [
+          noteCard('What you see', '<ul><li>Saved service name plus SQR code.</li><li>No source badge.</li><li>No live update after an SQR rename.</li></ul>'),
+          noteCard('Behavior', '<ul><li>Selecting an SQR copies its title.</li><li>Renaming the SQR leaves the REQ text unchanged.</li><li>Custom names and multiple links remain.</li></ul>'),
+          noteCard('Trade-off', '<p>Simple and stable, but the link is weak: the REQ can show a name the SQR no longer uses.</p>'),
+        ],
+      };
+    },
+    a() {
+      const title = state.renamed ? renamedTitle : baseTitle;
+      const note = state.renamed
+        ? `<p class="service-note service-note--good"><strong>Updated from SQR-2026-0053.</strong> The SQR Service description changed; the REQ shows the new value automatically.</p>`
+        : `<p class="service-note">Source of truth is <strong>SQR-2026-0053</strong>. Rename the SQR to see this value update automatically.</p>`;
+      return {
+        title: 'Option A · Live projection from the linked SQR <span class="badge badge--recommend">Recommended</span>',
+        sub: 'The REQ shows the linked SQR’s Service description as the source of truth. One primary SQR per REQ; legacy custom names and extra links are preserved as fallback.',
+        value: `<span class="service-name">${title}</span>${sqrChip()}<span class="chip chip--good">Live from SQR</span>${note}<p class="service-note">Also linked: <a class="link" href="#sqr-source">SQR-2026-0054</a> · Microsoft Purview Deployment — Phase 2</p>`,
+        actions: `${action('Change linked SQR')}${action('Unlink', 'action-link--danger')}`,
+        edit: `<div class="edit-row"><input class="fake-input fake-input--readonly" value="${title}" readonly aria-label="Reference Service Name (read-only, from SQR)"><button type="button" class="btn btn--primary">Change linked SQR</button><button type="button" class="btn btn--ghost">Unlink</button></div><p class="service-note">No free-text editing while linked. The name is read-only and comes from the SQR. Custom names remain available only for legacy or unlinked records.</p>`,
+        notes: [
+          noteCard('What you see', '<ul><li>Service name is the SQR title.</li><li>Clickable SQR chip opens the source.</li><li>“Live from SQR” badge.</li></ul>'),
+          noteCard('Behavior', '<ul><li>SQR rename updates the REQ automatically.</li><li>Change linked SQR replaces the primary.</li><li>Unlink clears the live name.</li></ul>'),
+          noteCard('Trade-off', '<p>Strongest link and least drift. Requires a primary-SQR rule and a fallback for legacy, restricted, or deleted sources.</p>', 'note-card--recommend'),
+        ],
+      };
+    },
+    b() {
+      const changed = state.renamed;
+      const value = `<span class="service-name">${baseTitle}</span>${sqrChip()}<span class="chip chip--muted">Saved snapshot</span>${changed ? '<span class="chip chip--warn">SQR changed</span>' : ''}`;
+      const note = changed
+        ? `<p class="service-note service-note--warn"><strong>SQR now says “${renamedTitle}”.</strong> Refresh to copy the new Service description into the saved name.</p>`
+        : `<p class="service-note">Saved at selection time. Renaming the SQR does not change this value until someone refreshes it.</p>`;
+      return {
+        title: 'Option B · Saved snapshot + explicit refresh',
+        sub: 'The REQ keeps the name saved at selection time and shows the SQR source. If the SQR changes, the user sees a refresh prompt.',
+        value: `${value}${note}`,
+        actions: `${changed ? action('Refresh from SQR') : ''}${action('Change linked SQR')}${action('Unlink', 'action-link--danger')}`,
+        edit: `<div class="edit-row"><input class="fake-input fake-input--readonly" value="${baseTitle}" readonly aria-label="Reference Service Name (saved snapshot)"><button type="button" class="btn" ${changed ? '' : 'disabled'}>Refresh from SQR</button><button type="button" class="btn btn--ghost">Change linked SQR</button></div><p class="service-note">Explicit refresh copies the current SQR Service description into the saved name. The SQR link stays visible either way.</p>`,
+        notes: [
+          noteCard('What you see', '<ul><li>Saved name plus clickable SQR chip.</li><li>“Saved snapshot” badge.</li><li>“SQR changed” warning after a rename.</li></ul>'),
+          noteCard('Behavior', '<ul><li>Rename does not change the REQ.</li><li>Refresh copies the current SQR title.</li><li>Change linked SQR replaces the source.</li></ul>'),
+          noteCard('Trade-off', '<p>Audit-friendly and predictable, but the REQ can drift until someone refreshes it.</p>'),
+        ],
+      };
+    },
+    c() {
+      const title = state.renamed ? renamedTitle : baseTitle;
+      return {
+        title: 'Option C · Multi-SQR management UI',
+        sub: 'The REQ can link several SQRs. The primary SQR supplies the Reference Service Name; additional linked SQRs appear as secondary chips and can be managed as a set.',
+        value: `<span class="service-name">${title}</span>${sqrChip()}<span class="chip chip--muted">Primary</span><span class="chip chip--muted">+1 linked</span><p class="service-note">Also linked: <a class="link" href="#sqr-source">SQR-2026-0054</a> · Microsoft Purview Deployment — Phase 2</p>`,
+        actions: `${action('Manage linked SQRs')}${action('Unlink primary', 'action-link--danger')}`,
+        edit: `<div class="edit-row"><input class="fake-input fake-input--readonly" value="${title}" readonly aria-label="Reference Service Name (primary SQR)"><button type="button" class="btn btn--primary">Manage linked SQRs</button></div><p class="service-note">Primary SQR is editable; secondary links are read-only in the overview. A primary flag is required so the rollup has a stable name.</p>`,
+        notes: [
+          noteCard('What you see', '<ul><li>Primary SQR title as the name.</li><li>Primary chip plus “+1 linked”.</li><li>Secondary SQRs listed below.</li></ul>'),
+          noteCard('Behavior', '<ul><li>Primary rename updates the name.</li><li>Secondary links stay visible.</li><li>Manage linked SQRs changes the set.</li></ul>'),
+          noteCard('Trade-off', '<p>Most flexible for many SQRs, but needs a primary flag, rollup rules, and more UI.</p>'),
+        ],
+      };
+    },
+  };
+
+  function render() {
+    const data = variants[state.variant]();
+    els.title.innerHTML = data.title;
+    els.sub.textContent = data.sub;
+    els.sourceTitle.textContent = state.renamed ? renamedTitle : baseTitle;
+    els.serviceValue.innerHTML = data.value;
+    els.serviceActions.innerHTML = data.actions;
+    els.editBody.innerHTML = data.edit;
+    els.notes.innerHTML = data.notes.join('');
+    els.variantButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.variant === state.variant)));
+    els.themeToggle.setAttribute('aria-pressed', String(state.dark));
+    els.themeToggle.textContent = state.dark ? 'Light mode' : 'Dark mode';
+    els.mobileToggle.setAttribute('aria-pressed', String(state.mobile));
+    els.renameToggle.setAttribute('aria-pressed', String(state.renamed));
+    els.renameToggle.textContent = state.renamed ? 'Reset SQR name' : 'Simulate SQR rename';
+    document.body.classList.toggle('dark', state.dark);
+    els.stage.classList.toggle('mobile', state.mobile);
+  }
+
+  els.variantButtons.forEach(btn => btn.addEventListener('click', () => {
+    state.variant = btn.dataset.variant;
+    render();
+  }));
+  els.themeToggle.addEventListener('click', () => { state.dark = !state.dark; render(); });
+  els.mobileToggle.addEventListener('click', () => { state.mobile = !state.mobile; render(); });
+  els.renameToggle.addEventListener('click', () => { state.renamed = !state.renamed; render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
